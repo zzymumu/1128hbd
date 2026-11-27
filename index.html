@@ -372,6 +372,17 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function splitAssistantReply(value){
     return String(value??"").replace(/\r\n?/g,"\n").split(/\n+/).map(part=>part.trim()).filter(Boolean);
   }
+  function buildLineApiHistory(){
+    const grouped=[];
+    lineState.messages.forEach(message=>{
+      const previous=grouped[grouped.length-1];
+      if(previous&&previous.role===message.role)previous.content+="\n\n"+message.content;
+      else grouped.push({role:message.role,content:message.content});
+    });
+    const history=grouped.slice(-98);
+    if(history.length&&history[0].role!=="user")history.shift();
+    return history;
+  }
   function loadLineState(){
     try{
       const saved=JSON.parse(localStorage.getItem(LINE_STORAGE_KEY)||"{}");
@@ -499,7 +510,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const used=lineState.used;
     if(used>=50){showToast("這次生日聊天的 50 輪機會已經用完");renderLine();return}
     linePendingMessage=content;lineSending=true;renderLine();
-    const messages=lineState.messages.slice(-99).map(m=>({role:m.role,content:m.content})).concat([{role:"user",content:content}]);
+    const messages=buildLineApiHistory().concat([{role:"user",content:content}]);
     try{
       const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:messages})});
       let data={};try{data=await response.json()}catch{}
