@@ -22,11 +22,12 @@ button{border:0;cursor:pointer}
 .wallpaper:before{content:"";position:absolute;width:125%;height:68%;left:-15%;top:34%;border-radius:50%;background:linear-gradient(120deg,#f3b59a44,#8b9fca33 45%,#0d1a31aa);filter:blur(30px);transform:rotate(-17deg)}
 .wallpaper:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#00000008 0%,#00000000 34%,#02061155 100%)}
 .grain{position:absolute;inset:0;opacity:.12;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.34'/%3E%3C/svg%3E")}
-.status{position:absolute;top:0;left:0;right:0;height:42px;padding:12px 25px 0;display:flex;align-items:flex-start;justify-content:space-between;color:#fff;font-size:14px;font-weight:650;letter-spacing:.1px;z-index:12;pointer-events:none}
+.status{position:absolute;top:0;left:0;right:0;height:42px;padding:12px 25px 0;display:flex;align-items:flex-start;justify-content:space-between;color:#fff;font-size:14px;font-weight:650;letter-spacing:.1px;z-index:18;pointer-events:none}
+.status.dark{color:#17191d}
 .status-left{display:flex;align-items:center;gap:5px}
 .status-right{display:flex;align-items:center;gap:5px}
 .status svg{display:block}
-.dynamic-island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:118px;height:34px;border-radius:24px;background:#050506;z-index:13;box-shadow:0 1px 2px #0008}
+.dynamic-island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:118px;height:34px;border-radius:24px;background:#050506;z-index:19;box-shadow:0 1px 2px #0008}
 .dynamic-island:after{content:"";position:absolute;right:13px;top:10px;width:7px;height:7px;border-radius:50%;background:#171a24;box-shadow:0 0 0 2px #10121a}
 .lock-content{position:absolute;inset:0;color:white;text-align:center;z-index:2}
 .lock-date{position:absolute;top:112px;left:0;right:0;font-size:18px;font-weight:570;letter-spacing:.15px;text-shadow:0 1px 12px #0004}
@@ -223,7 +224,7 @@ button{border:0;cursor:pointer}
     maps:'<svg viewBox="0 0 60 60"><rect width="60" height="60" rx="14" fill="#f7f8f8"/><path d="M0 9 18 2l18 7 24-8v49l-24 8-18-7L0 58Z" fill="#c7e8d2"/><path d="m18 2 18 7v49l-18-7Z" fill="#f8e9b9"/><path d="M-2 37 19 23l18 8 26-17" fill="none" stroke="#76a9e7" stroke-width="7"/><path d="m32 17 7 11-9 14-9-14 7-11a5 5 0 0 1 4 0Z" fill="#e94f5b"/><circle cx="30" cy="27" r="3" fill="#fff"/></svg>',
     music:'<svg viewBox="0 0 60 60"><defs><linearGradient id="mu" x2="0" y2="1"><stop stop-color="#ff6a80"/><stop offset="1" stop-color="#b51d69"/></linearGradient></defs><rect width="60" height="60" rx="14" fill="url(#mu)"/><path d="M38 12v28a7 7 0 1 1-4-6V20l-14 3v21a7 7 0 1 1-4-6V18l22-6Z" fill="#fff"/></svg>',
     notes:'<svg viewBox="0 0 60 60"><rect width="60" height="60" rx="14" fill="#fff"/><path d="M0 17h60" stroke="#f2d15d" stroke-width="8"/><path d="M13 29h34M13 37h34M13 45h25" stroke="#d9dce0" stroke-width="2" stroke-linecap="round"/></svg>',
-    line:'<svg viewBox="0 0 60 60"><rect width="60" height="60" rx="14" fill="#06c755"/><path d="M30 10c-12 0-21 7.6-21 17.2 0 8.4 7.2 15.5 17 17 .7.2 1.6.6 1.8 1.3.2.7.1 1.7 0 2.4l-.3 2c-.1.6-.5 2.3 2 .9 2.5-1.3 13.4-7.9 18.3-13.5 3.4-3.8 5.1-7.6 5.1-11.1C51.9 17.6 42 10 30 10Z" fill="#fff"/><g fill="#06c755"><circle cx="22" cy="27" r="2.2"/><circle cx="30" cy="27" r="2.2"/><circle cx="38" cy="27" r="2.2"/></g></svg>'
+    line:'<svg viewBox="0 0 60 60"><rect width="60" height="60" rx="14" fill="#06c755"/><path d="M30 10c-12 0-21 7.6-21 17.2 0 8.4 7.2 15.5 17 17 .7.2 1.6.6 1.8 1.3.2.7.1 1.7 0 2.4l-.3 2c-.1.6-.5 2.3 2 .9 2.5-1.3 13.4-7.9 18.3-13.5 3.4-3.8 5.1-7.6 5.1-11.1C51.9 17.6 42 10 30 10Z" fill="#fff"/><text x="30" y="31" text-anchor="middle" font-size="10" font-weight="800" font-family="Arial,sans-serif" fill="#06c755">LINE</text></svg>'
   };
   const apps=[
     {id:"calendar",name:"行事曆",icon:"calendar"},
@@ -305,7 +306,7 @@ button{border:0;cursor:pointer}
   function renderApp(id){
     activeApp=id;
     const app=apps.find(a=>a.id===id);
-    appWindow.className="app-window visible"+(id==="line"?" line-window":"");
+    appWindow.className="app-window visible"+(id==="line"?" line-window":"");$("#status").classList.toggle("dark",id!=="camera");
     if(id==="line"){
       activeLineTab="home";appWindow.innerHTML='<div class="app-status-spacer"></div>'+linePageHtml()+'<div class="app-homebar"></div>';
       return;
@@ -361,8 +362,8 @@ button{border:0;cursor:pointer}
       appWindow.innerHTML=appShell("音樂",body);return;
     }
   }
-  function goHome(){appWindow.classList.remove("visible");activeApp=null;homeScreen.classList.add("visible")}
-  function lockPhone(){appWindow.classList.remove("visible");homeScreen.classList.remove("visible");activeApp=null;lockScreen.style.display="block";passcodeScreen.classList.remove("visible");entered="";updateDots()}
+  function goHome(){appWindow.classList.remove("visible");activeApp=null;$("#status").classList.remove("dark");homeScreen.classList.add("visible")}
+  function lockPhone(){appWindow.classList.remove("visible");homeScreen.classList.remove("visible");activeApp=null;$("#status").classList.remove("dark");lockScreen.style.display="block";passcodeScreen.classList.remove("visible");entered="";updateDots()}
   function launchApp(id){homeScreen.classList.remove("visible");renderApp(id)}
   $("#appGrid").addEventListener("click",e=>{const b=e.target.closest("[data-app]");if(b)launchApp(b.dataset.app)});
   $("#dock").addEventListener("click",e=>{const b=e.target.closest("[data-app]");if(b)launchApp(b.dataset.app)});
