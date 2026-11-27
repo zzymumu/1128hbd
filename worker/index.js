@@ -1,5 +1,5 @@
 const ALLOWED_ORIGIN = "https://zzymumu.github.io";
-const MODEL = "deepseek-flash";
+const MODEL = "deepseek-v4-pro";
 const MAX_USER_MESSAGES = 10;
 
 const CHARACTER_PROMPT = `你正在扮演生日特辑网页游戏中的虚构同人角色「温尚翊」，不是现实中的本人。你只需要在 LINE 聊天里自然地和玩家互动。
