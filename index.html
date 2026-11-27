@@ -195,6 +195,7 @@ button{border:0;cursor:pointer}
 .phone-call-layer.active .phone-call-hangup{margin:28px auto 0}
 .phone-call-layer.ended .phone-call-actions{margin-top:auto}
 .phone-call-secondary{margin-top:16px;background:transparent;color:#a8c8ed;font-size:13px;padding:10px}
+.phone-call-reply{margin-top:12px;min-width:150px;padding:13px 32px;border-radius:24px;background:#35c759;color:#fff;font-size:16px;font-weight:600;box-shadow:0 5px 18px #0003}
 .phone-call-keypad{width:100%;max-width:270px;margin:20px auto 0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .phone-call-keypad button{height:48px;border-radius:50%;background:#ffffff1b;color:#fff;font-size:20px}
 @media(max-height:700px){.phone-call-layer{padding-top:48px;padding-bottom:25px}.phone-call-person{margin-top:30px}.phone-call-avatar{width:92px;height:92px}.phone-call-name{font-size:27px;margin-top:14px}.phone-call-layer.active .phone-call-person{margin-top:22px}.phone-call-layer.active .phone-call-actions{gap:10px;margin-top:12px}.phone-call-layer.active .phone-call-action-circle{width:50px;height:50px}}
@@ -372,7 +373,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   const $=s=>document.querySelector(s);
   const lockScreen=$("#lockScreen"),passcodeScreen=$("#passcodeScreen"),homeScreen=$("#homeScreen"),appWindow=$("#appWindow");
   const toastEl=$("#toast");
-  let entered="",activeApp=null,activeLineTab="home",toastTimer=null,phoneTab="favorites",phoneDialDigits="",phoneCallMode=null,phoneCurrentCallId="call_01",phoneCallFiles=[],phoneCallLineIndex=0,phoneCallStartedAt=0,phoneCallTimer=null,phoneRingtoneAudio=null,phoneCallAudio=null,phoneCallMuted=false,phoneCallRecorded=false,phoneCallDirection="incoming",phoneCallKeypadOpen=false;
+  let entered="",activeApp=null,activeLineTab="home",toastTimer=null,phoneTab="favorites",phoneDialDigits="",phoneCallMode=null,phoneCurrentCallId="call_01",phoneCallFiles=[],phoneCallLineIndex=0,phoneCallStartedAt=0,phoneCallTimer=null,phoneRingtoneAudio=null,phoneCallAudio=null,phoneCallMuted=false,phoneCallRecorded=false,phoneCallDirection="outgoing",phoneCallKeypadOpen=false,phoneCallAwaitingReply=false;
   const passcode="1128";
   const iconSvg={
     phone:'<svg viewBox="0 0 60 60"><defs><linearGradient id="ph" x2="0" y2="1"><stop stop-color="#67e77c"/><stop offset="1" stop-color="#19b94d"/></linearGradient></defs><rect width="60" height="60" rx="14" fill="url(#ph)"/><path d="M19 13c-2 0-5 4-5 7 0 11 16 27 27 27 3 0 7-3 7-5l-7-8-6 4c-4-2-8-6-10-10l4-6-10-9Z" fill="#fff"/></svg>',
@@ -639,7 +640,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(Object.prototype.hasOwnProperty.call(phoneAudioCache,callId))return phoneAudioCache[callId];
     const found=[];
     const extensions=["mp3","m4a","aac","wav"];
-    for(let i=1;i<=40;i++){
+    const indices=callId==="call_01"
+      ?[1,2,3,4,...Array.from({length:35},(_,i)=>i+6)]
+      :Array.from({length:40},(_,i)=>i+1);
+    for(const i of indices){
       let foundUrl="";
       for(const extension of extensions){
         const file=callId+"_"+String(i).padStart(2,"0")+"."+extension;
@@ -657,7 +661,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function phoneContactHtml(){return '<div class="phone-contact-card">'+phoneAvatarHtml()+'<div class="phone-contact-copy"><div class="phone-contact-name">溫尚翊</div><div class="phone-contact-sub">手機 · 生日特輯聯絡人</div></div><button class="phone-call-small" data-phone-action="outgoing" aria-label="撥打電話"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 3.5h2.2l1.2 4.1-1.8 1.8a14.1 14.1 0 0 0 5.8 5.8l1.8-1.8 4.1 1.2v2.2c0 1.1-.9 2-2 2C10.1 18.8 5.2 13.9 5.2 7.5c0-1.1.9-2 2-2Z"/></svg></button></div>';}
   function phoneTabsHtml(){return '<div class="phone-tabs">'+[["favorites","★","常用"],["recents","◷","通話記錄"],["contacts","◉","聯絡人"],["keypad","▦","鍵盤"]].map(([id,icon,label])=>'<button class="phone-tab '+(phoneTab===id?"active":"")+'" data-phone-tab="'+id+'"><span class="phone-tab-icon">'+icon+'</span><span>'+label+'</span></button>').join("")+'</div>';}
   function phoneMainHtml(){
-    if(phoneTab==="favorites")return '<div class="phone-page-title">常用聯絡人</div>'+phoneContactHtml()+'<div class="phone-preview-card"><div class="phone-preview-copy"><strong>來電畫面預覽</strong><span>測試溫尚翊來電、接聽與語音播放</span></div><button class="phone-preview-btn" data-phone-action="incoming-preview">預覽來電</button></div>';
+    if(phoneTab==="favorites")return '<div class="phone-page-title">常用聯絡人</div>'+phoneContactHtml();
     if(phoneTab==="contacts")return '<div class="phone-page-title">聯絡人</div><div class="phone-section-label">生日特輯</div>'+phoneContactHtml();
     if(phoneTab==="recents")return '<div class="phone-page-title">通話記錄</div>'+(phoneRecents.length?phoneRecents.slice(0,12).map(item=>'<div class="phone-recent-row">'+phoneAvatarHtml()+'<div class="phone-recent-copy"><div class="phone-recent-name">溫尚翊</div><div class="phone-recent-sub">'+(item.direction==="outgoing"?"撥出電話":item.direction==="missed"?"未接來電":"來電")+' · '+new Date(item.time).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})+'</div></div><span class="phone-recent-direction">'+(item.direction==="outgoing"?"↗":item.direction==="missed"?"↙":"↙")+'</span></div>').join(""): '<div class="phone-empty"><div class="phone-empty-icon">◷</div>尚無通話記錄</div>');
     return '<div class="phone-page-title">鍵盤</div><div class="phone-keypad-number">'+(phoneDialDigits||"輸入電話號碼")+'</div><div class="phone-keypad-grid">'+[["1",""],["2","ABC"],["3","DEF"],["4","GHI"],["5","JKL"],["6","MNO"],["7","PQRS"],["8","TUV"],["9","WXYZ"],["*",""],["0","+"],["#",""]].map(([n,sub])=>'<button class="phone-key" data-phone-digit="'+n+'">'+n+(sub?'<small>'+sub+'</small>':"<small>&nbsp;</small>")+'</button>').join("")+'</div><button class="phone-key-call" data-phone-action="outgoing" aria-label="撥打溫尚翊"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 3.5h2.2l1.2 4.1-1.8 1.8a14.1 14.1 0 0 0 5.8 5.8l1.8-1.8 4.1 1.2v2.2c0 1.1-.9 2-2 2C10.1 18.8 5.2 13.9 5.2 7.5c0-1.1.9-2-2-2Z"/></svg></button><button class="phone-secondary-clear" data-phone-action="delete-dial" style="display:block;margin:12px auto;background:transparent;color:#087cff;font-size:13px">刪除號碼</button>';
@@ -667,12 +671,12 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     preparePhoneCallFiles(phoneCurrentCallId);
   }
   function phoneCallLayerHtml(){
-    const mode=phoneCallMode||"incoming";
+    const mode=phoneCallMode||"outgoing";
     const avatar=phoneAvatarHtml().replace("phone-avatar","phone-call-avatar");
     if(mode==="incoming")return '<div class="phone-call-layer incoming"><div class="phone-call-top">1128 · 電話</div><div class="phone-call-person">'+avatar+'<div class="phone-call-name">溫尚翊</div><div class="phone-call-type">行動電話</div><div class="phone-call-status">來電中…</div></div><div class="phone-call-actions"><button class="phone-call-action" data-phone-action="decline-call"><span class="phone-call-action-circle red">✕</span><span>拒絕</span></button><button class="phone-call-action" data-phone-action="answer-call"><span class="phone-call-action-circle green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 3.5h2.2l1.2 4.1-1.8 1.8a14.1 14.1 0 0 0 5.8 5.8l1.8-1.8 4.1 1.2v2.2c0 1.1-.9 2-2 2C10.1 18.8 5.2 13.9 5.2 7.5c0-1.1.9-2 2-2Z"/></svg></span><span>接聽</span></button></div></div>';
     if(mode==="outgoing")return '<div class="phone-call-layer outgoing"><div class="phone-call-top">1128 · 電話</div><div class="phone-call-person">'+avatar+'<div class="phone-call-name">溫尚翊</div><div class="phone-call-type">行動電話</div><div class="phone-call-status">正在呼叫…</div></div><div class="phone-call-actions"><button class="phone-call-action" data-phone-action="hangup"><span class="phone-call-action-circle red">✕</span><span>取消</span></button></div></div>';
     if(mode==="ended")return '<div class="phone-call-layer ended"><div class="phone-call-top">1128 · 電話</div><div class="phone-call-person">'+avatar+'<div class="phone-call-name">溫尚翊</div><div class="phone-call-type">通話已結束</div><div class="phone-call-status" id="phoneCallEndNote">謝謝來電</div></div><div class="phone-call-actions"><button class="phone-call-action" data-phone-action="back-to-phone"><span class="phone-call-action-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7M5.5 9v11h13V9M9.5 20v-6h5v6"/></svg></span><span>返回電話</span></button></div></div>';
-    return '<div class="phone-call-layer active '+(phoneCallAudio&&!phoneCallAudio.paused?"playing":"")+'"><div class="phone-call-top">1128 · 電話</div><div class="phone-call-person">'+avatar+'<div class="phone-call-name">溫尚翊</div><div class="phone-call-type">通話中</div><div class="phone-call-timer" id="phoneCallTimer">00:00</div><div class="phone-call-status" id="phoneCallStatus">正在連線…</div><div class="phone-call-wave" aria-hidden="true">'+Array.from({length:17},()=>"<i></i>").join("")+'</div><div class="phone-call-audio-note" id="phoneCallAudioNote">語音播放準備中</div></div>'+(phoneCallKeypadOpen?'<div class="phone-call-keypad">'+["1","2","3","4","5","6","7","8","9","*","0","#"].map(n=>'<button>'+n+'</button>').join("")+'</div>':"")+'<div class="phone-call-actions"><button class="phone-call-action" data-phone-action="toggle-mute"><span class="phone-call-action-circle">'+(phoneCallMuted?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 5.4 1.8M15 9v2a3 3 0 0 1-.4 1.5M6 10v1a6 6 0 0 0 10.2 4.2M18 11a6 6 0 0 1-9.9 4.6M12 17v4M8 21h8M4 4l16 16"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8 21h8"/></svg>')+'</span><span>'+(phoneCallMuted?"取消靜音":"靜音")+'</span></button><button class="phone-call-action" data-phone-action="toggle-keypad"><span class="phone-call-action-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="9.5" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><rect x="16" y="9.5" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><rect x="9.5" y="16" width="5" height="5" rx="1"/><rect x="16" y="16" width="5" height="5" rx="1"/></svg></span><span>鍵盤</span></button><button class="phone-call-action" data-phone-action="toggle-speaker"><span class="phone-call-action-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3Z"/><path d="M16 9a5 5 0 0 1 0 6M18.5 6.5a8.5 8.5 0 0 1 0 11"/></svg></span><span>擴音</span></button></div><button class="phone-call-action phone-call-hangup" data-phone-action="hangup"><span class="phone-call-action-circle red"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 3.5h2.2l1.2 4.1-1.8 1.8a14.1 14.1 0 0 0 5.8 5.8l1.8-1.8 4.1 1.2v2.2c0 1.1-.9 2-2 2C10.1 18.8 5.2 13.9 5.2 7.5c0-1.1.9-2 2-2Z"/></svg></span><span>掛斷</span></button><button class="phone-call-secondary" data-phone-action="toggle-playback">播放／暫停語音</button></div>';
+    return '<div class="phone-call-layer active '+(phoneCallAudio&&!phoneCallAudio.paused?"playing":"")+'"><div class="phone-call-top">1128 · 電話</div><div class="phone-call-person">'+avatar+'<div class="phone-call-name">溫尚翊</div><div class="phone-call-type">通話中</div><div class="phone-call-timer" id="phoneCallTimer">00:00</div><div class="phone-call-status" id="phoneCallStatus">正在連線…</div><div class="phone-call-wave" aria-hidden="true">'+Array.from({length:17},()=>"<i></i>").join("")+'</div><div class="phone-call-audio-note" id="phoneCallAudioNote">語音播放準備中</div></div>'+(phoneCallKeypadOpen?'<div class="phone-call-keypad">'+["1","2","3","4","5","6","7","8","9","*","0","#"].map(n=>'<button>'+n+'</button>').join("")+'</div>':"")+'<div class="phone-call-actions"><button class="phone-call-action" data-phone-action="toggle-mute"><span class="phone-call-action-circle">'+(phoneCallMuted?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 5.4 1.8M15 9v2a3 3 0 0 1-.4 1.5M6 10v1a6 6 0 0 0 10.2 4.2M18 11a6 6 0 0 1-9.9 4.6M12 17v4M8 21h8M4 4l16 16"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8 21h8"/></svg>')+'</span><span>'+(phoneCallMuted?"取消靜音":"靜音")+'</span></button><button class="phone-call-action" data-phone-action="toggle-keypad"><span class="phone-call-action-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="9.5" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><rect x="16" y="9.5" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><rect x="9.5" y="16" width="5" height="5" rx="1"/><rect x="16" y="16" width="5" height="5" rx="1"/></svg></span><span>鍵盤</span></button><button class="phone-call-action" data-phone-action="toggle-speaker"><span class="phone-call-action-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3Z"/><path d="M16 9a5 5 0 0 1 0 6M18.5 6.5a8.5 8.5 0 0 1 0 11"/></svg></span><span>擴音</span></button></div><button class="phone-call-action phone-call-hangup" data-phone-action="hangup"><span class="phone-call-action-circle red"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 3.5h2.2l1.2 4.1-1.8 1.8a14.1 14.1 0 0 0 5.8 5.8l1.8-1.8 4.1 1.2v2.2c0 1.1-.9 2-2 2C10.1 18.8 5.2 13.9 5.2 7.5c0-1.1.9-2 2-2Z"/></svg></span><span>掛斷</span></button><button class="phone-call-secondary" data-phone-action="toggle-playback">播放／暫停語音</button>'+(phoneCallAwaitingReply?'<button class="phone-call-reply" data-phone-action="reply-next">回覆</button>':"")+'</div>';
   }
   function renderPhoneCallLayer(){
     appWindow.querySelector(".phone-call-layer")?.remove();
@@ -695,6 +699,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const note=$("#phoneCallAudioNote"),status=$("#phoneCallStatus");
     if(!phoneCallAudio||!phoneCallFiles.length){if(note)note.textContent="語音素材尚未上傳（預期 call_01_01.mp3）";if(status)status.textContent="已接通";return;}
     if(phoneCallLineIndex>=phoneCallFiles.length){if(note)note.textContent="語音播放完畢";if(status)status.textContent="通話中";appWindow.querySelector(".phone-call-layer")?.classList.remove("playing");return;}
+    phoneCallAwaitingReply=false;
     if(note)note.textContent="正在播放第 "+(phoneCallLineIndex+1)+" 段語音，共 "+phoneCallFiles.length+" 段";
     if(status)status.textContent="溫尚翊正在說話…";
     phoneCallAudio.src=phoneCallFiles[phoneCallLineIndex];
@@ -705,14 +710,39 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(note)note.textContent="正在載入語音…";
     phoneCallFiles=await preparePhoneCallFiles(phoneCurrentCallId);
     phoneCallLineIndex=0;
+    phoneCallAwaitingReply=false;
     if(!phoneCallFiles.length){if(note)note.textContent="語音素材尚未上傳（預期 call_01_01.mp3）";const status=$("#phoneCallStatus");if(status)status.textContent="已接通";return;}
-    if(!phoneCallAudio){phoneCallAudio=new Audio();phoneCallAudio.preload="auto";phoneCallAudio.playsInline=true;phoneCallAudio.onended=()=>{phoneCallLineIndex++;playPhoneCallLine();};phoneCallAudio.onerror=()=>{const n=$("#phoneCallAudioNote");if(n)n.textContent="語音檔無法播放，請確認 MP3 檔案";};}
+    if(!phoneCallAudio){
+      phoneCallAudio=new Audio();phoneCallAudio.preload="auto";phoneCallAudio.playsInline=true;
+      phoneCallAudio.onended=()=>{
+        const status=$("#phoneCallStatus"),audioNote=$("#phoneCallAudioNote");
+        if(phoneCallLineIndex<phoneCallFiles.length-1){
+          phoneCallAwaitingReply=true;
+          if(status)status.textContent="換妳回覆";
+          if(audioNote)audioNote.textContent="這句說完了，點擊「回覆」再繼續";
+        }else{
+          phoneCallAwaitingReply=false;
+          if(status)status.textContent="通話內容已播放完畢";
+          if(audioNote)audioNote.textContent="他想說的話都說完了";
+        }
+        appWindow.querySelector(".phone-call-layer")?.classList.remove("playing");
+        renderPhoneCallLayer();
+      };
+      phoneCallAudio.onerror=()=>{const n=$("#phoneCallAudioNote");if(n)n.textContent="語音檔無法播放，請確認 MP3 檔案";};
+    }
+    playPhoneCallLine();
+  }
+  function replyToPhoneCall(){
+    if(!phoneCallAwaitingReply)return;
+    phoneCallAwaitingReply=false;
+    phoneCallLineIndex++;
+    renderPhoneCallLayer();
     playPhoneCallLine();
   }
   function startPhoneCallTimer(){clearInterval(phoneCallTimer);phoneCallStartedAt=Date.now();phoneCallTimer=setInterval(updatePhoneCallTimer,1000);}
   function answerPhoneCall(){stopPhoneRingtone();phoneCallMode="active";phoneCallDirection="incoming";phoneCallRecorded=false;phoneCallMuted=false;phoneCallKeypadOpen=false;renderPhoneCallLayer();startPhoneCallTimer();startPhoneCallPlayback();}
   function startOutgoingPhoneCall(){
-    phoneCurrentCallId="call_01";phoneCallMode="outgoing";phoneCallDirection="outgoing";phoneCallRecorded=false;phoneCallMuted=false;phoneCallKeypadOpen=false;
+    phoneCurrentCallId="call_01";phoneCallMode="outgoing";phoneCallDirection="outgoing";phoneCallRecorded=false;phoneCallMuted=false;phoneCallKeypadOpen=false;phoneCallAwaitingReply=false;
     renderPhoneCallLayer();preparePhoneCallFiles(phoneCurrentCallId);
     setTimeout(()=>{if(phoneCallMode!=="outgoing")return;phoneCallMode="active";renderPhoneCallLayer();startPhoneCallTimer();startPhoneCallPlayback();},1300);
   }
@@ -725,7 +755,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     stopPhoneRingtone();if(phoneCallAudio){phoneCallAudio.pause();phoneCallAudio.currentTime=0;}
     clearInterval(phoneCallTimer);phoneCallTimer=null;
     savePhoneRecent(direction||phoneCallDirection);
-    phoneCallMode="ended";phoneCallStartedAt=0;phoneCallKeypadOpen=false;renderPhoneCallLayer();
+    phoneCallMode="ended";phoneCallStartedAt=0;phoneCallKeypadOpen=false;phoneCallAwaitingReply=false;renderPhoneCallLayer();
     const note=$("#phoneCallEndNote");if(note)note.textContent=direction==="missed"?"未接來電": "通話已結束";
   }
   function showIncomingCall(callId){
@@ -737,7 +767,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function togglePhoneMute(){phoneCallMuted=!phoneCallMuted;if(phoneCallAudio)phoneCallAudio.muted=phoneCallMuted;renderPhoneCallLayer();}
   function togglePhonePlayback(){if(!phoneCallAudio){showToast("目前沒有可播放的語音");return;}if(phoneCallAudio.paused){phoneCallAudio.play().then(()=>appWindow.querySelector(".phone-call-layer")?.classList.add("playing")).catch(()=>showToast("語音播放失敗"));}else{phoneCallAudio.pause();appWindow.querySelector(".phone-call-layer")?.classList.remove("playing");}}
   function returnToPhone(){phoneCallMode=null;stopPhoneRingtone();clearInterval(phoneCallTimer);phoneCallTimer=null;$("#status").classList.add("dark");renderPhone();}
-  window.trigger1128IncomingCall=showIncomingCall;
+  // 電話由玩家主動撥出，不提供主動來電觸發。
   function renderApp(id){
     activeApp=id;
     const app=apps.find(a=>a.id===id);
@@ -805,7 +835,6 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       const digit=e.target.closest("[data-phone-digit]");if(digit){phoneDialDigits+=digit.dataset.phoneDigit;renderPhone();return;}
       const action=e.target.closest("[data-phone-action]");
       if(action){const name=action.dataset.phoneAction;
-        if(name==="incoming-preview"){showIncomingCall("call_01");return;}
         if(name==="outgoing"){startOutgoingPhoneCall();return;}
         if(name==="answer-call"){answerPhoneCall();return;}
         if(name==="decline-call"){finishPhoneCall("missed");return;}
@@ -815,6 +844,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         if(name==="toggle-keypad"){phoneCallKeypadOpen=!phoneCallKeypadOpen;renderPhoneCallLayer();return;}
         if(name==="toggle-speaker"){showToast("音訊會依手機目前的輸出裝置播放");return;}
         if(name==="toggle-playback"){togglePhonePlayback();return;}
+        if(name==="reply-next"){replyToPhoneCall();return;}
         if(name==="delete-dial"){phoneDialDigits=phoneDialDigits.slice(0,-1);renderPhone();return;}
       }
     }
