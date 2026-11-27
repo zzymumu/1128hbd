@@ -372,13 +372,13 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function loadLineState(){
     try{
       const saved=JSON.parse(localStorage.getItem(LINE_STORAGE_KEY)||"{}");
-      const messages=Array.isArray(saved.messages)?saved.messages.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").slice(-60):[];
+      const messages=Array.isArray(saved.messages)?saved.messages.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").slice(-100):[];
       return {avatar:typeof saved.avatar==="string"?saved.avatar:"",messages:messages,used:messages.filter(m=>m.role==="user").length};
     }catch{return {avatar:"",messages:[],used:0}}
   }
   let lineState=loadLineState();
   function saveLineState(){
-    try{localStorage.setItem(LINE_STORAGE_KEY,JSON.stringify({avatar:lineState.avatar,messages:lineState.messages.slice(-60)}))}
+    try{localStorage.setItem(LINE_STORAGE_KEY,JSON.stringify({avatar:lineState.avatar,messages:lineState.messages.slice(-100)}))}
     catch{showToast("儲存空間不足，請換一張較小的圖片")}
   }
   function lineEscape(value){
@@ -428,13 +428,13 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   }
   function lineChatPage(){
     const used=lineState.messages.filter(m=>m.role==="user").length;
-    const remaining=Math.max(0,30-used);
+    const remaining=Math.max(0,50-used);
     const messages=lineState.messages.map(lineMessageRow).join("");
     const pending=linePendingMessage?lineMessageRow({role:"user",content:linePendingMessage,time:Date.now()}):"";
     const typing=lineSending?'<div class="line-message-row theirs line-typing"><img class="line-message-avatar" src="'+LINE_AVATAR_URL+'" alt=""><div class="line-message-bubble">正在輸入⋯</div></div>':"";
-    const empty=messages?"":'<div class="line-chat-empty">傳訊息給溫尚翊，開始今天的聊天吧。<br>這次生日特輯有 30 次自由聊天機會。</div>';
+    const empty=messages?"":'<div class="line-chat-empty">傳訊息給溫尚翊，開始今天的聊天吧。<br>這次生日特輯有 50 輪自由聊天機會。</div>';
     const limit=remaining===0;
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><img class="line-chat-mini-avatar" src="'+LINE_AVATAR_URL+'" alt=""><span class="line-chat-title">溫尚翊</span><button data-toast="語音通話" aria-label="語音通話">'+lineIcons.call+'</button><button data-toast="更多選項" aria-label="更多">'+lineIcons.qr+'</button></div><div class="line-chat-quota">'+(limit?"本次生日聊天的 30 則訊息已用完":"還可以傳送 "+remaining+" 則訊息")+'</div><div class="line-chat-messages" id="lineChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+pending+typing+'</div>'+(limit?'<div class="line-chat-limit">今天的 30 次聊天機會已經用完啦</div>':'<form class="line-chat-composer" id="lineComposer"><button type="button" data-toast="更多功能" aria-label="更多">'+lineIcons.add+'</button><button type="button" data-toast="照片" aria-label="照片">'+lineIcons.photo+'</button><input class="line-chat-input" id="lineMessageInput" type="text" maxlength="1200" autocomplete="off" placeholder="輸入訊息" '+(lineSending?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineSending?"disabled":"")+'>送出</button></form>');
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><img class="line-chat-mini-avatar" src="'+LINE_AVATAR_URL+'" alt=""><span class="line-chat-title">溫尚翊</span><button data-toast="語音通話" aria-label="語音通話">'+lineIcons.call+'</button><button data-toast="更多選項" aria-label="更多">'+lineIcons.qr+'</button></div><div class="line-chat-quota">'+(limit?"本次生日聊天的 50 輪聊天機會已用完":"還可以傳送 "+remaining+" 則訊息")+'</div><div class="line-chat-messages" id="lineChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+pending+typing+'</div>'+(limit?'<div class="line-chat-limit">今天的 50 輪聊天機會已經用完啦</div>':'<form class="line-chat-composer" id="lineComposer"><button type="button" data-toast="更多功能" aria-label="更多">'+lineIcons.add+'</button><button type="button" data-toast="照片" aria-label="照片">'+lineIcons.photo+'</button><input class="line-chat-input" id="lineMessageInput" type="text" maxlength="1200" autocomplete="off" placeholder="輸入訊息" '+(lineSending?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineSending?"disabled":"")+'>送出</button></form>');
   }
   function linePageHtml(){
     if(lineView==="profile")return lineProfilePage();
@@ -491,7 +491,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const content=(input?.value||"").trim();
     if(!content)return;
     const used=lineState.messages.filter(m=>m.role==="user").length;
-    if(used>=30){showToast("這次生日聊天的 30 次機會已經用完");renderLine();return}
+    if(used>=50){showToast("這次生日聊天的 50 輪機會已經用完");renderLine();return}
     linePendingMessage=content;lineSending=true;renderLine();
     const messages=lineState.messages.map(m=>({role:m.role,content:m.content})).concat([{role:"user",content:content}]);
     try{
@@ -501,7 +501,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("溫尚翊還沒有回覆，請再試一次");
       const now=Date.now();
       lineState.messages.push({role:"user",content:content,time:now},{role:"assistant",content:data.reply.trim(),time:Date.now()});
-      lineState.messages=lineState.messages.slice(-60);lineState.used=Number(data.used)||used+1;
+      lineState.messages=lineState.messages.slice(-100);lineState.used=Number(data.used)||used+1;
       saveLineState();linePendingMessage=null;lineSending=false;renderLine();
     }catch(error){
       linePendingMessage=null;lineSending=false;renderLine();showToast(error.message||"連線暫時不穩定，請稍後再試");
