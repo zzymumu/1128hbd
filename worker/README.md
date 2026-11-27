@@ -2,6 +2,10 @@
 
 This is the server-side chat endpoint for the 1128 birthday phone simulator.
 
+## Character setup
+
+The LINE character is configured as an established fictional boyfriend version of Wen Shangyi, with natural Taiwanese Mandarin, familiar couple dynamics, restrained affection, and clear boundaries against inventing real private-life details. The roleplay uses the project's supplied character traits rather than claiming to reproduce the real person's private personality.
+
 ## What it does
 
 - Calls DeepSeek Chat Completions using `deepseek-v4-pro` in non-thinking mode.
