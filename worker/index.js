@@ -120,7 +120,7 @@ export default {
         return reply({ error: "单条讯息请控制在 1200 字以内。" }, 400, origin);
       }
       totalChars += content.length;
-      if (totalChars > 10000) {
+      if (totalChars > 24000) {
         return reply({ error: "这段聊天记录太长了。" }, 400, origin);
       }
       if (item.role === "user") userCount += 1;
