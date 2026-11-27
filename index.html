@@ -765,7 +765,23 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     renderPhoneCallLayer();preparePhoneCallFiles(phoneCurrentCallId);playPhoneRingtone();
   }
   function togglePhoneMute(){phoneCallMuted=!phoneCallMuted;if(phoneCallAudio)phoneCallAudio.muted=phoneCallMuted;renderPhoneCallLayer();}
-  function togglePhonePlayback(){if(!phoneCallAudio){showToast("目前沒有可播放的語音");return;}if(phoneCallAudio.paused){phoneCallAudio.play().then(()=>appWindow.querySelector(".phone-call-layer")?.classList.add("playing")).catch(()=>showToast("語音播放失敗"));}else{phoneCallAudio.pause();appWindow.querySelector(".phone-call-layer")?.classList.remove("playing");}}
+  function togglePhonePlayback(){
+    if(!phoneCallAudio){showToast("目前沒有可播放的語音");return;}
+    if(phoneCallAudio.paused){
+      if(phoneCallAudio.ended){
+        phoneCallAudio.currentTime=0;
+        phoneCallAwaitingReply=false;
+        const status=$("#phoneCallStatus"),note=$("#phoneCallAudioNote");
+        if(status)status.textContent="溫尚翊正在說話…";
+        if(note)note.textContent="重新播放第 "+(phoneCallLineIndex+1)+" 段語音";
+        renderPhoneCallLayer();
+      }
+      phoneCallAudio.play().then(()=>appWindow.querySelector(".phone-call-layer")?.classList.add("playing")).catch(()=>showToast("語音播放失敗"));
+    }else{
+      phoneCallAudio.pause();
+      appWindow.querySelector(".phone-call-layer")?.classList.remove("playing");
+    }
+  }
   function returnToPhone(){phoneCallMode=null;stopPhoneRingtone();clearInterval(phoneCallTimer);phoneCallTimer=null;$("#status").classList.add("dark");renderPhone();}
   // 電話由玩家主動撥出，不提供主動來電觸發。
   function renderApp(id){
