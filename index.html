@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#090b12">
+<title>1128 · Birthday Phone</title>
+<style>
+:root{color-scheme:light;--ink:#15171b;--muted:#8b9099;--line:#e9eaed;--green:#06c755;--ios-blue:#087cff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",Arial,sans-serif;color:var(--ink)}
+body{min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 10%,#f8f7f4 0,#e7e8ec 48%,#d9dce2 100%);overflow:hidden}
+button,input{font:inherit}
+button{border:0;cursor:pointer}
+.stage{width:100%;min-height:100vh;display:grid;place-items:center;padding:18px}
+.device{position:relative;width:min(402px,100vw);height:min(874px,calc(100dvh - 28px));min-height:590px;padding:9px;border-radius:57px;background:linear-gradient(135deg,#777b82,#17191e 20%,#07080a 70%,#62666e);box-shadow:0 34px 90px #15192340,0 8px 22px #15192324,inset 0 0 0 1px #ffffff55;isolation:isolate}
+.device:before{content:"";position:absolute;inset:2px;border-radius:55px;border:1px solid #ffffff55;pointer-events:none;z-index:5}
+.side-button{position:absolute;width:3px;background:linear-gradient(90deg,#111,#737780,#17191d);border-radius:4px;left:-2px;z-index:-1}
+.side-button.one{height:28px;top:150px}.side-button.two{height:54px;top:205px}.side-button.three{height:54px;top:274px}
+.screen{position:relative;width:100%;height:100%;border-radius:49px;overflow:hidden;background:#11151f;isolation:isolate}
+.wallpaper{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 18% 20%,#ffbf9b 0,transparent 34%),radial-gradient(ellipse at 82% 32%,#8c9ed8 0,transparent 38%),radial-gradient(ellipse at 55% 85%,#263f65 0,transparent 44%),linear-gradient(150deg,#2e3b5e 0%,#17243b 44%,#0a1323 100%)}
+.wallpaper:before{content:"";position:absolute;width:125%;height:68%;left:-15%;top:34%;border-radius:50%;background:linear-gradient(120deg,#f3b59a44,#8b9fca33 45%,#0d1a31aa);filter:blur(30px);transform:rotate(-17deg)}
+.wallpaper:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#00000008 0%,#00000000 34%,#02061155 100%)}
+.grain{position:absolute;inset:0;opacity:.12;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.34'/%3E%3C/svg%3E")}
+.status{position:absolute;top:0;left:0;right:0;height:42px;padding:12px 25px 0;display:flex;align-items:flex-start;justify-content:space-between;color:#fff;font-size:14px;font-weight:650;letter-spacing:.1px;z-index:12;pointer-events:none}
+.status-left{display:flex;align-items:center;gap:5px}
+.status-right{display:flex;align-items:center;gap:5px}
+.status svg{display:block}
+.dynamic-island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:118px;height:34px;border-radius:24px;background:#050506;z-index:13;box-shadow:0 1px 2px #0008}
+.dynamic-island:after{content:"";position:absolute;right:13px;top:10px;width:7px;height:7px;border-radius:50%;background:#171a24;box-shadow:0 0 0 2px #10121a}
+.lock-content{position:absolute;inset:0;color:white;text-align:center;z-index:2}
+.lock-date{position:absolute;top:112px;left:0;right:0;font-size:18px;font-weight:570;letter-spacing:.15px;text-shadow:0 1px 12px #0004}
+.lock-time{position:absolute;top:132px;left:0;right:0;font-size:92px;line-height:1.08;font-weight:250;letter-spacing:-5px;text-shadow:0 2px 18px #0003;font-variant-numeric:tabular-nums}
+.lock-note{position:absolute;top:250px;left:0;right:0;font-size:13px;color:#ffffffd9;letter-spacing:.2px}
+.lock-bottom{position:absolute;bottom:26px;left:0;right:0;padding:0 31px;display:flex;align-items:center;justify-content:space-between}
+.round-control{width:49px;height:49px;border-radius:50%;background:#ffffff27;border:1px solid #ffffff3c;color:white;display:grid;place-items:center;backdrop-filter:blur(14px)}
+.round-control svg{width:21px;height:21px}
+.unlock-hint{position:absolute;bottom:92px;left:0;right:0;color:#ffffffdc;font-size:13px;letter-spacing:.2px;animation:breathe 2.2s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}
+.home-indicator{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:135px;height:5px;border-radius:8px;background:#fff;z-index:30;cursor:pointer;opacity:.95}
+.passcode-screen{position:absolute;inset:0;z-index:20;color:white;text-align:center;display:none}
+.passcode-screen.visible{display:block;animation:fadein .22s ease}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.passcode-title{position:absolute;top:170px;left:0;right:0;font-size:19px;font-weight:550}
+.passcode-subtitle{position:absolute;top:202px;left:0;right:0;font-size:13px;color:#ffffffb8}
+.dots{position:absolute;top:247px;left:0;right:0;display:flex;justify-content:center;gap:18px}
+.dot{width:11px;height:11px;border:1.5px solid #ffffffd9;border-radius:50%;transition:background .12s,transform .12s}
+.dot.filled{background:white;transform:scale(1.03)}
+.keypad{position:absolute;top:303px;left:50%;transform:translateX(-50%);width:270px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px 18px}
+.key{width:72px;height:72px;border-radius:50%;justify-self:center;background:#ffffff24;border:1px solid #ffffff25;color:white;font-size:30px;font-weight:350;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;backdrop-filter:blur(10px);transition:background .12s,transform .12s}
+.key:active{background:#ffffff55;transform:scale(.94)}
+.key small{font-size:8px;font-weight:650;letter-spacing:1.5px;margin-top:5px;min-height:8px}
+.key.blank{visibility:hidden}.key.utility{font-size:13px;background:transparent;border:0}
+.passcode-error{position:absolute;top:280px;left:0;right:0;color:#ffd4d4;font-size:12px;opacity:0;transition:opacity .15s}
+.passcode-error.show{opacity:1}
+.passcode-cancel{position:absolute;bottom:48px;left:28px;color:white;background:transparent;font-size:14px}
+.passcode-delete{position:absolute;bottom:48px;right:28px;color:white;background:transparent;font-size:14px}
+.home-screen{position:absolute;inset:0;display:none;z-index:3;color:white}
+.home-screen.visible{display:block;animation:fadein .28s ease}
+.home-wallpaper{position:absolute;inset:0;background:radial-gradient(ellipse at 14% 17%,#f2b99b 0,transparent 32%),radial-gradient(ellipse at 83% 36%,#9baad3 0,transparent 38%),radial-gradient(ellipse at 45% 95%,#273f65 0,transparent 48%),linear-gradient(150deg,#45506e 0%,#1c2b48 45%,#0c1526 100%)}
+.home-wallpaper:after{content:"";position:absolute;inset:0;background:#07101b18;backdrop-filter:saturate(1.05)}
+.app-grid{position:absolute;top:92px;left:18px;right:18px;display:grid;grid-template-columns:repeat(4,1fr);column-gap:9px;row-gap:22px}
+.app-icon-wrap{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;color:#fff;text-shadow:0 1px 4px #0006}
+.app-icon{width:57px;height:57px;border-radius:14px;display:grid;place-items:center;box-shadow:0 3px 9px #0003,inset 0 0 0 1px #ffffff20;overflow:hidden;position:relative}
+.app-icon svg{width:100%;height:100%;display:block}
+.app-label{font-size:11px;font-weight:500;line-height:14px;white-space:nowrap}
+.dock{position:absolute;left:12px;right:12px;bottom:26px;height:91px;border-radius:29px;background:#ffffff2a;border:1px solid #ffffff30;backdrop-filter:blur(24px) saturate(1.4);display:flex;align-items:center;justify-content:space-evenly;padding:0 10px}
+.dock .app-icon-wrap{gap:0}
+.dock .app-label{display:none}
+.page-dots{position:absolute;bottom:132px;left:0;right:0;display:flex;justify-content:center;gap:6px}
+.page-dots span{width:5px;height:5px;border-radius:50%;background:#ffffff66}.page-dots span:first-child{background:#fff}
+.app-window{position:absolute;inset:0;background:#f7f7f9;z-index:15;display:none;overflow:hidden;color:#17191d}
+.app-window.visible{display:flex;flex-direction:column;animation:appopen .2s ease}
+@keyframes appopen{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
+.app-status-spacer{height:48px;flex:0 0 48px;background:inherit}
+.app-status-spacer.dark{background:#f7f7f9}
+.app-content{flex:1;min-height:0;overflow:auto;background:#f7f7f9}
+.app-nav{height:53px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:#f7f7f9;border-bottom:1px solid #eceef0;flex:0 0 53px}
+.app-nav h2{font-size:20px;font-weight:700;margin:0;letter-spacing:-.4px}
+.nav-action{background:transparent;color:#087cff;font-size:15px;padding:8px}
+.app-homebar{height:28px;flex:0 0 28px;background:inherit;display:flex;align-items:center;justify-content:center;z-index:22}
+.app-homebar:after{content:"";width:135px;height:5px;border-radius:8px;background:#161616}
+.line-window{background:#fff}
+.line-window .app-status-spacer{background:#fff}
+.line-window .app-content{background:#fff}
+.line-top{height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:#fff;flex:0 0 54px}
+.line-top h2{font-size:22px;font-weight:750;margin:0;letter-spacing:-.5px}
+.line-top-actions{display:flex;align-items:center;gap:19px;color:#222}
+.line-top-actions button{background:transparent;padding:3px;color:inherit;display:grid;place-items:center}
+.line-top-actions svg{width:22px;height:22px}
+.line-search{height:37px;margin:5px 16px 15px;border-radius:9px;background:#f1f2f4;display:flex;align-items:center;padding:0 11px;gap:7px;color:#8b9099;font-size:14px}
+.line-search svg{width:17px;height:17px}
+.line-tabs{height:61px;border-top:1px solid #ededed;display:flex;align-items:stretch;justify-content:space-around;background:#fff;flex:0 0 61px}
+.line-tab{background:transparent;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#858990;font-size:10px;font-weight:550}
+.line-tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.line-tab.active{color:#06c755}
+.line-home-section{padding:0 18px}
+.line-section-title{font-size:14px;font-weight:700;margin:9px 0 12px}
+.line-profile{display:flex;align-items:center;gap:13px;padding:13px 0;border-bottom:1px solid #f0f0f0}
+.line-avatar{width:49px;height:49px;border-radius:50%;background:linear-gradient(145deg,#d9e6d9,#a7c5ac);display:grid;place-items:center;color:#fff;font-size:21px;font-weight:650;flex:0 0 auto}
+.line-profile-copy{flex:1;min-width:0}
+.line-profile-name{font-size:15px;font-weight:650}
+.line-profile-sub{font-size:12px;color:#9a9da3;margin-top:4px}
+.line-row{display:flex;align-items:center;min-height:58px;gap:12px;border-bottom:1px solid #f2f2f2;color:#24272b;font-size:14px}
+.line-row-icon{width:31px;height:31px;border-radius:10px;background:#f1f7f2;color:#06c755;display:grid;place-items:center}
+.line-row-icon svg{width:18px;height:18px}
+.line-row .chev{margin-left:auto;color:#c4c7cc;font-size:22px;font-weight:300}
+.line-empty{position:absolute;left:0;right:0;top:42%;transform:translateY(-50%);text-align:center;padding:0 30px;color:#a2a6ac}
+.line-empty-icon{width:62px;height:62px;margin:0 auto 16px;border-radius:50%;background:#f3f4f5;display:grid;place-items:center;color:#b5bbc0}
+.line-empty-icon svg{width:28px;height:28px}
+.line-empty strong{display:block;font-size:15px;color:#656b72;font-weight:600;margin-bottom:7px}
+.line-empty p{font-size:12px;line-height:1.6;margin:0}
+.line-list{padding:0 18px}
+.line-placeholder{padding:20px 0;border-bottom:1px solid #f0f0f0;color:#9b9fa5;font-size:13px}
+.generic-title{font-size:29px;font-weight:750;letter-spacing:-.8px;margin:13px 20px 19px}
+.settings-group{background:#fff;border-top:1px solid #eceef0;border-bottom:1px solid #eceef0;margin:12px 0}
+.settings-row{min-height:54px;padding:0 19px;display:flex;align-items:center;gap:13px;border-bottom:1px solid #f0f0f0;font-size:15px}
+.settings-row:last-child{border-bottom:0}
+.settings-icon{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:white;font-size:15px}
+.settings-row .chev{margin-left:auto;color:#b7bbc1;font-size:22px}
+.settings-note{font-size:12px;color:#9298a1;line-height:1.55;margin:15px 20px}
+.calendar-head{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 8px}
+.calendar-head strong{font-size:24px}
+.calendar-grid{padding:8px 14px;display:grid;grid-template-columns:repeat(7,1fr);gap:8px 0;text-align:center}
+.calendar-grid span{height:35px;display:grid;place-items:center;font-size:14px;color:#333}
+.calendar-grid .weekday{height:24px;color:#8b9099;font-size:11px}
+.calendar-grid .today{background:#e84b54;color:#fff;border-radius:50%;width:31px;height:31px;justify-self:center}
+.photo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px}
+.photo-tile{aspect-ratio:1;background:linear-gradient(135deg,#e8bca4,#687b9b);position:relative;overflow:hidden}
+.photo-tile:nth-child(3n){background:linear-gradient(140deg,#d7d9d2,#7c8b80)}
+.photo-tile:nth-child(3n+1){background:linear-gradient(140deg,#d8b59c,#34445e)}
+.photo-tile:after{content:"";position:absolute;width:130%;height:65%;border-radius:50%;background:#ffffff25;left:-15%;bottom:-28%;filter:blur(8px)}
+.camera-preview{flex:1;background:radial-gradient(circle at 50% 45%,#25272b 0 23%,#08090b 24% 100%);display:grid;place-items:center;color:#ffffff66}
+.camera-lens{width:125px;height:125px;border-radius:50%;border:10px solid #34373d;box-shadow:0 0 0 4px #141619,inset 0 0 0 8px #101216;background:radial-gradient(circle at 40% 35%,#647487,#111b29 42%,#030405 70%)}
+.camera-controls{height:105px;background:#111;display:flex;align-items:center;justify-content:space-around}
+.shutter{width:67px;height:67px;border:5px solid white;border-radius:50%;background:#ddd;box-shadow:inset 0 0 0 2px #222}
+.toast{position:absolute;left:50%;bottom:58px;transform:translate(-50%,12px);padding:10px 15px;background:#202329e8;color:#fff;border-radius:20px;font-size:12px;z-index:50;opacity:0;pointer-events:none;transition:.2s;white-space:nowrap}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:520px){body{background:#080a0e}.stage{padding:0;min-height:100dvh}.device{width:100vw;height:100dvh;min-height:0;padding:0;border-radius:0;background:#08090c;box-shadow:none}.device:before{display:none}.screen{border-radius:0}.side-button{display:none}.home-indicator{bottom:max(8px,env(safe-area-inset-bottom))}}
+@media(max-height:700px) and (min-width:521px){.device{height:calc(100dvh - 12px);min-height:0}.app-grid{top:75px;row-gap:12px}.app-icon{width:50px;height:50px}.lock-time{font-size:78px}.lock-date{top:90px}.lock-time{top:112px}.passcode-title{top:115px}.passcode-subtitle{top:146px}.dots{top:185px}.keypad{top:230px;gap:7px 14px}.key{width:62px;height:62px}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="device" aria-label="1128 birthday phone">
+    <span class="side-button one"></span><span class="side-button two"></span><span class="side-button three"></span>
+    <main class="screen" id="screen">
+      <div class="wallpaper"></div><div class="grain"></div>
+      <div class="status" id="status">
+        <div class="status-left"><span id="statusTime">9:41</span></div>
+        <div class="status-right">
+          <svg width="17" height="13" viewBox="0 0 17 13" fill="none"><path d="M1 4.1C5.2.4 11.8.4 16 4.1M3.5 6.7c2.8-2.4 7.2-2.4 10 0M6.1 9.2c1.4-1.2 3.4-1.2 4.8 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8.5" cy="11.3" r="1" fill="currentColor"/></svg>
+          <svg width="16" height="13" viewBox="0 0 16 13" fill="none"><path d="M1 11.5V8.8h2v2.7M5 11.5V6.5h2v5M9 11.5V3.8h2v7.7M13 11.5V1h2v10.5" fill="currentColor"/></svg>
+          <svg width="26" height="13" viewBox="0 0 26 13" fill="none"><rect x=".6" y=".6" width="21.5" height="11.8" rx="3" stroke="currentColor" stroke-width="1.1"/><rect x="2.2" y="2.2" width="17.9" height="8.6" rx="1.7" fill="currentColor"/><path d="M23.5 4.2v4.6c1.1-.5 1.7-1.2 1.7-2.3s-.6-1.8-1.7-2.3Z" fill="currentColor"/></svg>
+        </div>
+      </div>
+      <div class="dynamic-island"></div>
+
+      <section class="lock-content" id="lockScreen">
+        <div class="lock-date" id="lockDate">11月28日 星期六</div>
+        <div class="lock-time" id="lockTime">9:41</div>
+        <div class="lock-note">週末愉快</div>
+        <div class="unlock-hint">向上滑動以解鎖</div>
+        <div class="lock-bottom">
+          <button class="round-control" aria-label="手電筒" id="flashlight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l1 5-2 2v9l-2 2-2-2v-9L8 8l1-5Z"/><path d="M9 8h6"/></svg></button>
+          <button class="round-control" aria-label="相機" id="lockCamera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+        </div>
+      </section>
+
+      <section class="passcode-screen" id="passcodeScreen">
+        <div class="passcode-title">輸入密碼</div>
+        <div class="passcode-subtitle">解鎖 iPhone</div>
+        <div class="dots" id="dots"><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i></div>
+        <div class="passcode-error" id="passcodeError">密碼錯誤，請再試一次</div>
+        <div class="keypad" id="keypad">
+          <button class="key" data-key="1">1<small>&nbsp;</small></button>
+          <button class="key" data-key="2">2<small>ABC</small></button>
+          <button class="key" data-key="3">3<small>DEF</small></button>
+          <button class="key" data-key="4">4<small>GHI</small></button>
+          <button class="key" data-key="5">5<small>JKL</small></button>
+          <button class="key" data-key="6">6<small>MNO</small></button>
+          <button class="key" data-key="7">7<small>PQRS</small></button>
+          <button class="key" data-key="8">8<small>TUV</small></button>
+          <button class="key" data-key="9">9<small>WXYZ</small></button>
+          <button class="key blank" tabindex="-1"></button>
+          <button class="key" data-key="0">0<small>&nbsp;</small></button>
+          <button class="key utility" data-action="delete">刪除</button>
+        </div>
+        <button class="passcode-cancel" id="cancelPasscode">取消</button>
+        <button class="passcode-delete" id="deletePasscode" style="display:none">刪除</button>
+      </section>
+
+      <section class="home-screen" id="homeScreen">
+        <div class="home-wallpaper"></div>
+        <div class="app-grid" id="appGrid"></div>
+        <div class="page-dots"><span></span><span></span></div>
+        <div class="dock" id="dock"></div>
+      </section>
+
+      <section class="app-window" id="appWindow" aria-live="polite"></section>
+      <div class="toast" id="toast"></div>
+      <div class="home-indicator" id="homeIndicator" aria-label="返回主畫面"></div>
+    </main>
+  </div>
+</div>
+<script>
+(function(){
+  const $=s=>document.querySelector(s);
+  const lockScreen=$("#lockScreen"),passcodeScreen=$("#passcodeScreen"),homeScreen=$("#homeScreen"),appWindow=$("#appWindow");
+  const toastEl=$("#toast");
+  let entered="",activeApp=null,activeLineTab="home",toastTimer=null;
+  const passcode="1128";
+  const iconSvg={
+    phone:'<svg viewBox="0 0 60 60"><defs><linearGradient id="ph" x2="0" y2="1"><stop stop-color="#67e77c"/><stop offset="1" stop-color="#19b94d"/></linearGradient></defs><rect width="60" height="60" rx="14" fill="url(#ph)"/><path d="M19 13c-2 0-5 4-5 7 0 11 16 27 27 27 3 0 7-3 7-5l-7-8-6 4c-4-2-8-6-10-10l4-6-10-9Z" fill="#fff"/></svg>',
+    messages:'<svg viewBox="0 0 60 60"><defs><linearGradient id="ms" x2="0" y2="1"><stop stop-color="#65e77c"/><stop offset="1" stop-color="#19b84d"/></linearGradient></defs><rect width="60" height="60" rx="14" fill="url(#ms)"/><path d="M12 17.5c0-4 3.3-7 7.3-7h21.4c4 0 7.3 3 7.3 7v17c0 4-3.3 7-7.3 7H27l-10 7v-7.1c-3-.9-5-3.5-5-6.9v-17Z" fill="#fff"/><path d="M21 26h18M21 32h13" stroke="#29bd57" stroke-width="2.8" stroke-linecap="round"/></svg>',
+    safari:'<svg viewBox="0 0 60 60"><defs><linearGradient id="sf" x2="0" y2="1"><stop stop-color="#8be8ff"/><stop offset="1" stop-color="#0877d8"/></linearGradient></defs><rect width="60" height="60" rx="14" fill="url(#sf)"/><circle cx="30" cy="30" r="21" fill="#fff" opacity=".96"/><circle cx="30" cy="30" r="18" fill="#d9f3ff"/><path d="m37 19-5 14-9 8 5-14 9-8Z" fill="#f34b54"/><path d="m23 41 5-14 9-8-5 14-9 8Z" fill="#1673c9"/></svg>',
+    photos:'<svg viewBox="0 0 60 60"><rect width="60" height="60" rx="14" fill="#f9f9fa"/><g transform="translate(30 30)"><ellipse cy="-11" rx="7" ry="12" fill="#ff4b54"/><ellipse cy="-11" rx="7" ry="12" fill="#ffb52e" transform="rotate(45)"/><ellipse cy="-11" rx="7" ry="12" fill="#ffe34a" transform="rotate(90)"/><ellipse cy="-11" rx="7" ry="12" fill="#54c96a" transform="rotate(135)"/><ellipse cy="-11" rx="7" ry="12" fill="#40b9e8" transform="rotate(180)"/><ellipse cy="-11" rx="7" ry="12" fill="#4777e8" transform="rotate(225)"/><ellipse cy="-11" rx="7" ry="12" fill="#9866d8" transform="rotate(270)"/><ellipse cy="-11" rx="7" ry="12" fill="#ef62a5" transform="rotate(315)"/><circle r="5" fill="#fff"/></g></svg>',
+    camera:'<svg viewBox="0 0 60 60"><rect width="60" height="60" rx="14" fill="#25272b"/><path d="M12 20h9l4-5h11l4 5h8a3 3 0 0 1 3 3v20a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3V23a3 3 0 0 1 3-3Z" fill="#d9dce0"/><circle cx="30" cy="31" r="10" fill="#424952" stroke="#fff" stroke-width="2"/><circle cx="30" cy="31" r="6" fill="#182d45"/></svg>',
+    calendar:'<svg viewBox="0 0 60 60"><rect width="60" height="60" rx="14" fill="#fff"/><path d="M0 14a14 14 0 0 1 14-14h32a14 14 0 0 1 14 14v4H0v-4Z" fill="#f14d56"/><text x="30" y="11.5" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">星期六</text><text x="30" y="46" text-anchor="middle" font-size="31" font-weight="400" fill="#25272b">28</text></svg>',
+    clock:'<svg viewBox="0 0 60 60"><rect width="60" height="60" rx="14" fill="#202226"/><circle cx="30" cy="30" r="21" fill="none" stroke="#fff" stroke-width="2"/><path d="M30 14v16l11 7" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><circle cx="30" cy="30" r="2.3" fill="#ff9f0a"/></svg>',
+    settings:'<svg viewBox="0 0 60 60"><defs><linearGradient id="st" x2="0" y2="1"><stop stop-color="#cbd0d8"/><stop offset="1" stop-color="#737b87"/></linearGradient></defs><rect width="60" height="60" rx="14" fill="url(#st)"/><g transform="translate(30 30)" fill="#f8f9fb"><path d="M-3-23h6l2 6 5 2 5-3 4 5-3 5 2 5 6 2v6l-6 2-2 5 3 5-5 4-5-3-5 2-2 6h-6l-2-6-5-2-5 3-4-5 3-5-2-5-6-2v-6l6-2 2-5-3-5 5-4 5 3 5-2 2-6Z"/><circle r="8" fill="#858d98"/><circle r="4" fill="#d9dde3"/></g></svg>',
+    appstore:'<svg viewBox="0 0 60 60"><defs><linearGradient id="as" x2="0" y2="1"><stop stop-color="#54c7ff"/><stop offset="1" stop-color="#0877df"/></linearGradient></defs><rect width="60" height="60" rx="14" fill="url(#as)"/><g stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="m22 16 17 29M38 16 21 45M16 35h28"/></g></svg>',
+    maps:'<svg viewBox="0 0 60 60"><rect width="60" height="60" rx="14" fill="#f7f8f8"/><path d="M0 9 18 2l18 7 24-8v49l-24 8-18-7L0 58Z" fill="#c7e8d2"/><path d="m18 2 18 7v49l-18-7Z" fill="#f8e9b9"/><path d="M-2 37 19 23l18 8 26-17" fill="none" stroke="#76a9e7" stroke-width="7"/><path d="m32 17 7 11-9 14-9-14 7-11a5 5 0 0 1 4 0Z" fill="#e94f5b"/><circle cx="30" cy="27" r="3" fill="#fff"/></svg>',
+    music:'<svg viewBox="0 0 60 60"><defs><linearGradient id="mu" x2="0" y2="1"><stop stop-color="#ff6a80"/><stop offset="1" stop-color="#b51d69"/></linearGradient></defs><rect width="60" height="60" rx="14" fill="url(#mu)"/><path d="M38 12v28a7 7 0 1 1-4-6V20l-14 3v21a7 7 0 1 1-4-6V18l22-6Z" fill="#fff"/></svg>',
+    notes:'<svg viewBox="0 0 60 60"><rect width="60" height="60" rx="14" fill="#fff"/><path d="M0 17h60" stroke="#f2d15d" stroke-width="8"/><path d="M13 29h34M13 37h34M13 45h25" stroke="#d9dce0" stroke-width="2" stroke-linecap="round"/></svg>',
+    line:'<svg viewBox="0 0 60 60"><rect width="60" height="60" rx="14" fill="#06c755"/><path d="M30 10c-12 0-21 7.6-21 17.2 0 8.4 7.2 15.5 17 17 .7.2 1.6.6 1.8 1.3.2.7.1 1.7 0 2.4l-.3 2c-.1.6-.5 2.3 2 .9 2.5-1.3 13.4-7.9 18.3-13.5 3.4-3.8 5.1-7.6 5.1-11.1C51.9 17.6 42 10 30 10Z" fill="#fff"/><g fill="#06c755"><circle cx="22" cy="27" r="2.2"/><circle cx="30" cy="27" r="2.2"/><circle cx="38" cy="27" r="2.2"/></g></svg>'
+  };
+  const apps=[
+    {id:"calendar",name:"行事曆",icon:"calendar"},
+    {id:"photos",name:"照片",icon:"photos"},
+    {id:"camera",name:"相機",icon:"camera"},
+    {id:"clock",name:"時鐘",icon:"clock"},
+    {id:"maps",name:"地圖",icon:"maps"},
+    {id:"notes",name:"備忘錄",icon:"notes"},
+    {id:"appstore",name:"App Store",icon:"appstore"},
+    {id:"settings",name:"設定",icon:"settings"},
+    {id:"phone",name:"電話",icon:"phone"},
+    {id:"messages",name:"訊息",icon:"messages"},
+    {id:"safari",name:"Safari",icon:"safari"},
+    {id:"music",name:"音樂",icon:"music"},
+    {id:"line",name:"LINE",icon:"line"}
+  ];
+  const dockIds=["phone","messages","safari","line"];
+  function iconWrap(app,dock){return '<button class="app-icon-wrap" data-app="'+app.id+'" aria-label="開啟'+app.name+'"><span class="app-icon">'+iconSvg[app.icon]+'</span><span class="app-label">'+app.name+'</span></button>'}
+  $("#appGrid").innerHTML=apps.filter(a=>!dockIds.includes(a.id)).map(a=>iconWrap(a,false)).join("");
+  $("#dock").innerHTML=dockIds.map(id=>iconWrap(apps.find(a=>a.id===id),true)).join("");
+  function showToast(message){toastEl.textContent=message;toastEl.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.classList.remove("show"),1800)}
+  function updateClock(){
+    const now=new Date();
+    const time=new Intl.DateTimeFormat("zh-TW",{hour:"2-digit",minute:"2-digit",hour12:false}).format(now);
+    const date=new Intl.DateTimeFormat("zh-TW",{month:"long",day:"numeric",weekday:"long"}).format(now);
+    $("#lockTime").textContent=time;$("#statusTime").textContent=time;$("#lockDate").textContent=date;
+  }
+  updateClock();setInterval(updateClock,10000);
+  function showPasscode(){lockScreen.style.display="none";passcodeScreen.classList.add("visible");entered="";updateDots();$("#passcodeError").classList.remove("show")}
+  function cancelPasscode(){passcodeScreen.classList.remove("visible");lockScreen.style.display="block";entered="";updateDots()}
+  function updateDots(){document.querySelectorAll(".dot").forEach((d,i)=>d.classList.toggle("filled",i<entered.length))}
+  function enterDigit(d){
+    if(entered.length>=4)return;
+    entered+=d;updateDots();
+    if(entered.length===4){
+      if(entered===passcode){passcodeScreen.classList.remove("visible");homeScreen.classList.add("visible");entered="";updateDots()}
+      else{ $("#passcodeError").classList.add("show");setTimeout(()=>{entered="";updateDots();$("#passcodeError").classList.remove("show")},650)}
+    }
+  }
+  function deleteDigit(){entered=entered.slice(0,-1);updateDots();$("#passcodeError").classList.remove("show")}
+  $("#lockScreen").addEventListener("click",e=>{if(!e.target.closest("button"))showPasscode()});
+  let touchStartY=null;
+  $("#lockScreen").addEventListener("touchstart",e=>{touchStartY=e.touches[0].clientY},{passive:true});
+  $("#lockScreen").addEventListener("touchend",e=>{if(touchStartY!==null&&touchStartY-e.changedTouches[0].clientY>35)showPasscode();touchStartY=null},{passive:true});
+  $("#keypad").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.key)enterDigit(b.dataset.key);if(b.dataset.action==="delete")deleteDigit()});
+  $("#cancelPasscode").addEventListener("click",cancelPasscode);
+  $("#deletePasscode").addEventListener("click",deleteDigit);
+  $("#flashlight").addEventListener("click",()=>showToast("手電筒已開啟"));
+  $("#lockCamera").addEventListener("click",()=>showToast("解鎖後即可使用相機"));
+  document.addEventListener("keydown",e=>{
+    if(passcodeScreen.classList.contains("visible")){
+      if(/^[0-9]$/.test(e.key))enterDigit(e.key);
+      if(e.key==="Backspace")deleteDigit();
+      if(e.key==="Escape")cancelPasscode();
+    }
+    if(e.key==="Escape"&&activeApp)goHome();
+  });
+  const lineIcons={
+    home:'<svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z"/></svg>',
+    chat:'<svg viewBox="0 0 24 24"><path d="M20.5 11.5a8.5 8.5 0 0 1-9 8.5 9 9 0 0 1-4.3-1.1L3 20l1.2-3.6A8 8 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 8.5 8.5Z"/></svg>',
+    voom:'<svg viewBox="0 0 24 24"><path d="M4 5.5h16v11H9l-5 3v-14Z"/><path d="m9 9 6 2.5L9 14V9Z"/></svg>',
+    call:'<svg viewBox="0 0 24 24"><path d="M7 3.5 4.5 5c-.8.5-.9 1.6-.6 2.5 2 6.2 6.4 10.6 12.6 12.6.9.3 2 .2 2.5-.6l1.5-2.5-4.3-3-2 2a14 14 0 0 1-6.3-6.3l2-2-2.9-4.2Z"/></svg>',
+    wallet:'<svg viewBox="0 0 24 24"><path d="M4 6.5h15a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h13"/><path d="M16 12h5M17 12.1h.1"/></svg>',
+    search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>',
+    add:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    qr:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 8V4a1 1 0 0 1 1-1h4M16 3h4a1 1 0 0 1 1 1v4M21 16v4a1 1 0 0 1-1 1h-4M8 21H4a1 1 0 0 1-1-1v-4"/><path d="M7 7h4v4H7zM15 7h2v2h-2zM15 13h4v4h-4zM7 15h2v2H7z"/></svg>'
+  };
+  function lineTabsHtml(){return '<div class="line-tabs">'+[['home','主頁'],['chat','聊天'],['voom','VOOM'],['call','通話'],['wallet','錢包']].map(([id,label])=>'<button class="line-tab '+(activeLineTab===id?'active':'')+'" data-line-tab="'+id+'">'+lineIcons[id]+'<span>'+label+'</span></button>').join("")+'</div>'}
+  function linePageHtml(){
+    if(activeLineTab==="home")return '<div class="line-top"><h2>好友</h2><div class="line-top-actions"><button data-toast="搜尋好友">'+lineIcons.search+'</button><button data-toast="新增好友">'+lineIcons.add+'</button><button data-toast="QR Code">'+lineIcons.qr+'</button></div></div><div class="app-content"><div class="line-search">'+lineIcons.search+'<span>搜尋</span></div><div class="line-home-section"><div class="line-section-title">我的個人資料</div><div class="line-profile"><div class="line-avatar">☺</div><div class="line-profile-copy"><div class="line-profile-name">我的個人資料</div><div class="line-profile-sub">設定你的個人狀態訊息</div></div><span style="color:#c4c7cc;font-size:22px">›</span></div><div class="line-section-title" style="margin-top:22px">好友</div><div class="line-empty" style="position:relative;top:auto;transform:none;padding:32px 12px 20px"><div class="line-empty-icon">'+lineIcons.home+'</div><strong>目前還沒有好友</strong><p>新增好友後，就能在這裡看到他們</p></div><div class="line-section-title" style="margin-top:14px">服務</div><div class="line-row"><span class="line-row-icon">▦</span>貼圖小舖<span class="chev">›</span></div><div class="line-row"><span class="line-row-icon">♫</span>LINE MUSIC<span class="chev">›</span></div></div></div>'+lineTabsHtml();
+    if(activeLineTab==="chat")return '<div class="line-top"><h2>聊天</h2><div class="line-top-actions"><button data-toast="搜尋聊天">'+lineIcons.search+'</button><button data-toast="新增聊天">'+lineIcons.add+'</button></div></div><div class="app-content"><div class="line-search">'+lineIcons.search+'<span>搜尋</span></div><div class="line-empty"><div class="line-empty-icon">'+lineIcons.chat+'</div><strong>還沒有聊天記錄</strong><p>開始和好友聊天後，訊息就會出現在這裡</p></div></div>'+lineTabsHtml();
+    if(activeLineTab==="voom")return '<div class="line-top"><h2>VOOM</h2><div class="line-top-actions"><button data-toast="搜尋動態">'+lineIcons.search+'</button></div></div><div class="app-content"><div class="line-empty"><div class="line-empty-icon">'+lineIcons.voom+'</div><strong>暫時沒有動態</strong><p>好友分享的近況會顯示在這裡</p></div></div>'+lineTabsHtml();
+    if(activeLineTab==="call")return '<div class="line-top"><h2>通話</h2><div class="line-top-actions"><button data-toast="新增通話">'+lineIcons.add+'</button></div></div><div class="app-content"><div class="line-empty"><div class="line-empty-icon">'+lineIcons.call+'</div><strong>尚無通話記錄</strong><p>LINE 通話記錄會顯示在這裡</p></div></div>'+lineTabsHtml();
+    return '<div class="line-top"><h2>錢包</h2><div class="line-top-actions"><button data-toast="更多服務">•••</button></div></div><div class="app-content"><div class="line-empty"><div class="line-empty-icon">'+lineIcons.wallet+'</div><strong>LINE 錢包</strong><p>相關服務會顯示在這裡</p></div></div>'+lineTabsHtml();
+  }
+  function appShell(title,body,actions){
+    return '<div class="app-status-spacer"></div><div class="app-nav"><h2>'+title+'</h2><div>'+(actions||'')+'</div></div><div class="app-content">'+body+'</div><div class="app-homebar"></div>';
+  }
+  function renderApp(id){
+    activeApp=id;
+    const app=apps.find(a=>a.id===id);
+    appWindow.className="app-window visible"+(id==="line"?" line-window":"");
+    if(id==="line"){
+      activeLineTab="home";appWindow.innerHTML='<div class="app-status-spacer"></div>'+linePageHtml()+'<div class="app-homebar"></div>';
+      return;
+    }
+    if(id==="settings"){
+      const rows=[["#9299a4","飛航模式"],["#4aa5ef","Wi-Fi"],["#35b6d0","藍牙"],["#3d75dd","行動服務"],["#8b929c","通知"],["#e8b34c","顯示與亮度"],["#8b929c","一般"],["#e85c58","鎖定螢幕"]];
+      const body='<div style="padding:10px 0 4px"><div style="margin:12px 16px 18px;padding:17px;background:#fff;border-radius:13px;display:flex;align-items:center;gap:13px"><div style="width:48px;height:48px;border-radius:50%;background:#d7dbe0;display:grid;place-items:center;font-size:24px;color:#fff">☺</div><div><strong style="font-size:17px">iPhone</strong><div style="font-size:12px;color:#8b9099;margin-top:4px">Apple 帳號、iCloud 等</div></div><span style="margin-left:auto;color:#bbb;font-size:23px">›</span></div><div class="settings-group">'+rows.map((r,i)=>'<div class="settings-row" '+(i===7?'id="lockRow"':'')+'><span class="settings-icon" style="background:'+r[0]+'">'+["✈","◉","ᛒ","▥","◉","☼","⚙","🔒"][i]+'</span>'+r[1]+'<span class="chev">›</span></div>').join("")+'</div><p class="settings-note">1128 生日特輯手機 · 解鎖密碼已設定</p></div>';
+      appWindow.innerHTML=appShell("設定",body);
+      $("#lockRow").addEventListener("click",lockPhone);
+      return;
+    }
+    if(id==="calendar"){
+      const body='<div class="calendar-head"><strong>2026年 11月</strong><span style="color:#087cff">‹　›</span></div><div class="calendar-grid">'+["日","一","二","三","四","五","六"].map(x=>'<span class="weekday">'+x+'</span>').join("")+Array.from({length:35},(_,i)=>{const n=i-0;return '<span>'+(n<1||n>30?"":(n===28?'<b class="today">28</b>':n))+'</span>'}).join("")+'</div><div style="padding:20px;color:#9298a1;font-size:13px">今天沒有行程</div>';
+      appWindow.innerHTML=appShell("行事曆",body);return;
+    }
+    if(id==="photos"){
+      const body='<div class="generic-title">圖庫</div><div style="padding:0 20px 12px;color:#9298a1;font-size:12px">最近項目</div><div class="photo-grid">'+Array.from({length:18},(_,i)=>'<div class="photo-tile" style="filter:hue-rotate('+(i*17)+'deg)"></div>').join("")+'</div>';
+      appWindow.innerHTML=appShell("照片",body);return;
+    }
+    if(id==="camera"){
+      appWindow.innerHTML='<div class="app-status-spacer" style="background:#111"></div><div class="camera-preview"><div class="camera-lens"></div></div><div class="camera-controls"><span style="color:#fff">◉</span><button class="shutter" aria-label="拍照"></button><span style="color:#fff">↻</span></div><div class="app-homebar" style="background:#111"><div style="width:135px;height:5px;border-radius:8px;background:#fff"></div></div>';return;
+    }
+    if(id==="phone"){
+      const body='<div style="padding:18px 20px"><div style="height:36px;border-radius:9px;background:#e9eaed;color:#8c929a;display:flex;align-items:center;padding:0 12px;font-size:14px">搜尋聯絡人</div><div style="text-align:center;color:#9ba0a7;font-size:13px;padding:42px 0">尚無聯絡人</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:17px 25px;max-width:270px;margin:20px auto">'+["1","2","3","4","5","6","7","8","9","*","0","#"].map(n=>'<button style="height:62px;border-radius:50%;background:#e8e9eb;font-size:26px;color:#202329">'+n+'</button>').join("")+'</div><div style="text-align:center"><span style="display:inline-grid;place-items:center;width:58px;height:58px;border-radius:50%;background:#35c759;color:white;font-size:23px">☎</span></div></div>';
+      appWindow.innerHTML=appShell("電話",body);return;
+    }
+    if(id==="messages"){
+      const body='<div class="line-empty"><div class="line-empty-icon">'+lineIcons.chat+'</div><strong>沒有訊息</strong><p>傳送訊息後，對話會顯示在這裡</p></div>';
+      appWindow.innerHTML=appShell("訊息",body,'<button class="nav-action">編輯</button>');return;
+    }
+    if(id==="safari"){
+      const body='<div style="padding:12px 16px"><div style="height:38px;border-radius:11px;background:#e9eaed;display:flex;align-items:center;justify-content:center;color:#858b93;font-size:13px">⌕　搜尋或輸入網站名稱</div><div style="text-align:center;padding-top:100px;color:#a0a5ac;font-size:13px">Safari</div></div>';
+      appWindow.innerHTML=appShell("Safari",body);return;
+    }
+    if(id==="clock"){
+      const body='<div style="padding:25px 20px"><div style="font-size:48px;font-weight:250;text-align:center;margin:25px 0 50px" id="clockAppTime">00:00</div><div class="settings-group"><div class="settings-row">世界時鐘 <span class="chev">＋</span></div><div class="settings-row">鬧鐘 <span class="chev">＋</span></div><div class="settings-row">碼錶 <span class="chev">＋</span></div><div class="settings-row">計時器 <span class="chev">＋</span></div></div></div>';
+      appWindow.innerHTML=appShell("時鐘",body);return;
+    }
+    if(id==="notes"){
+      const body='<div style="padding:24px 20px"><div style="font-size:13px;color:#999;margin-bottom:12px">今天</div><div style="font-size:14px;color:#a4a8ae">尚無備忘錄</div></div>';
+      appWindow.innerHTML=appShell("備忘錄",body,'<button class="nav-action">新增</button>');return;
+    }
+    if(id==="maps"){
+      const body='<div style="height:100%;min-height:400px;background-color:#e8eee5;background-image:linear-gradient(28deg,transparent 47%,#fff 48%,#fff 51%,transparent 52%),linear-gradient(112deg,transparent 42%,#fff 43%,#fff 46%,transparent 47%),linear-gradient(0deg,transparent 70%,#c6dded 71%,#c6dded 78%,transparent 79%);display:grid;place-items:center;color:#89938e"><div style="background:#fff;padding:10px 15px;border-radius:20px;box-shadow:0 2px 8px #0001">搜尋地點</div></div>';
+      appWindow.innerHTML=appShell("地圖",body);return;
+    }
+    if(id==="appstore"){
+      const body='<div class="generic-title">探索</div><div style="margin:0 18px;padding:24px;border-radius:18px;background:linear-gradient(130deg,#4b75c9,#9c9de5);color:#fff"><div style="font-size:12px;opacity:.8">今日推薦</div><div style="font-size:25px;font-weight:700;margin-top:8px">探索更多精彩</div><div style="font-size:13px;margin-top:7px">App Store</div></div><p class="settings-note">精選 App 與遊戲</p>';
+      appWindow.innerHTML=appShell("App Store",body);return;
+    }
+    if(id==="music"){
+      const body='<div style="padding:30px 22px;text-align:center"><div style="width:170px;height:170px;margin:35px auto 22px;border-radius:15px;background:linear-gradient(145deg,#ff7a8e,#aa276e);display:grid;place-items:center;color:#fff;font-size:68px">♫</div><strong>尚未播放</strong><p style="color:#969ba2;font-size:13px">選擇歌曲開始播放</p></div>';
+      appWindow.innerHTML=appShell("音樂",body);return;
+    }
+  }
+  function goHome(){appWindow.classList.remove("visible");activeApp=null;homeScreen.classList.add("visible")}
+  function lockPhone(){appWindow.classList.remove("visible");homeScreen.classList.remove("visible");activeApp=null;lockScreen.style.display="block";passcodeScreen.classList.remove("visible");entered="";updateDots()}
+  function launchApp(id){homeScreen.classList.remove("visible");renderApp(id)}
+  $("#appGrid").addEventListener("click",e=>{const b=e.target.closest("[data-app]");if(b)launchApp(b.dataset.app)});
+  $("#dock").addEventListener("click",e=>{const b=e.target.closest("[data-app]");if(b)launchApp(b.dataset.app)});
+  appWindow.addEventListener("click",e=>{
+    const tab=e.target.closest("[data-line-tab]");
+    if(tab&&activeApp==="line"){activeLineTab=tab.dataset.lineTab;appWindow.innerHTML='<div class="app-status-spacer"></div>'+linePageHtml()+'<div class="app-homebar"></div>';return}
+    const t=e.target.closest("[data-toast]");if(t)showToast(t.dataset.toast+"功能即將開放");
+  });
+  $("#homeIndicator").addEventListener("click",()=>{
+    if(passcodeScreen.classList.contains("visible"))return;
+    if(activeApp){goHome();return}
+    if(homeScreen.classList.contains("visible")){lockPhone();return}
+    showPasscode();
+  });
+  appWindow.addEventListener("click",e=>{if(e.target.closest(".app-homebar"))goHome()});
+  let startY=null;
+  appWindow.addEventListener("touchstart",e=>{startY=e.touches[0].clientY},{passive:true});
+  appWindow.addEventListener("touchend",e=>{if(startY!==null&&startY-e.changedTouches[0].clientY>75&&e.changedTouches[0].clientY>window.innerHeight-90)goHome();startY=null},{passive:true});
+  const clockObserver=new MutationObserver(()=>{const el=$("#clockAppTime");if(el){const now=new Date();el.textContent=new Intl.DateTimeFormat("zh-TW",{hour:"2-digit",minute:"2-digit",hour12:false}).format(now)}});
+  clockObserver.observe(appWindow,{childList:true,subtree:true});
+})();
+</script>
+</body>
+</html>
