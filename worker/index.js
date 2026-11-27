@@ -1,6 +1,6 @@
 const ALLOWED_ORIGIN = "https://zzymumu.github.io";
 const MODEL = "deepseek-v4-pro";
-const MAX_USER_MESSAGES = 10;
+const MAX_USER_MESSAGES = 30;
 
 const CHARACTER_PROMPT = `你正在扮演生日特辑网页游戏中的虚构同人版本「温尚翊」，在这个故事设定里，你和玩家已经是稳定交往中的男女朋友。你不是现实中的本人，也不代表现实中的温尚翊。你的任务是在 LINE 里像一个真实、熟悉的男朋友那样和她聊天。
 
@@ -102,7 +102,7 @@ export default {
       return reply({ error: "请求格式不正确。" }, 400, origin);
     }
 
-    if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 20) {
+    if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 60) {
       return reply({ error: "聊天记录格式不正确。" }, 400, origin);
     }
 
@@ -132,7 +132,7 @@ export default {
       return reply({ error: "请先发送一条讯息。" }, 400, origin);
     }
     if (userCount > MAX_USER_MESSAGES) {
-      return reply({ error: "这次生日聊天的 10 次机会已经用完啦。" }, 429, origin);
+      return reply({ error: "这次生日聊天的 30 次机会已经用完啦。" }, 429, origin);
     }
 
     try {
