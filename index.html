@@ -24,7 +24,7 @@ button{border:0;cursor:pointer}
 .grain{position:absolute;inset:0;opacity:.12;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.34'/%3E%3C/svg%3E")}
 .status{position:absolute;top:0;left:0;right:0;height:42px;padding:12px 25px 0;display:flex;align-items:flex-start;justify-content:space-between;color:#fff;font-size:14px;font-weight:650;letter-spacing:.1px;z-index:21;pointer-events:none}
 .status.dark{color:#17191d}
-.status-left{display:flex;align-items:center;gap:5px}
+.status-left{display:flex;align-items:center;gap:5px;visibility:hidden}.status.show-time .status-left{visibility:visible}
 .status-right{display:flex;align-items:center;gap:5px}
 .status svg{display:block}
 .dynamic-island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:118px;height:34px;border-radius:24px;background:#050506;z-index:22;box-shadow:0 1px 2px #0008}
@@ -260,7 +260,7 @@ button{border:0;cursor:pointer}
     if(entered.length>=4)return;
     entered+=d;updateDots();
     if(entered.length===4){
-      if(entered===passcode){passcodeScreen.classList.remove("visible");homeScreen.classList.add("visible");entered="";updateDots()}
+      if(entered===passcode){passcodeScreen.classList.remove("visible");$("#status").classList.add("show-time");homeScreen.classList.add("visible");entered="";updateDots()}
       else{ $("#passcodeError").classList.add("show");setTimeout(()=>{entered="";updateDots();$("#passcodeError").classList.remove("show")},650)}
     }
   }
@@ -306,7 +306,7 @@ button{border:0;cursor:pointer}
   function renderApp(id){
     activeApp=id;
     const app=apps.find(a=>a.id===id);
-    appWindow.className="app-window visible"+(id==="line"?" line-window":"");$("#status").classList.toggle("dark",id!=="camera");
+    appWindow.className="app-window visible"+(id==="line"?" line-window":"");$("#status").classList.add("show-time");$("#status").classList.toggle("dark",id!=="camera");
     if(id==="line"){
       activeLineTab="home";appWindow.innerHTML='<div class="app-status-spacer"></div>'+linePageHtml()+'<div class="app-homebar"></div>';
       return;
@@ -362,8 +362,8 @@ button{border:0;cursor:pointer}
       appWindow.innerHTML=appShell("音樂",body);return;
     }
   }
-  function goHome(){appWindow.classList.remove("visible");activeApp=null;$("#status").classList.remove("dark");homeScreen.classList.add("visible")}
-  function lockPhone(){appWindow.classList.remove("visible");homeScreen.classList.remove("visible");activeApp=null;$("#status").classList.remove("dark");lockScreen.style.display="block";passcodeScreen.classList.remove("visible");entered="";updateDots()}
+  function goHome(){appWindow.classList.remove("visible");activeApp=null;$("#status").classList.remove("dark");$("#status").classList.add("show-time");homeScreen.classList.add("visible")}
+  function lockPhone(){appWindow.classList.remove("visible");homeScreen.classList.remove("visible");activeApp=null;$("#status").classList.remove("dark","show-time");lockScreen.style.display="block";passcodeScreen.classList.remove("visible");entered="";updateDots()}
   function launchApp(id){homeScreen.classList.remove("visible");renderApp(id)}
   $("#appGrid").addEventListener("click",e=>{const b=e.target.closest("[data-app]");if(b)launchApp(b.dataset.app)});
   $("#dock").addEventListener("click",e=>{const b=e.target.closest("[data-app]");if(b)launchApp(b.dataset.app)});
