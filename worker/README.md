@@ -4,7 +4,7 @@ This is the server-side chat endpoint for the 1128 birthday phone simulator.
 
 ## What it does
 
-- Calls DeepSeek Chat Completions using `deepseek-flash` in non-thinking mode.
+- Calls DeepSeek Chat Completions using `deepseek-v4-pro` in non-thinking mode.
 - Keeps the DeepSeek API key on the server as a Cloudflare Worker secret named `DEEPSEEK_API_KEY`.
 - Accepts only requests from `https://zzymumu.github.io` in browsers.
 - Provides `GET /health` and `POST /chat`.
