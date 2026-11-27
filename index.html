@@ -628,10 +628,16 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   async function preparePhoneCallFiles(callId){
     if(Object.prototype.hasOwnProperty.call(phoneAudioCache,callId))return phoneAudioCache[callId];
     const found=[];
+    const extensions=["mp3","m4a","aac","wav"];
     for(let i=1;i<=40;i++){
-      const file=callId+"_"+String(i).padStart(2,"0")+".mp3";
-      try{const response=await fetch(PHONE_AUDIO_BASE+file,{method:"HEAD",cache:"no-store"});if(!response.ok)break;found.push(PHONE_AUDIO_BASE+file);}
-      catch{break;}
+      let foundUrl="";
+      for(const extension of extensions){
+        const file=callId+"_"+String(i).padStart(2,"0")+"."+extension;
+        try{const response=await fetch(PHONE_AUDIO_BASE+file,{method:"HEAD",cache:"no-store"});if(response.ok){foundUrl=PHONE_AUDIO_BASE+file;break;}}
+        catch{}
+      }
+      if(!foundUrl)break;
+      found.push(foundUrl);
     }
     phoneAudioCache[callId]=found;
     if(phoneCurrentCallId===callId)phoneCallFiles=found;
