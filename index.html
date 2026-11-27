@@ -140,6 +140,64 @@ button{border:0;cursor:pointer}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 @media(max-width:520px){body{background:#080a0e}.stage{padding:0;min-height:100dvh}.device{width:100vw;height:100dvh;min-height:0;padding:0;border-radius:0;background:#08090c;box-shadow:none}.device:before{display:none}.screen{border-radius:0}.side-button{display:none}.home-indicator{bottom:max(8px,env(safe-area-inset-bottom))}}
 @media(max-height:700px) and (min-width:521px){.device{height:calc(100dvh - 12px);min-height:0}.app-grid{top:75px;row-gap:12px}.app-icon{width:50px;height:50px}.lock-time{font-size:78px}.lock-date{top:90px}.lock-time{top:112px}.passcode-title{top:115px}.passcode-subtitle{top:146px}.dots{top:185px}.keypad{top:230px;gap:7px 14px}.key{width:62px;height:62px}}
+
+/* Birthday wallpaper: one shared image for lock screen and home screen */
+.wallpaper,.home-wallpaper{background-image:url("/1128hbd/assets/wallpapers/monster-default.jpg");background-size:cover;background-position:center;background-repeat:no-repeat}
+.wallpaper:before{display:none}
+.wallpaper:after{background:linear-gradient(180deg,#00000008 0%,#00000000 38%,#02061155 100%)}
+.home-wallpaper:after{background:linear-gradient(180deg,#00000008 0%,#00000000 38%,#02061138 100%);backdrop-filter:saturate(1.05)}
+.line-root{display:flex;flex-direction:column;flex:1;min-height:0;background:#fff}
+.line-root>.line-top{flex:0 0 54px}
+.line-home-section{padding:0 18px 18px}
+.line-profile,.line-friend-row{width:100%;border:0;background:transparent;text-align:left;color:#24272b;cursor:pointer}
+.line-avatar{overflow:hidden}
+.line-avatar img,.line-friend-avatar{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.line-avatar.player-empty{background:#eef0f2;color:#9ca2a9}
+.line-friend-row{display:flex;align-items:center;gap:13px;min-height:76px;padding:12px 0;border-bottom:1px solid #f0f0f0}
+.line-friend-avatar{width:49px;height:49px;flex:0 0 49px}
+.line-friend-copy{flex:1;min-width:0}
+.line-friend-name{font-size:15px;font-weight:650;color:#202329}
+.line-friend-sub{font-size:12px;color:#9298a0;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.line-profile .line-avatar{width:49px;height:49px;flex:0 0 49px}
+.line-profile:active,.line-friend-row:active{background:#f8f9fa}
+.line-profile-page{flex:1;min-height:0;overflow:auto;background:#f7f8f9}
+.line-profile-hero{display:flex;flex-direction:column;align-items:center;padding:34px 20px 28px;background:#fff}
+.line-profile-large{width:104px;height:104px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:#edf0f2;color:#9ca2a9;font-size:38px}
+.line-profile-large img{width:100%;height:100%;object-fit:cover}
+.line-profile-edit{margin-top:16px;color:#06c755;background:transparent;font-size:14px;font-weight:600}
+.line-profile-caption{font-size:12px;color:#969ca3;margin-top:9px}
+.line-profile-settings{margin-top:12px;background:#fff;padding:0 18px}
+.line-profile-setting{height:57px;display:flex;align-items:center;border-bottom:1px solid #f0f0f0;font-size:14px;color:#24272b}
+.line-profile-setting:last-child{border-bottom:0}
+.line-profile-setting span:last-child{margin-left:auto;color:#a5aab0}
+.line-chat-header{height:54px;flex:0 0 54px;display:flex;align-items:center;padding:0 13px;gap:11px;background:#fff;border-bottom:1px solid #f0f0f0}
+.line-chat-header button{background:transparent;color:#222;padding:5px;display:grid;place-items:center}
+.line-chat-header svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.line-chat-header .line-chat-title{font-size:16px;font-weight:700;flex:1}
+.line-chat-header .line-chat-mini-avatar{width:31px;height:31px;border-radius:50%;object-fit:cover}
+.line-chat-quota{height:27px;flex:0 0 27px;display:flex;align-items:center;justify-content:center;background:#fff;color:#a0a5ab;font-size:10px;border-bottom:1px solid #f0f0f0}
+.line-chat-messages{flex:1;min-height:0;overflow:auto;padding:15px 12px 18px;background:#9eb7c8;background-image:linear-gradient(135deg,#ffffff22 25%,transparent 25%),linear-gradient(225deg,#ffffff18 25%,transparent 25%);background-size:34px 34px}
+.line-chat-date{width:max-content;margin:0 auto 18px;padding:5px 12px;border-radius:14px;background:#6f879966;color:#fff;font-size:10px}
+.line-chat-empty{margin:35px auto 0;max-width:245px;padding:13px 15px;border-radius:13px;background:#ffffffd9;color:#65717a;text-align:center;font-size:12px;line-height:1.6}
+.line-message-row{display:flex;align-items:flex-end;gap:7px;margin:0 0 13px}
+.line-message-row.mine{justify-content:flex-end}
+.line-message-avatar{width:32px;height:32px;flex:0 0 32px;border-radius:50%;object-fit:cover}
+.line-message-stack{display:flex;align-items:flex-end;gap:5px;max-width:82%}
+.line-message-row.mine .line-message-stack{flex-direction:row-reverse}
+.line-message-bubble{max-width:100%;padding:9px 12px;border-radius:15px;background:#fff;color:#202329;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 1px 1px #52677718}
+.line-message-row.mine .line-message-bubble{background:#9eea68}
+.line-message-meta{font-size:9px;color:#52616a;white-space:nowrap;padding-bottom:2px}
+.line-typing .line-message-bubble{color:#87929a;min-width:58px}
+.line-chat-composer{min-height:56px;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:7px 10px calc(7px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #eceef0}
+.line-chat-composer button{background:transparent;color:#7c858d;display:grid;place-items:center;flex:0 0 27px;height:34px}
+.line-chat-composer button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.line-chat-input{height:38px;min-width:0;flex:1;border:0;outline:0;border-radius:19px;background:#f1f2f4;padding:0 13px;font-size:14px;color:#222}
+.line-chat-send{color:#06c755!important;font-weight:700;font-size:13px}
+.line-chat-send:disabled,.line-chat-composer input:disabled{opacity:.4}
+.line-chat-limit{padding:11px 15px;background:#fff;color:#9299a0;text-align:center;font-size:11px}
+.line-search{cursor:default}
+.line-window .app-homebar{background:#fff}
+
 </style>
 </head>
 <body>
@@ -295,16 +353,150 @@ button{border:0;cursor:pointer}
     wallet:'<svg viewBox="0 0 24 24"><path d="M4 6.5h15a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h13"/><path d="M16 12h5M17 12.1h.1"/></svg>',
     search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>',
     add:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
-    qr:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 8V4a1 1 0 0 1 1-1h4M16 3h4a1 1 0 0 1 1 1v4M21 16v4a1 1 0 0 1-1 1h-4M8 21H4a1 1 0 0 1-1-1v-4"/><path d="M7 7h4v4H7zM15 7h2v2h-2zM15 13h4v4h-4zM7 15h2v2H7z"/></svg>'
+    qr:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 8V4a1 1 0 0 1 1-1h4M16 3h4a1 1 0 0 1 1 1v4M21 16v4a1 1 0 0 1-1 1h-4M8 21H4a1 1 0 0 1-1-1v-4"/><path d="M7 7h4v4H7zM15 7h2v2h-2zM15 13h4v4h-4zM7 15h2v2H7z"/></svg>',
+    back:'<svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>',
+    photo:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>'
   };
-  function lineTabsHtml(){return '<div class="line-tabs">'+[['home','主頁'],['chat','聊天'],['voom','VOOM'],['call','通話'],['wallet','錢包']].map(([id,label])=>'<button class="line-tab '+(activeLineTab===id?'active':'')+'" data-line-tab="'+id+'">'+lineIcons[id]+'<span>'+label+'</span></button>').join("")+'</div>'}
-  function linePageHtml(){
-    if(activeLineTab==="home")return '<div class="line-top"><h2>好友</h2><div class="line-top-actions"><button data-toast="搜尋好友">'+lineIcons.search+'</button><button data-toast="新增好友">'+lineIcons.add+'</button><button data-toast="QR Code">'+lineIcons.qr+'</button></div></div><div class="app-content"><div class="line-search">'+lineIcons.search+'<span>搜尋</span></div><div class="line-home-section"><div class="line-section-title">我的個人資料</div><div class="line-profile"><div class="line-avatar">☺</div><div class="line-profile-copy"><div class="line-profile-name">我的個人資料</div><div class="line-profile-sub">設定你的個人狀態訊息</div></div><span style="color:#c4c7cc;font-size:22px">›</span></div><div class="line-section-title" style="margin-top:22px">好友</div><div class="line-empty" style="position:relative;top:auto;transform:none;padding:32px 12px 20px"><div class="line-empty-icon">'+lineIcons.home+'</div><strong>目前還沒有好友</strong><p>新增好友後，就能在這裡看到他們</p></div><div class="line-section-title" style="margin-top:14px">服務</div><div class="line-row"><span class="line-row-icon">▦</span>貼圖小舖<span class="chev">›</span></div><div class="line-row"><span class="line-row-icon">♫</span>LINE MUSIC<span class="chev">›</span></div></div></div>'+lineTabsHtml();
-    if(activeLineTab==="chat")return '<div class="line-top"><h2>聊天</h2><div class="line-top-actions"><button data-toast="搜尋聊天">'+lineIcons.search+'</button><button data-toast="新增聊天">'+lineIcons.add+'</button></div></div><div class="app-content"><div class="line-search">'+lineIcons.search+'<span>搜尋</span></div><div class="line-empty"><div class="line-empty-icon">'+lineIcons.chat+'</div><strong>還沒有聊天記錄</strong><p>開始和好友聊天後，訊息就會出現在這裡</p></div></div>'+lineTabsHtml();
-    if(activeLineTab==="voom")return '<div class="line-top"><h2>VOOM</h2><div class="line-top-actions"><button data-toast="搜尋動態">'+lineIcons.search+'</button></div></div><div class="app-content"><div class="line-empty"><div class="line-empty-icon">'+lineIcons.voom+'</div><strong>暫時沒有動態</strong><p>好友分享的近況會顯示在這裡</p></div></div>'+lineTabsHtml();
-    if(activeLineTab==="call")return '<div class="line-top"><h2>通話</h2><div class="line-top-actions"><button data-toast="新增通話">'+lineIcons.add+'</button></div></div><div class="app-content"><div class="line-empty"><div class="line-empty-icon">'+lineIcons.call+'</div><strong>尚無通話記錄</strong><p>LINE 通話記錄會顯示在這裡</p></div></div>'+lineTabsHtml();
-    return '<div class="line-top"><h2>錢包</h2><div class="line-top-actions"><button data-toast="更多服務">•••</button></div></div><div class="app-content"><div class="line-empty"><div class="line-empty-icon">'+lineIcons.wallet+'</div><strong>LINE 錢包</strong><p>相關服務會顯示在這裡</p></div></div>'+lineTabsHtml();
+
+  const LINE_API_URL="https://1128hbd-line-ai.332128272.workers.dev/chat";
+  const LINE_AVATAR_URL="/1128hbd/assets/avatars/dag-new-avatar.jpg";
+  const LINE_STORAGE_KEY="1128hbd_line_state_v1";
+  let lineView="tabs",linePreviousTab="home",lineSending=false,linePendingMessage=null;
+  function loadLineState(){
+    try{
+      const saved=JSON.parse(localStorage.getItem(LINE_STORAGE_KEY)||"{}");
+      const messages=Array.isArray(saved.messages)?saved.messages.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").slice(-20):[];
+      return {avatar:typeof saved.avatar==="string"?saved.avatar:"",messages:messages,used:messages.filter(m=>m.role==="user").length};
+    }catch{return {avatar:"",messages:[],used:0}}
   }
+  let lineState=loadLineState();
+  function saveLineState(){
+    try{localStorage.setItem(LINE_STORAGE_KEY,JSON.stringify({avatar:lineState.avatar,messages:lineState.messages.slice(-20)}))}
+    catch{showToast("儲存空間不足，請換一張較小的圖片")}
+  }
+  function lineEscape(value){
+    return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  }
+  function linePlayerAvatar(sizeClass){
+    const cls=sizeClass||"";
+    return '<div class="line-avatar '+cls+(lineState.avatar?'':' player-empty')+'">'+(lineState.avatar?'<img src="'+lineState.avatar+'" alt="我的 LINE 頭像">':'<span>＋</span>')+'</div>';
+  }
+  function lineTabsHtml(){
+    return '<div class="line-tabs">'+[['home','主頁'],['chat','聊天'],['voom','VOOM'],['call','通話'],['wallet','錢包']].map(([id,label])=>'<button class="line-tab '+(activeLineTab===id?'active':'')+'" data-line-tab="'+id+'">'+lineIcons[id]+'<span>'+label+'</span></button>').join("")+'</div>';
+  }
+  function lineTop(title,actions){
+    return '<div class="line-top"><h2>'+title+'</h2><div class="line-top-actions">'+(actions||"")+'</div></div>';
+  }
+  function lineFriendRow(subtitle){
+    return '<button class="line-friend-row" data-line-action="open-chat"><img class="line-friend-avatar" src="'+LINE_AVATAR_URL+'" alt="溫尚翊"><span class="line-friend-copy"><span class="line-friend-name">溫尚翊</span><span class="line-friend-sub">'+lineEscape(subtitle||"傳送訊息，開始今天的聊天吧")+'</span></span><span style="color:#c4c7cc;font-size:22px">›</span></button>';
+  }
+  function lineHomePage(){
+    return lineTop("好友",'<button data-toast="搜尋好友">'+lineIcons.search+'</button><button data-toast="新增好友">'+lineIcons.add+'</button><button data-toast="QR Code">'+lineIcons.qr+'</button>')+
+      '<div class="app-content"><div class="line-search">'+lineIcons.search+'<span>搜尋</span></div><div class="line-home-section"><div class="line-section-title">我的個人資料</div><button class="line-profile" data-line-action="open-profile">'+linePlayerAvatar()+'<span class="line-profile-copy"><span class="line-profile-name">我的個人資料</span><span class="line-profile-sub">'+(lineState.avatar?"編輯個人資料":"點擊設定你的 LINE 頭像")+'</span></span><span style="color:#c4c7cc;font-size:22px">›</span></button><div class="line-section-title" style="margin-top:22px">好友</div>'+lineFriendRow("生日快樂！今天想聊什麼？")+'<div class="line-section-title" style="margin-top:22px">服務</div><div class="line-row"><span class="line-row-icon">▦</span>貼圖小舖<span class="chev">›</span></div><div class="line-row"><span class="line-row-icon">♫</span>LINE MUSIC<span class="chev">›</span></div></div></div>'+lineTabsHtml();
+  }
+  function lineChatListPage(){
+    const last=lineState.messages.length?lineState.messages[lineState.messages.length-1].content:"還沒有訊息，傳一句生日快樂給他吧";
+    return lineTop("聊天",'<button data-toast="搜尋聊天">'+lineIcons.search+'</button><button data-toast="新增聊天">'+lineIcons.add+'</button>')+
+      '<div class="app-content"><div class="line-search">'+lineIcons.search+'<span>搜尋</span></div><div class="line-list">'+lineFriendRow(last)+'</div></div>'+lineTabsHtml();
+  }
+  function lineOtherTabPage(){
+    if(activeLineTab==="voom")return lineTop("VOOM",'<button data-toast="搜尋動態">'+lineIcons.search+'</button>')+'<div class="app-content"><div class="line-empty"><div class="line-empty-icon">'+lineIcons.voom+'</div><strong>暫時沒有動態</strong><p>好友分享的近況會顯示在這裡</p></div></div>'+lineTabsHtml();
+    if(activeLineTab==="call")return lineTop("通話",'<button data-toast="新增通話">'+lineIcons.add+'</button>')+'<div class="app-content"><div class="line-empty"><div class="line-empty-icon">'+lineIcons.call+'</div><strong>尚無通話記錄</strong><p>LINE 通話記錄會顯示在這裡</p></div></div>'+lineTabsHtml();
+    return lineTop("錢包",'<button data-toast="更多服務">•••</button>')+'<div class="app-content"><div class="line-empty"><div class="line-empty-icon">'+lineIcons.wallet+'</div><strong>LINE 錢包</strong><p>相關服務會顯示在這裡</p></div></div>'+lineTabsHtml();
+  }
+  function lineProfilePage(){
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">我的個人資料</span></div><div class="line-profile-page"><div class="line-profile-hero"><div class="line-profile-large">'+(lineState.avatar?'<img src="'+lineState.avatar+'" alt="我的頭像">':'＋')+'</div><button class="line-profile-edit" data-line-action="pick-avatar">設定／更換大頭貼</button><div class="line-profile-caption">頭像只會儲存在這台裝置的瀏覽器</div></div><div class="line-profile-settings"><div class="line-profile-setting">顯示名稱 <span>我的個人資料</span></div><div class="line-profile-setting">個人狀態 <span>設定狀態訊息</span></div></div><input id="lineAvatarInput" type="file" accept="image/*" hidden></div>';
+  }
+  function lineMessageTime(value){
+    return new Intl.DateTimeFormat("zh-TW",{hour:"numeric",minute:"2-digit",hourCycle:"h23"}).format(new Date(value||Date.now()));
+  }
+  function lineMessageRow(message){
+    const mine=message.role==="user";
+    const meta=lineMessageTime(message.time);
+    return '<div class="line-message-row '+(mine?"mine":"theirs")+'">'+(mine?"":'<img class="line-message-avatar" src="'+LINE_AVATAR_URL+'" alt="">')+'<div class="line-message-stack"><div class="line-message-bubble">'+lineEscape(message.content)+'</div><span class="line-message-meta">'+(mine?"已讀　":"")+meta+'</span></div></div>';
+  }
+  function lineChatPage(){
+    const used=lineState.messages.filter(m=>m.role==="user").length;
+    const remaining=Math.max(0,10-used);
+    const messages=lineState.messages.map(lineMessageRow).join("");
+    const pending=linePendingMessage?lineMessageRow({role:"user",content:linePendingMessage,time:Date.now()}):"";
+    const typing=lineSending?'<div class="line-message-row theirs line-typing"><img class="line-message-avatar" src="'+LINE_AVATAR_URL+'" alt=""><div class="line-message-bubble">正在輸入⋯</div></div>':"";
+    const empty=messages?"":'<div class="line-chat-empty">傳訊息給溫尚翊，開始今天的聊天吧。<br>這次生日特輯有 10 次自由聊天機會。</div>';
+    const limit=remaining===0;
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><img class="line-chat-mini-avatar" src="'+LINE_AVATAR_URL+'" alt=""><span class="line-chat-title">溫尚翊</span><button data-toast="語音通話" aria-label="語音通話">'+lineIcons.call+'</button><button data-toast="更多選項" aria-label="更多">'+lineIcons.qr+'</button></div><div class="line-chat-quota">'+(limit?"本次生日聊天的 10 則訊息已用完":"還可以傳送 "+remaining+" 則訊息")+'</div><div class="line-chat-messages" id="lineChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+pending+typing+'</div>'+(limit?'<div class="line-chat-limit">今天的 10 次聊天機會已經用完啦</div>':'<form class="line-chat-composer" id="lineComposer"><button type="button" data-toast="更多功能" aria-label="更多">'+lineIcons.add+'</button><button type="button" data-toast="照片" aria-label="照片">'+lineIcons.photo+'</button><input class="line-chat-input" id="lineMessageInput" type="text" maxlength="1200" autocomplete="off" placeholder="輸入訊息" '+(lineSending?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineSending?"disabled":"")+'>送出</button></form>');
+  }
+  function linePageHtml(){
+    if(lineView==="profile")return lineProfilePage();
+    if(lineView==="chat")return lineChatPage();
+    if(activeLineTab==="home")return lineHomePage();
+    if(activeLineTab==="chat")return lineChatListPage();
+    return lineOtherTabPage();
+  }
+  function renderLine(){
+    appWindow.innerHTML='<div class="app-status-spacer"></div><div class="line-root">'+linePageHtml()+'</div><div class="app-homebar"></div>';
+    if(lineView==="chat"){
+      const list=$("#lineChatMessages");
+      if(list)list.scrollTop=list.scrollHeight;
+    }
+  }
+  function openLineChat(){
+    linePreviousTab=activeLineTab;lineView="chat";renderLine();
+  }
+  function openLineProfile(){
+    linePreviousTab=activeLineTab;lineView="profile";renderLine();
+  }
+  function backLinePage(){
+    lineView="tabs";activeLineTab=linePreviousTab;renderLine();
+  }
+  async function compressAvatar(file){
+    if(!file||!file.type.startsWith("image/"))throw new Error("請選擇圖片檔案");
+    if(file.size>12*1024*1024)throw new Error("圖片請小於 12 MB");
+    const data=await new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result);
+      reader.onerror=()=>reject(new Error("圖片讀取失敗"));
+      reader.readAsDataURL(file);
+    });
+    const img=await new Promise((resolve,reject)=>{
+      const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error("無法開啟這張圖片"));image.src=data;
+    });
+    const canvas=document.createElement("canvas");canvas.width=320;canvas.height=320;
+    const ctx=canvas.getContext("2d");const scale=Math.max(320/img.width,320/img.height);
+    const width=img.width*scale,height=img.height*scale;
+    ctx.drawImage(img,(320-width)/2,(320-height)/2,width,height);
+    let result=canvas.toDataURL("image/webp",0.82);
+    if(!result.startsWith("data:image/webp"))result=canvas.toDataURL("image/jpeg",0.82);
+    return result;
+  }
+  async function handleLineAvatar(file){
+    if(!file)return;
+    try{
+      lineState.avatar=await compressAvatar(file);saveLineState();renderLine();showToast("LINE 頭像已更新");
+    }catch(error){showToast(error.message||"頭像設定失敗")}
+  }
+  async function sendLineMessage(){
+    if(lineSending)return;
+    const input=$("#lineMessageInput");
+    const content=(input?.value||"").trim();
+    if(!content)return;
+    const used=lineState.messages.filter(m=>m.role==="user").length;
+    if(used>=10){showToast("這次生日聊天的 10 次機會已經用完");renderLine();return}
+    linePendingMessage=content;lineSending=true;renderLine();
+    const messages=lineState.messages.map(m=>({role:m.role,content:m.content})).concat([{role:"user",content:content}]);
+    try{
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:messages})});
+      let data={};try{data=await response.json()}catch{}
+      if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
+      if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("溫尚翊還沒有回覆，請再試一次");
+      const now=Date.now();
+      lineState.messages.push({role:"user",content:content,time:now},{role:"assistant",content:data.reply.trim(),time:Date.now()});
+      lineState.messages=lineState.messages.slice(-20);lineState.used=Number(data.used)||used+1;
+      saveLineState();linePendingMessage=null;lineSending=false;renderLine();
+    }catch(error){
+      linePendingMessage=null;lineSending=false;renderLine();showToast(error.message||"連線暫時不穩定，請稍後再試");
+    }
+  }
+
   function appShell(title,body,actions){
     return '<div class="app-status-spacer"></div><div class="app-nav"><h2>'+title+'</h2><div>'+(actions||'')+'</div></div><div class="app-content">'+body+'</div><div class="app-homebar"></div>';
   }
@@ -313,7 +505,7 @@ button{border:0;cursor:pointer}
     const app=apps.find(a=>a.id===id);
     appWindow.className="app-window visible"+(id==="line"?" line-window":"");$("#status").classList.add("show-time");$("#status").classList.toggle("dark",id!=="camera");
     if(id==="line"){
-      activeLineTab="home";appWindow.innerHTML='<div class="app-status-spacer"></div>'+linePageHtml()+'<div class="app-homebar"></div>';
+      activeLineTab="home";lineView="tabs";renderLine();
       return;
     }
     if(id==="settings"){
@@ -373,9 +565,28 @@ button{border:0;cursor:pointer}
   $("#appGrid").addEventListener("click",e=>{const b=e.target.closest("[data-app]");if(b)launchApp(b.dataset.app)});
   $("#dock").addEventListener("click",e=>{const b=e.target.closest("[data-app]");if(b)launchApp(b.dataset.app)});
   appWindow.addEventListener("click",e=>{
-    const tab=e.target.closest("[data-line-tab]");
-    if(tab&&activeApp==="line"){activeLineTab=tab.dataset.lineTab;appWindow.innerHTML='<div class="app-status-spacer"></div>'+linePageHtml()+'<div class="app-homebar"></div>';return}
+    if(activeApp==="line"){
+      const tab=e.target.closest("[data-line-tab]");
+      if(tab){activeLineTab=tab.dataset.lineTab;lineView="tabs";renderLine();return}
+      const action=e.target.closest("[data-line-action]");
+      if(action){
+        const name=action.dataset.lineAction;
+        if(name==="open-chat"){openLineChat();return}
+        if(name==="open-profile"){openLineProfile();return}
+        if(name==="back"){backLinePage();return}
+        if(name==="pick-avatar"){$("#lineAvatarInput")?.click();return}
+      }
+    }
     const t=e.target.closest("[data-toast]");if(t)showToast(t.dataset.toast+"功能即將開放");
+  });
+  appWindow.addEventListener("change",e=>{
+    if(e.target&&e.target.id==="lineAvatarInput")handleLineAvatar(e.target.files&&e.target.files[0]);
+  });
+  appWindow.addEventListener("submit",e=>{
+    if(e.target&&e.target.id==="lineComposer"){e.preventDefault();sendLineMessage()}
+  });
+  appWindow.addEventListener("keydown",e=>{
+    if(e.target&&e.target.id==="lineMessageInput"&&e.key==="Enter"){e.preventDefault();sendLineMessage()}
   });
   $("#homeIndicator").addEventListener("click",()=>{
     if(passcodeScreen.classList.contains("visible"))return;
