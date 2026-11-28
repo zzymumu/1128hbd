@@ -1,6 +1,6 @@
 const ALLOWED_ORIGIN = "https://zzymumu.github.io";
 const MODEL = "deepseek-v4-pro";
-const MAX_USER_MESSAGES = 10;
+const MAX_USER_MESSAGES = 50;
 
 
 /*
@@ -231,7 +231,7 @@ export default {
       return reply({ error: "請先傳送一則訊息。" }, 400, origin);
     }
     if (userCount > MAX_USER_MESSAGES) {
-      return reply({ error: "這次生日聊天的 10 則訊息機會已經用完啦。" }, 429, origin);
+      return reply({ error: "這次生日聊天的 50 則訊息機會已經用完啦。" }, 429, origin);
     }
     if (imageCount > MAX_USER_MESSAGES) {
       return reply({ error: "這次聊天的圖片數量已達上限。" }, 400, origin);
