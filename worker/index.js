@@ -307,7 +307,7 @@ export default {
       }
 
       let finalText = text.trim();
-      if (finalText.split(/\\r?\\n/).some(isStageDirectionLine)) {
+      if (finalText.split(/\r?\n/).some(isStageDirectionLine)) {
         try {
           const repair = await fetch("https://api.deepseek.com/chat/completions", {
             method: "POST",
