@@ -9,9 +9,9 @@ A single-page, mobile-first iPhone-inspired phone simulator for the November 28 
 - iOS-inspired home screen, dock, app icons and app-opening transitions
 - Functional home/lock navigation
 - LINE-inspired app shell with Home, Chats, VOOM, Calls and Wallet tabs
-- LINE chat with the fictional boyfriend character, locally saved conversation history, a 10-message limit, a built-in sticker picker, and photo sending from the device or the in-app photo library
+- LINE chat with the fictional boyfriend character, locally saved conversation history, a 50-message limit, a built-in sticker picker, and photo sending from the device or the in-app photo library
 - Text-only LINE turns use DeepSeek V4 Pro; image-containing turns use DeepSeek Flash vision through the Cloudflare Worker
-- Photos app with a personal gallery, multi-image upload, full-screen viewing and deletion; player-added photos are stored in IndexedDB in that player's browser
+- Photos app with starter images, multi-image upload with per-photo confirmation, full-screen viewing and deletion; all album photos are stored in IndexedDB in that player's browser
 - Common app mock screens: Phone, Messages, Safari, Photos, Camera, Calendar, Clock, Settings, Maps, Notes, App Store and Music
 
 The interface uses original CSS/SVG artwork inspired by familiar mobile UI patterns rather than bundled Apple or LINE proprietary assets.
