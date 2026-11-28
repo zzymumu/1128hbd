@@ -336,6 +336,54 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
 .phone-call-action-circle svg{width:27px;height:27px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .phone-call-layer.active .phone-call-action-circle svg{width:25px;height:25px}
 .phone-key-call svg{width:25px;height:25px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.phone-call-action-circle.red svg{transform:rotate(135deg)}
+
+/* Personal photo library */
+.photo-library-head{display:flex;align-items:center;justify-content:space-between;padding:17px 18px 13px}
+.photo-library-title{font-size:24px;font-weight:760;letter-spacing:-.5px}
+.photo-library-sub{font-size:12px;color:#9298a1;margin-top:4px}
+.photo-add-button{width:36px;height:36px;border-radius:50%;background:#f0f2f5;color:#087cff;font-size:25px;line-height:1;display:grid;place-items:center}
+.photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:0 2px 18px}
+.photo-tile{display:block;appearance:none;-webkit-appearance:none;width:100%;aspect-ratio:1;border:0;padding:0;margin:0;background:#e9edf0;position:relative;overflow:hidden;cursor:pointer}
+.photo-tile:after{display:none}
+.photo-tile img{display:block;width:100%;height:100%;object-fit:cover}
+.photo-empty{min-height:360px;padding:32px 25px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#8e959d}
+.photo-empty-icon{width:70px;height:70px;border-radius:22px;background:#f0f2f5;display:grid;place-items:center;font-size:34px;margin-bottom:17px;color:#9ba2aa}
+.photo-empty strong{font-size:16px;color:#4c535b}
+.photo-empty p{font-size:12px;line-height:1.65;margin:8px 0 18px;max-width:230px}
+.photo-empty button{height:38px;padding:0 17px;border-radius:20px;background:#087cff;color:#fff;font-size:13px;font-weight:650}
+.photo-viewer{position:absolute;inset:0;z-index:35;background:#090a0d;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:58px 14px 34px;color:#fff}
+.photo-viewer-top{position:absolute;top:12px;left:15px;right:15px;display:flex;align-items:center;justify-content:space-between}
+.photo-viewer-top button,.photo-viewer-bottom button{background:#ffffff20;color:#fff;border-radius:18px;padding:8px 13px;font-size:13px}
+.photo-viewer img{max-width:100%;max-height:calc(100% - 78px);object-fit:contain;border-radius:5px}
+.photo-viewer-caption{font-size:11px;color:#c4c8ce;margin-top:13px}
+.photo-viewer-bottom{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:center}
+.photo-viewer-bottom button{background:#ffffff18;color:#ff7777}
+/* LINE photo and sticker messages */
+.line-message-bubble.line-image-bubble{padding:0;background:transparent;overflow:hidden;box-shadow:none}
+.line-message-row.mine .line-message-bubble.line-image-bubble{background:transparent}
+.line-image-content{max-width:210px;max-height:260px;overflow:hidden;border-radius:13px;background:#fff;box-shadow:0 1px 2px #52677722}
+.line-image-content img{display:block;max-width:210px;max-height:260px;width:auto;height:auto;object-fit:contain}
+.line-image-caption{font-size:12px;line-height:1.45;padding:6px 9px 2px;white-space:pre-wrap}
+.line-sticker-bubble{min-width:96px;min-height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:transparent!important;box-shadow:none!important;padding:2px!important}
+.line-sticker-emoji{font-size:54px;line-height:1.12;filter:drop-shadow(0 2px 2px #00000012)}
+.line-sticker-label{font-size:10px;color:#53616a}
+.line-sticker-panel{flex:0 0 auto;padding:11px 12px 13px;background:#f8f9fa;border-top:1px solid #eceef0}
+.line-sticker-panel-title{font-size:11px;color:#8b929a;margin:0 0 8px 3px}
+.line-sticker-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.line-sticker-choice{min-height:65px;border:1px solid #eceef0;border-radius:12px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#626b74}
+.line-sticker-choice span{font-size:27px;line-height:1.15}
+.line-sticker-choice small{font-size:10px}
+.line-photo-picker{position:absolute;inset:48px 0 0;z-index:8;background:#fff;display:flex;flex-direction:column;padding:14px 14px calc(16px + env(safe-area-inset-bottom))}
+.line-photo-picker-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.line-photo-picker-head strong{font-size:16px}
+.line-photo-picker-head button{background:#f1f2f4;border-radius:18px;padding:7px 12px;color:#555d65;font-size:12px}
+.line-photo-picker-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;overflow:auto;align-content:start}
+.line-photo-picker-item{aspect-ratio:1;border:0;padding:0;background:#edf0f2;overflow:hidden}
+.line-photo-picker-item img{width:100%;height:100%;object-fit:cover;display:block}
+.line-photo-picker-empty{flex:1;display:grid;place-items:center;text-align:center;color:#9299a1;font-size:12px;line-height:1.7;padding:24px}
+.line-photo-picker-footer{padding-top:12px}
+.line-photo-picker-footer button{width:100%;height:42px;border-radius:22px;background:#06c755;color:#fff;font-size:13px;font-weight:650}
+
 </style>
 </head>
 <body>
@@ -766,10 +814,11 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(!("indexedDB" in window))return Promise.reject(new Error("這個瀏覽器不支援本機照片儲存"));
     if(wallpaperDBPromise)return wallpaperDBPromise;
     wallpaperDBPromise=new Promise((resolve,reject)=>{
-      const request=indexedDB.open(WALLPAPER_DB_NAME,1);
+      const request=indexedDB.open(WALLPAPER_DB_NAME,2);
       request.onupgradeneeded=()=>{
         const db=request.result;
         if(!db.objectStoreNames.contains("wallpapers"))db.createObjectStore("wallpapers");
+        if(!db.objectStoreNames.contains("photos"))db.createObjectStore("photos",{keyPath:"id"});
       };
       request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>db.close();resolve(db)};
       request.onerror=()=>reject(request.error||new Error("無法開啟照片儲存空間"));
@@ -1138,6 +1187,173 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   }
   function returnToPhone(){phoneCallMode=null;stopPhoneRingtone();clearInterval(phoneCallTimer);phoneCallTimer=null;$("#status").classList.add("dark");renderPhone();}
   // 電話由玩家主動撥出，不提供主動來電觸發。
+
+  let photoGridObjectUrls=[],photoViewerObjectUrl=null,activePhotoViewId=null;
+  let linePhotoPickerOpen=false,linePhotoPickerRecords=[],linePhotoPickerUrls=[],lineStickerPanelOpen=false;
+  const LINE_STICKERS=[
+    {id:"cat-laugh",emoji:"😹",label:"笑到不行"},
+    {id:"cat-sulk",emoji:"🥺",label:"委屈巴巴"},
+    {id:"side-eye",emoji:"🙄",label:"白眼送你"},
+    {id:"hug",emoji:"🫂",label:"抱一下"},
+    {id:"heart",emoji:"❤️",label:"愛你啦"},
+    {id:"melt",emoji:"🫠",label:"融化了"},
+    {id:"cake",emoji:"🎂",label:"生日快樂"},
+    {id:"puppy",emoji:"🐶",label:"小狗狗"}
+  ];
+  function revokePhotoUrls(list){list.forEach(url=>{try{URL.revokeObjectURL(url)}catch(_){}});list.length=0}
+  async function getPhotoRecords(){
+    const db=await openWallpaperDB();
+    return new Promise((resolve,reject)=>{
+      const request=db.transaction("photos","readonly").objectStore("photos").getAll();
+      request.onsuccess=()=>resolve((request.result||[]).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)));
+      request.onerror=()=>reject(request.error||new Error("無法讀取相簿"));
+    });
+  }
+  async function getPhotoRecord(id){
+    const db=await openWallpaperDB();
+    return new Promise((resolve,reject)=>{
+      const request=db.transaction("photos","readonly").objectStore("photos").get(id);
+      request.onsuccess=()=>resolve(request.result||null);
+      request.onerror=()=>reject(request.error||new Error("找不到這張照片"));
+    });
+  }
+  async function putPhotoRecord(record){
+    const db=await openWallpaperDB();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction("photos","readwrite");
+      tx.objectStore("photos").put(record);
+      tx.oncomplete=()=>resolve(record);
+      tx.onerror=()=>reject(tx.error||new Error("照片儲存失敗"));
+      tx.onabort=()=>reject(tx.error||new Error("照片儲存失敗"));
+    });
+  }
+  async function removePhotoRecord(id){
+    const db=await openWallpaperDB();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction("photos","readwrite");
+      tx.objectStore("photos").delete(id);
+      tx.oncomplete=resolve;
+      tx.onerror=()=>reject(tx.error||new Error("刪除照片失敗"));
+    });
+  }
+  async function compressPhotoFile(file,maxSide,quality){
+    if(!file||!file.type||!file.type.startsWith("image/"))throw new Error("請選擇照片或圖片檔案");
+    if(file.size>12*1024*1024)throw new Error("單張圖片請小於 12 MB");
+    if(file.type==="image/gif")return file;
+    const objectUrl=URL.createObjectURL(file);
+    try{
+      const image=await new Promise((resolve,reject)=>{
+        const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error("無法讀取這張圖片"));img.src=objectUrl;
+      });
+      const side=maxSide||1440,scale=Math.min(1,side/Math.max(image.naturalWidth,image.naturalHeight));
+      const width=Math.max(1,Math.round(image.naturalWidth*scale)),height=Math.max(1,Math.round(image.naturalHeight*scale));
+      const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
+      const ctx=canvas.getContext("2d");if(!ctx)throw new Error("無法處理這張圖片");
+      ctx.drawImage(image,0,0,width,height);
+      let blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",quality||0.82));
+      if(!blob||!blob.type.includes("webp"))blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",quality||0.82));
+      return blob||file;
+    }finally{URL.revokeObjectURL(objectUrl)}
+  }
+  function blobToDataUrl(blob){
+    return new Promise((resolve,reject)=>{
+      const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("圖片讀取失敗"));reader.readAsDataURL(blob);
+    });
+  }
+  function newPhotoId(){return "photo_"+Date.now()+"_"+Math.random().toString(36).slice(2,9)}
+  async function handlePhotoFiles(fileList){
+    const files=Array.from(fileList||[]).filter(file=>file&&file.type&&file.type.startsWith("image/"));
+    if(!files.length)return;
+    let added=0;
+    try{
+      for(const file of files){
+        const blob=await compressPhotoFile(file,1600,0.84);
+        await putPhotoRecord({id:newPhotoId(),name:file.name||"照片",createdAt:Date.now(),blob:blob,type:blob.type||file.type});
+        added++;
+      }
+      showToast("已新增 "+added+" 張照片");
+      await renderPhotos();
+    }catch(error){showToast(error.message||"新增照片失敗");await renderPhotos()}
+  }
+  async function renderPhotos(){
+    revokePhotoUrls(photoGridObjectUrls);
+    try{
+      const records=await getPhotoRecords();
+      const tiles=records.map(record=>{
+        const url=URL.createObjectURL(record.blob);photoGridObjectUrls.push(url);
+        return '<button class="photo-tile" data-photo-id="'+lineEscape(record.id)+'" aria-label="檢視照片"><img src="'+url+'" alt="'+lineEscape(record.name||"照片")+'" loading="lazy"></button>';
+      }).join("");
+      const body='<div class="photo-library-head"><div><div class="photo-library-title">圖庫</div><div class="photo-library-sub">最近項目 · '+records.length+' 張照片</div></div><button class="photo-add-button" data-photo-action="add" aria-label="新增照片">＋</button></div>'+(records.length?'<div class="photo-grid">'+tiles+'</div>':'<div class="photo-empty"><div class="photo-empty-icon">▧</div><strong>你的圖庫還是空的</strong><p>把喜歡的照片放進來，慢慢把這支手機變成自己的樣子</p><button data-photo-action="add">新增照片</button></div>')+'<input id="photosInput" type="file" accept="image/*" multiple hidden>';
+      appWindow.innerHTML=appShell("照片",body,'<button class="nav-action" data-photo-action="add">新增</button>');
+    }catch(error){
+      appWindow.innerHTML=appShell("照片",'<div class="photo-empty"><div class="photo-empty-icon">▧</div><strong>相簿暫時無法開啟</strong><p>'+lineEscape(error.message||"請重新整理後再試")+'</p></div>');
+    }
+  }
+  async function openPhotoViewer(id){
+    try{
+      const record=await getPhotoRecord(id);if(!record)return;
+      if(photoViewerObjectUrl)URL.revokeObjectURL(photoViewerObjectUrl);
+      activePhotoViewId=id;photoViewerObjectUrl=URL.createObjectURL(record.blob);
+      const viewer='<div class="photo-viewer" id="photoViewer"><div class="photo-viewer-top"><button data-photo-action="close">關閉</button><span>'+lineEscape(record.name||"照片")+'</span><span></span></div><img src="'+photoViewerObjectUrl+'" alt="'+lineEscape(record.name||"照片")+'"><div class="photo-viewer-caption">'+new Intl.DateTimeFormat("zh-TW",{year:"numeric",month:"long",day:"numeric"}).format(new Date(record.createdAt||Date.now()))+'</div><div class="photo-viewer-bottom"><button data-photo-action="delete" data-photo-id="'+lineEscape(id)+'">刪除照片</button></div></div>';
+      appWindow.insertAdjacentHTML("beforeend",viewer);
+    }catch(error){showToast(error.message||"照片開啟失敗")}
+  }
+  function closePhotoViewer(){
+    $("#photoViewer")?.remove();activePhotoViewId=null;
+    if(photoViewerObjectUrl){URL.revokeObjectURL(photoViewerObjectUrl);photoViewerObjectUrl=null}
+  }
+  async function deletePhotoFromAlbum(id){
+    if(!id)return;
+    try{closePhotoViewer();await removePhotoRecord(id);showToast("照片已刪除");await renderPhotos()}
+    catch(error){showToast(error.message||"刪除照片失敗")}
+  }
+  function lineApiContent(message){
+    if(message.type==="image"&&message.imageData){
+      return [
+        {type:"text",text:(message.content||"她傳了一張圖片，請看圖自然回應。").trim()},
+        {type:"image_url",image_url:{url:message.imageData,detail:"low"}}
+      ];
+    }
+    if(message.type==="sticker")return message.content||("她傳了一張貼圖："+(message.stickerLabel||"貼圖"));
+    return message.content||"";
+  }
+  function mergeLineApiContent(first,next){
+    if(typeof first==="string"&&typeof next==="string")return first+"\n\n"+next;
+    const asParts=value=>Array.isArray(value)?value:[{type:"text",text:String(value||"")}];
+    return asParts(first).concat([{type:"text",text:"\n\n"}],asParts(next));
+  }
+  async function openLinePhotoPicker(){
+    lineStickerPanelOpen=false;
+    try{linePhotoPickerRecords=await getPhotoRecords()}catch(error){showToast(error.message||"無法讀取相簿");return}
+    linePhotoPickerOpen=true;renderLine();
+  }
+  function linePhotoPickerHtml(){
+    if(!linePhotoPickerOpen)return "";
+    revokePhotoUrls(linePhotoPickerUrls);
+    const tiles=linePhotoPickerRecords.map(record=>{
+      const url=URL.createObjectURL(record.blob);linePhotoPickerUrls.push(url);
+      return '<button class="line-photo-picker-item" data-line-photo-id="'+lineEscape(record.id)+'"><img src="'+url+'" alt="'+lineEscape(record.name||"照片")+'"></button>';
+    }).join("");
+    return '<div class="line-photo-picker"><div class="line-photo-picker-head"><strong>從相簿選擇</strong><button data-line-action="close-photo-picker">取消</button></div>'+(tiles?'<div class="line-photo-picker-grid">'+tiles+'</div>':'<div class="line-photo-picker-empty">相簿裡還沒有照片<br>可以先從手機新增一張</div>')+'<div class="line-photo-picker-footer"><button data-line-action="pick-device-photo">從手機選擇照片</button></div></div>';
+  }
+  async function sendLinePhotoFromAlbum(id){
+    try{
+      const record=await getPhotoRecord(id);if(!record)throw new Error("找不到這張照片");
+      const imageData=await blobToDataUrl(await compressPhotoFile(record.blob,768,0.76));
+      linePhotoPickerOpen=false;revokePhotoUrls(linePhotoPickerUrls);
+      await sendLinePayload({type:"image",content:"",imageData:imageData});
+    }catch(error){linePhotoPickerOpen=false;renderLine();showToast(error.message||"照片傳送失敗")}
+  }
+  async function handleLinePhotoFile(file){
+    if(!file)return;
+    try{
+      const blob=await compressPhotoFile(file,768,0.76);
+      const imageData=await blobToDataUrl(blob);
+      if(imageData.length>1800000)throw new Error("圖片檔案太大，請換一張較小的圖片");
+      await sendLinePayload({type:"image",content:"",imageData:imageData});
+    }catch(error){showToast(error.message||"圖片傳送失敗")}
+  }
+
   function renderApp(id){
     activeApp=id;
     const app=apps.find(a=>a.id===id);
