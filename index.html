@@ -121,6 +121,20 @@ button{border:0;cursor:pointer}
 .settings-icon{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:white;font-size:15px}
 .settings-row .chev{margin-left:auto;color:#b7bbc1;font-size:22px}
 .settings-note{font-size:12px;color:#9298a1;line-height:1.55;margin:15px 20px}
+.wallpaper-settings{padding:17px 16px 22px}
+.wallpaper-settings-intro{font-size:13px;line-height:1.65;color:#858b94;margin:0 3px 16px}
+.wallpaper-settings-card{background:#fff;border:1px solid #eceef0;border-radius:16px;padding:13px;margin-bottom:13px;box-shadow:0 2px 8px #00000005}
+.wallpaper-settings-card-title{font-size:15px;font-weight:700;margin:1px 2px 10px;color:#25282d}
+.wallpaper-settings-preview{height:170px;border-radius:12px;background-size:cover;background-position:center;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#fff;text-shadow:0 1px 8px #0008;box-shadow:inset 0 0 0 1px #00000010}
+.wallpaper-settings-preview:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#00000012,#00000000 45%,#00000035);pointer-events:none}
+.wallpaper-preview-time{position:relative;z-index:1;font-size:43px;font-weight:300;letter-spacing:-2px}
+.wallpaper-preview-label{position:absolute;z-index:1;bottom:12px;left:13px;font-size:12px;font-weight:600}
+.wallpaper-settings-buttons{display:flex;gap:8px;margin-top:11px}
+.wallpaper-settings-buttons button{min-height:40px;border-radius:10px;padding:0 12px;font-size:13px;font-weight:650}
+.wallpaper-primary{flex:1;background:#087cff;color:#fff}
+.wallpaper-secondary{background:#f0f2f5;color:#525963}
+.wallpaper-both{width:100%;margin-top:2px;min-height:45px;border-radius:12px;background:#eaf3ff;color:#087cff;font-size:14px;font-weight:700}
+.wallpaper-settings-footnote{font-size:11px;color:#9298a1;line-height:1.65;margin:13px 4px 0}
 .calendar-head{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 8px}
 .calendar-head strong{font-size:24px}
 .calendar-grid{padding:8px 14px;display:grid;grid-template-columns:repeat(7,1fr);gap:8px 0;text-align:center}
@@ -377,6 +391,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   const lockScreen=$("#lockScreen"),passcodeScreen=$("#passcodeScreen"),homeScreen=$("#homeScreen"),appWindow=$("#appWindow");
   const toastEl=$("#toast");
   let entered="",activeApp=null,activeLineTab="home",toastTimer=null,phoneTab="favorites",phoneDialDigits="",phoneCallMode=null,phoneCurrentCallId="call_01",phoneCallFiles=[],phoneCallLineIndex=0,phoneCallStartedAt=0,phoneCallTimer=null,phoneRingtoneAudio=null,phoneCallAudio=null,phoneCallMuted=false,phoneCallRecorded=false,phoneCallDirection="outgoing",phoneCallKeypadOpen=false,phoneCallAwaitingReply=false,phoneCallReplySent=false;
+  let wallpaperTarget="both",wallpaperDBPromise=null;
+  const wallpaperObjectUrls={lock:null,home:null};
   const passcode="1128";
   const iconSvg={
     phone:'<svg viewBox="0 0 60 60"><defs><linearGradient id="ph" x2="0" y2="1"><stop stop-color="#67e77c"/><stop offset="1" stop-color="#19b94d"/></linearGradient></defs><rect width="60" height="60" rx="14" fill="url(#ph)"/><path d="M19 13c-2 0-5 4-5 7 0 11 16 27 27 27 3 0 7-3 7-5l-7-8-6 4c-4-2-8-6-10-10l4-6-10-9Z" fill="#fff"/></svg>',
@@ -634,6 +650,105 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function appShell(title,body,actions){
     return '<div class="app-status-spacer"></div><div class="app-nav"><h2>'+title+'</h2><div>'+(actions||'')+'</div></div><div class="app-content">'+body+'</div><div class="app-homebar"></div>';
   }
+  const WALLPAPER_DB_NAME="1128hbd-phone-wallpapers";
+  function openWallpaperDB(){
+    if(!("indexedDB" in window))return Promise.reject(new Error("這個瀏覽器不支援本機照片儲存"));
+    if(wallpaperDBPromise)return wallpaperDBPromise;
+    wallpaperDBPromise=new Promise((resolve,reject)=>{
+      const request=indexedDB.open(WALLPAPER_DB_NAME,1);
+      request.onupgradeneeded=()=>{
+        const db=request.result;
+        if(!db.objectStoreNames.contains("wallpapers"))db.createObjectStore("wallpapers");
+      };
+      request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>db.close();resolve(db)};
+      request.onerror=()=>reject(request.error||new Error("無法開啟照片儲存空間"));
+      request.onblocked=()=>reject(new Error("照片儲存空間忙碌中，請重新整理後再試"));
+    }).catch(error=>{wallpaperDBPromise=null;throw error});
+    return wallpaperDBPromise;
+  }
+  function saveWallpaperRecord(target,file){
+    return openWallpaperDB().then(db=>new Promise((resolve,reject)=>{
+      const tx=db.transaction("wallpapers","readwrite");
+      tx.objectStore("wallpapers").put({blob:file,name:file.name||"wallpaper",type:file.type||"",updatedAt:Date.now()},target);
+      tx.oncomplete=()=>resolve();
+      tx.onerror=()=>reject(tx.error||new Error("照片儲存失敗"));
+      tx.onabort=()=>reject(tx.error||new Error("照片儲存已取消"));
+    }));
+  }
+  function readWallpaperRecord(target){
+    return openWallpaperDB().then(db=>new Promise((resolve,reject)=>{
+      const tx=db.transaction("wallpapers","readonly"),request=tx.objectStore("wallpapers").get(target);
+      request.onsuccess=()=>resolve(request.result||null);
+      request.onerror=()=>reject(request.error||new Error("讀取壁紙失敗"));
+    }));
+  }
+  function deleteWallpaperRecord(target){
+    return openWallpaperDB().then(db=>new Promise((resolve,reject)=>{
+      const tx=db.transaction("wallpapers","readwrite");
+      tx.objectStore("wallpapers").delete(target);
+      tx.oncomplete=()=>resolve();
+      tx.onerror=()=>reject(tx.error||new Error("恢復預設壁紙失敗"));
+    }));
+  }
+  function wallpaperElement(target){return document.querySelector(target==="lock"?".wallpaper":".home-wallpaper")}
+  function applyWallpaperBlob(target,blob){
+    const element=wallpaperElement(target);
+    if(!element)return;
+    const url=URL.createObjectURL(blob);
+    if(wallpaperObjectUrls[target])URL.revokeObjectURL(wallpaperObjectUrls[target]);
+    wallpaperObjectUrls[target]=url;
+    element.style.backgroundImage='url("'+url+'")';
+    element.style.backgroundSize="cover";
+    element.style.backgroundPosition="center center";
+    element.style.backgroundRepeat="no-repeat";
+  }
+  async function restoreSavedWallpapers(){
+    for(const target of ["lock","home"]){
+      try{
+        const record=await readWallpaperRecord(target);
+        if(record&&record.blob)applyWallpaperBlob(target,record.blob);
+      }catch(error){console.warn("Wallpaper restore skipped:",error)}
+    }
+  }
+  async function handleWallpaperFile(file,target){
+    if(!file)return;
+    if(file.type&&!file.type.startsWith("image/")){showToast("請選擇圖片檔案");return}
+    if(file.size>20*1024*1024){showToast("照片太大了，請選擇 20 MB 以下的圖片");return}
+    const targets=target==="both"?["lock","home"]:[target];
+    try{
+      for(const item of targets)await saveWallpaperRecord(item,file);
+      targets.forEach(item=>applyWallpaperBlob(item,file));
+      renderWallpaperSettings();
+      showToast(target==="both"?"鎖定螢幕與主畫面壁紙已更新":"壁紙已更新");
+    }catch(error){
+      showToast(error&&error.message?error.message:"照片儲存失敗，請稍後再試");
+    }
+  }
+  async function resetWallpaper(target){
+    const targets=target==="both"?["lock","home"]:[target];
+    try{
+      for(const item of targets)await deleteWallpaperRecord(item);
+      targets.forEach(item=>{
+        const element=wallpaperElement(item);
+        if(element)element.style.removeProperty("background-image");
+        if(wallpaperObjectUrls[item]){URL.revokeObjectURL(wallpaperObjectUrls[item]);wallpaperObjectUrls[item]=null}
+      });
+      renderWallpaperSettings();
+      showToast(target==="both"?"已恢復預設壁紙":"已恢復預設壁紙");
+    }catch(error){showToast(error&&error.message?error.message:"無法恢復預設壁紙")}
+  }
+  function wallpaperPreviewStyle(target){
+    const element=wallpaperElement(target);
+    const background=element?getComputedStyle(element).backgroundImage:"none";
+    return "background-image:"+background.replace(/"/g,"&quot;")+";";
+  }
+  function renderWallpaperSettings(){
+    const body='<div class="wallpaper-settings"><p class="wallpaper-settings-intro">從你的照片中挑選喜歡的圖片，分別設定鎖定螢幕和主畫面。照片只會儲存在這台裝置的瀏覽器裡。</p>'+
+      '<section class="wallpaper-settings-card"><div class="wallpaper-settings-card-title">鎖定螢幕</div><div class="wallpaper-settings-preview" style="'+wallpaperPreviewStyle("lock")+'"><span class="wallpaper-preview-time">9:41</span><span class="wallpaper-preview-label">星期六　11月28日</span></div><div class="wallpaper-settings-buttons"><button class="wallpaper-primary" data-wallpaper-action="pick-lock">選擇照片</button><button class="wallpaper-secondary" data-wallpaper-action="reset-lock">恢復預設</button></div></section>'+
+      '<section class="wallpaper-settings-card"><div class="wallpaper-settings-card-title">主畫面</div><div class="wallpaper-settings-preview" style="'+wallpaperPreviewStyle("home")+'"><span class="wallpaper-preview-label">主畫面預覽</span></div><div class="wallpaper-settings-buttons"><button class="wallpaper-primary" data-wallpaper-action="pick-home">選擇照片</button><button class="wallpaper-secondary" data-wallpaper-action="reset-home">恢復預設</button></div></section>'+
+      '<button class="wallpaper-both" data-wallpaper-action="pick-both">同一張照片套用到兩個畫面</button><p class="wallpaper-settings-footnote">支援手機相簿中的常見圖片格式。照片會自動裁切填滿畫面，並保存在本機；清除瀏覽器網站資料後，這些自訂壁紙也會一併清除。</p><input id="wallpaperInput" type="file" accept="image/*" hidden></div>';
+    appWindow.innerHTML=appShell("牆紙",body,'<button class="nav-action" data-wallpaper-action="back">設定</button>');
+  }
   const PHONE_AUDIO_BASE="/1128hbd/assets/voice/";
   const PHONE_CALL_TURNS=[
     {file:1,reply:"生日快乐！"},
@@ -826,10 +941,11 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       return;
     }
     if(id==="settings"){
-      const rows=[["#9299a4","飛航模式"],["#4aa5ef","Wi-Fi"],["#35b6d0","藍牙"],["#3d75dd","行動服務"],["#8b929c","通知"],["#e8b34c","顯示與亮度"],["#8b929c","一般"],["#e85c58","鎖定螢幕"]];
-      const body='<div style="padding:10px 0 4px"><div style="margin:12px 16px 18px;padding:17px;background:#fff;border-radius:13px;display:flex;align-items:center;gap:13px"><div style="width:48px;height:48px;border-radius:50%;background:#d7dbe0;display:grid;place-items:center;font-size:24px;color:#fff">☺</div><div><strong style="font-size:17px">iPhone</strong><div style="font-size:12px;color:#8b9099;margin-top:4px">Apple 帳號、iCloud 等</div></div><span style="margin-left:auto;color:#bbb;font-size:23px">›</span></div><div class="settings-group">'+rows.map((r,i)=>'<div class="settings-row" '+(i===7?'id="lockRow"':'')+'><span class="settings-icon" style="background:'+r[0]+'">'+["✈","◉","ᛒ","▥","◉","☼","⚙","🔒"][i]+'</span>'+r[1]+'<span class="chev">›</span></div>').join("")+'</div><p class="settings-note">1128 生日特輯手機 · 解鎖密碼已設定</p></div>';
+      const rows=[["#9299a4","飛航模式"],["#4aa5ef","Wi-Fi"],["#35b6d0","藍牙"],["#3d75dd","行動服務"],["#8b929c","通知"],["#e8b34c","顯示與亮度"],["#8b929c","一般"],["#e85c58","鎖定螢幕"],["#8b78d6","牆紙"]];
+      const body='<div style="padding:10px 0 4px"><div style="margin:12px 16px 18px;padding:17px;background:#fff;border-radius:13px;display:flex;align-items:center;gap:13px"><div style="width:48px;height:48px;border-radius:50%;background:#d7dbe0;display:grid;place-items:center;font-size:24px;color:#fff">☺</div><div><strong style="font-size:17px">iPhone</strong><div style="font-size:12px;color:#8b9099;margin-top:4px">Apple 帳號、iCloud 等</div></div><span style="margin-left:auto;color:#bbb;font-size:23px">›</span></div><div class="settings-group">'+rows.map((r,i)=>'<div class="settings-row" '+(i===7?'id="lockRow"':i===8?'id="wallpaperRow" style="cursor:pointer"':'')+'><span class="settings-icon" style="background:'+r[0]+'">'+["✈","◉","ᛒ","▥","◉","☼","⚙","🔒","▧"][i]+'</span>'+r[1]+'<span class="chev">›</span></div>').join("")+'</div><p class="settings-note">1128 生日特輯手機 · 解鎖密碼已設定</p></div>';
       appWindow.innerHTML=appShell("設定",body);
       $("#lockRow").addEventListener("click",lockPhone);
+      $("#wallpaperRow").addEventListener("click",renderWallpaperSettings);
       return;
     }
     if(id==="calendar"){
@@ -897,6 +1013,22 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         if(name==="delete-dial"){phoneDialDigits=phoneDialDigits.slice(0,-1);renderPhone();return;}
       }
     }
+    if(activeApp==="settings"){
+      const wallpaperAction=e.target.closest("[data-wallpaper-action]");
+      if(wallpaperAction){
+        const action=wallpaperAction.dataset.wallpaperAction;
+        if(action==="back"){renderApp("settings");return}
+        if(action==="pick-lock"||action==="pick-home"||action==="pick-both"){
+          wallpaperTarget=action==="pick-lock"?"lock":action==="pick-home"?"home":"both";
+          $("#wallpaperInput")?.click();
+          return;
+        }
+        if(action==="reset-lock"||action==="reset-home"||action==="reset-both"){
+          resetWallpaper(action==="reset-lock"?"lock":action==="reset-home"?"home":"both");
+          return;
+        }
+      }
+    }
     if(activeApp==="line"){
       const tab=e.target.closest("[data-line-tab]");
       if(tab){activeLineTab=tab.dataset.lineTab;lineView="tabs";renderLine();return}
@@ -913,6 +1045,11 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   });
   appWindow.addEventListener("change",e=>{
     if(e.target&&e.target.id==="lineAvatarInput")handleLineAvatar(e.target.files&&e.target.files[0]);
+    if(e.target&&e.target.id==="wallpaperInput"){
+      const file=e.target.files&&e.target.files[0];
+      handleWallpaperFile(file,wallpaperTarget);
+      e.target.value="";
+    }
   });
   appWindow.addEventListener("submit",e=>{
     if(e.target&&e.target.id==="lineComposer"){e.preventDefault();sendLineMessage()}
@@ -932,6 +1069,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   appWindow.addEventListener("touchend",e=>{if(startY!==null&&startY-e.changedTouches[0].clientY>75&&e.changedTouches[0].clientY>window.innerHeight-90)goHome();startY=null},{passive:true});
   const clockObserver=new MutationObserver(()=>{const el=$("#clockAppTime");if(el){const now=new Date();el.textContent=phoneTimeFormat.format(now)}});
   clockObserver.observe(appWindow,{childList:true,subtree:true});
+  restoreSavedWallpapers();
 })();
 </script>
 </body>
