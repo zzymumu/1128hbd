@@ -25,6 +25,8 @@ button{border:0;cursor:pointer}
 .grain{display:none}
 .status{position:absolute;top:0;left:0;right:0;height:44px;padding:13px 27px 0;display:flex;align-items:flex-start;justify-content:space-between;color:#fff;font-size:15px;font-weight:650;letter-spacing:-.2px;line-height:16px;z-index:21;pointer-events:none}
 .status.dark{color:#17191d}
+.status.adaptive .status-left{color:var(--status-left-color,#fff);transition:color .18s ease}
+.status.adaptive .status-right{color:var(--status-right-color,#fff);transition:color .18s ease}
 .status-left{display:flex;align-items:center;gap:5px;visibility:visible;font-size:15px;font-weight:650;letter-spacing:-.2px;line-height:16px;font-variant-numeric:tabular-nums}
 .status-right{display:flex;align-items:center;gap:4px;padding-top:1px}
 .status svg{display:block}
@@ -527,6 +529,90 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     $("#lockTime").textContent=time;$("#statusTime").textContent=time;$("#lockDate").textContent=date;
   }
   updateClock();setInterval(updateClock,10000);
+  let statusAppearanceRequest=0;
+  function clearStatusWallpaperAppearance(){
+    const status=$("#status");
+    statusAppearanceRequest++;
+    status.classList.remove("adaptive");
+    status.style.removeProperty("--status-left-color");
+    status.style.removeProperty("--status-right-color");
+  }
+  function wallpaperImageSource(element){
+    const background=element?getComputedStyle(element).backgroundImage:"";
+    const match=String(background).match(/url\\((?:"|')?([^"')]+)(?:"|')?\\)/i);
+    return match?match[1]:"";
+  }
+  function sampleWallpaperLuminance(context,region,wallpaperRect,overlay){
+    const x=Math.max(0,Math.floor(region.left-wallpaperRect.left));
+    const y=Math.max(0,Math.floor(region.top-wallpaperRect.top));
+    const right=Math.min(context.canvas.width,Math.ceil(region.right-wallpaperRect.left));
+    const bottom=Math.min(context.canvas.height,Math.ceil(region.bottom-wallpaperRect.top));
+    const width=Math.max(1,right-x),height=Math.max(1,bottom-y);
+    const pixels=context.getImageData(x,y,width,height).data;
+    let total=0,count=0;
+    for(let i=0;i<pixels.length;i+=4){
+      const alpha=overlay.alpha;
+      const r=(pixels[i]*(1-alpha)+overlay.r*alpha)/255;
+      const g=(pixels[i+1]*(1-alpha)+overlay.g*alpha)/255;
+      const b=(pixels[i+2]*(1-alpha)+overlay.b*alpha)/255;
+      const linear=v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);
+      total+=.2126*linear(r)+.7152*linear(g)+.0722*linear(b);
+      count++;
+    }
+    return count?total/count:.5;
+  }
+  function statusColorForLuminance(luminance){
+    const whiteContrast=1.05/(luminance+.05);
+    const darkContrast=(luminance+.05)/.05;
+    return whiteContrast>=darkContrast?"#fff":"#17191d";
+  }
+  async function updateStatusForWallpaper(target){
+    const status=$("#status");
+    const request=++statusAppearanceRequest;
+    const wallpaper=wallpaperElement(target);
+    if(!wallpaper)return;
+    status.classList.add("adaptive");
+    status.classList.remove("dark");
+    status.style.setProperty("--status-left-color","#fff");
+    status.style.setProperty("--status-right-color","#fff");
+    try{
+      const source=wallpaperImageSource(wallpaper);
+      if(!source)throw new Error("Wallpaper image unavailable");
+      const image=await new Promise((resolve,reject)=>{
+        const loaded=new Image();
+        loaded.onload=()=>resolve(loaded);
+        loaded.onerror=()=>reject(new Error("Wallpaper image could not be read"));
+        loaded.src=source;
+      });
+      if(request!==statusAppearanceRequest)return;
+      const wallpaperRect=wallpaper.getBoundingClientRect();
+      const width=Math.max(1,Math.round(wallpaperRect.width));
+      const height=Math.max(1,Math.round(wallpaperRect.height));
+      const canvas=document.createElement("canvas");
+      canvas.width=width;canvas.height=height;
+      const context=canvas.getContext("2d",{willReadFrequently:true});
+      const scale=Math.max(width/image.naturalWidth,height/image.naturalHeight);
+      const drawWidth=image.naturalWidth*scale,drawHeight=image.naturalHeight*scale;
+      context.drawImage(image,(width-drawWidth)/2,(height-drawHeight)/2,drawWidth,drawHeight);
+      const overlay=target==="home"?{r:7,g:16,b:27,alpha:24/255}:{r:0,g:0,b:0,alpha:8/255};
+      const leftRegion=$("#status .status-left").getBoundingClientRect();
+      const rightRegion=$("#status .status-right").getBoundingClientRect();
+      const leftLuminance=sampleWallpaperLuminance(context,leftRegion,wallpaperRect,overlay);
+      const rightLuminance=sampleWallpaperLuminance(context,rightRegion,wallpaperRect,overlay);
+      if(request!==statusAppearanceRequest)return;
+      status.style.setProperty("--status-left-color",statusColorForLuminance(leftLuminance));
+      status.style.setProperty("--status-right-color",statusColorForLuminance(rightLuminance));
+    }catch(error){
+      if(request!==statusAppearanceRequest)return;
+      console.warn("Adaptive status bar skipped:",error);
+      clearStatusWallpaperAppearance();
+      status.classList.toggle("dark",target==="home");
+    }
+  }
+  function refreshWallpaperStatus(){
+    if(activeApp||phoneCallMode)return;
+    updateStatusForWallpaper(homeScreen.classList.contains("visible")?"home":"lock");
+  }
   function hapticFeedback(duration){
     try{if(navigator&&typeof navigator.vibrate==="function")navigator.vibrate(duration||8)}catch(_){}
   }
@@ -573,8 +659,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     entered+=d;updateDots();
     if(entered.length===4){
       if(entered===passcode){
-        $("#status").classList.add("show-time","dark");
+        $("#status").classList.add("show-time");
         homeScreen.classList.add("visible");
+        updateStatusForWallpaper("home");
         passcodeScreen.classList.remove("closing");
         passcodeScreen.classList.add("unlocking");
         const onUnlock=e=>{
@@ -982,6 +1069,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     element.style.backgroundSize="cover";
     element.style.backgroundPosition="center center";
     element.style.backgroundRepeat="no-repeat";
+    if(!activeApp&&!phoneCallMode&&((target==="home"&&homeScreen.classList.contains("visible"))||(target==="lock"&&!homeScreen.classList.contains("visible"))))updateStatusForWallpaper(target);
   }
   async function restoreSavedWallpapers(){
     for(const target of ["lock","home"]){
@@ -1023,6 +1111,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         if(element)element.style.removeProperty("background-image");
         if(wallpaperObjectUrls[item]){URL.revokeObjectURL(wallpaperObjectUrls[item]);wallpaperObjectUrls[item]=null}
       });
+      if(!activeApp&&!phoneCallMode)refreshWallpaperStatus();
       renderWallpaperSettings();
       showToast(target==="both"?"已恢復預設壁紙":"已恢復預設壁紙");
     }catch(error){showToast(error&&error.message?error.message:"無法恢復預設壁紙")}
@@ -1121,6 +1210,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function renderPhoneCallLayer(){
     appWindow.querySelector(".phone-call-layer")?.remove();
     appWindow.insertAdjacentHTML("beforeend",phoneCallLayerHtml());
+    clearStatusWallpaperAppearance();
     $("#status").classList.remove("dark");
     updatePhoneCallTimer();
   }
@@ -1229,7 +1319,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       appWindow.querySelector(".phone-call-layer")?.classList.remove("playing");
     }
   }
-  function returnToPhone(){phoneCallMode=null;stopPhoneRingtone();clearInterval(phoneCallTimer);phoneCallTimer=null;$("#status").classList.add("dark");renderPhone();}
+  function returnToPhone(){phoneCallMode=null;stopPhoneRingtone();clearInterval(phoneCallTimer);phoneCallTimer=null;clearStatusWallpaperAppearance();$("#status").classList.add("dark");renderPhone();}
   // 電話由玩家主動撥出，不提供主動來電觸發。
 
   let photoGridObjectUrls=[],photoViewerObjectUrl=null,activePhotoViewId=null;
@@ -1486,7 +1576,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function renderApp(id){
     activeApp=id;
     const app=apps.find(a=>a.id===id);
-    appWindow.className="app-window visible"+(id==="line"?" line-window":"");$("#status").classList.add("show-time");$("#status").classList.toggle("dark",id!=="camera");
+    appWindow.className="app-window visible"+(id==="line"?" line-window":"");clearStatusWallpaperAppearance();$("#status").classList.add("show-time");$("#status").classList.toggle("dark",id!=="camera");
     if(id==="line"){
       activeLineTab="home";lineView="tabs";renderLine();
       return;
@@ -1537,8 +1627,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       appWindow.innerHTML=appShell("音樂",body);return;
     }
   }
-  function goHome(){if(phoneCallMode==="incoming"||phoneCallMode==="active"||phoneCallMode==="outgoing"){showToast("電話中，請先結束通話");return;}appWindow.classList.remove("visible");activeApp=null;$("#status").classList.add("dark","show-time");homeScreen.classList.add("visible")}
-  function lockPhone(){appWindow.classList.remove("visible");homeScreen.classList.remove("visible");activeApp=null;$("#status").classList.remove("dark","show-time");lockScreen.style.display="block";passcodeScreen.classList.remove("visible");entered="";updateDots()}
+  function goHome(){if(phoneCallMode==="incoming"||phoneCallMode==="active"||phoneCallMode==="outgoing"){showToast("電話中，請先結束通話");return;}appWindow.classList.remove("visible");activeApp=null;$("#status").classList.add("show-time");homeScreen.classList.add("visible");updateStatusForWallpaper("home")}
+  function lockPhone(){appWindow.classList.remove("visible");homeScreen.classList.remove("visible");activeApp=null;$("#status").classList.remove("show-time");lockScreen.style.display="block";passcodeScreen.classList.remove("visible");entered="";updateDots();updateStatusForWallpaper("lock")}
   function launchApp(id){homeScreen.classList.remove("visible");renderApp(id)}
   $("#appGrid").addEventListener("click",e=>{const b=e.target.closest("[data-app]");if(b)launchApp(b.dataset.app)});
   $("#dock").addEventListener("click",e=>{const b=e.target.closest("[data-app]");if(b)launchApp(b.dataset.app)});
@@ -1632,7 +1722,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   appWindow.addEventListener("touchend",e=>{if(startY!==null&&startY-e.changedTouches[0].clientY>75&&e.changedTouches[0].clientY>window.innerHeight-90)goHome();startY=null},{passive:true});
   const clockObserver=new MutationObserver(()=>{const el=$("#clockAppTime");if(el){const now=new Date();el.textContent=phoneTimeFormat.format(now)}});
   clockObserver.observe(appWindow,{childList:true,subtree:true});
-  restoreSavedWallpapers();
+  refreshWallpaperStatus();
+  restoreSavedWallpapers().then(()=>refreshWallpaperStatus());
 })();
 </script>
 </body>
