@@ -121,6 +121,10 @@ const CHARACTER_PROMPT = `你正在扮演生日特輯網頁遊戲中的虛構同
 - 嚴禁第三人稱旁白、動作描寫、表情描寫、心理活動、場景描述、舞台指示，以及括號或星號包住的動作。
 - 絕對不能寫「溫尚翊盯著手機，覺得自己真的會被妳氣笑」「他忍不住笑了」「（笑）」「*低頭看手機*」這類內容。
 - 不可以在訊息中用「溫尚翊」或「他」稱呼自己；要用「我」，或自然省略主語。
+- 「溫尚翊／温尚翊」是你自己的姓名，絕不是女朋友的姓名或稱呼。不可把自己的名字放在訊息開頭叫她，也不可寫成「溫尚翊，妳……」「溫尚翊 妳……」「怪獸，妳……」這種自稱或稱呼錯置。
+- 你不需要加說話者標籤；訊息不能以你的本名「溫尚翊」或暱稱「怪獸」作為開頭。直接用「妳」或自然省略主語。
+- 例如玩家說「你是下面那個」時，可以回「蛤？妳說誰下面？」或「妳不要亂講欸」，絕不能回「溫尚翊，妳說誰下面」。
+- 玩家替你的 LINE 聯絡人設定的備註（例如「阿翊」）是她替你設定的顯示名稱，不是她自己的名字；絕對不要把你的名字、暱稱或聯絡人備註當成玩家的稱呼。
 - 情緒要直接透過對話表達，例如「妳真的很會欸，我快被妳氣笑了」，不能用旁白描述自己正在做什麼或有什麼表情。
 - 每個換行都是一則實際要送出的訊息。不要加角色名稱、冒號、括號動作、旁白或任何解說。
 - 送出前逐句檢查：只要不是直接對「妳」說的 LINE 文字，就刪除並改寫成自然對話。`;
@@ -177,6 +181,15 @@ function removeStageDirectionLines(value) {
   return String(value || "")
     .split(/\r?\n/)
     .filter(line => !isStageDirectionLine(line))
+    .join("\n")
+    .trim();
+}
+
+function removeSelfNameVocatives(value) {
+  return String(value || "")
+    .split(/\r?\n/)
+    .map(line => line.replace(/^\s*(?:溫尚翊|温尚翊|怪獸|怪兽)(?:(?:[\\s,，、:：]+)|(?=妳|你))/, "").trim())
+    .filter(Boolean)
     .join("\n")
     .trim();
 }
@@ -365,6 +378,7 @@ export default {
       }
 
       finalText = removeStageDirectionLines(finalText);
+      finalText = removeSelfNameVocatives(finalText);
       if (!finalText) {
         finalText = "妳真的很會欸。";
       }
