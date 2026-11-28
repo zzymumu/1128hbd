@@ -8,7 +8,8 @@ The LINE character is configured as an established fictional boyfriend version o
 
 ## What it does
 
-- Calls DeepSeek Chat Completions using `deepseek-v4-pro` in non-thinking mode.
+- Uses `deepseek-v4-pro` for text-only chat and `deepseek-flash` for turns that include an image, so the character can react to photos and image stickers.
+- Sends image inputs as compressed base64 data URLs and validates their format and size on the Worker.
 - Keeps the DeepSeek API key on the server as a Cloudflare Worker secret named `DEEPSEEK_API_KEY`.
 - Accepts only requests from `https://zzymumu.github.io` in browsers.
 - Provides `GET /health` and `POST /chat`.
