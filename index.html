@@ -130,10 +130,12 @@ button{border:0;cursor:pointer}
 .wallpaper-preview-time{position:relative;z-index:1;font-size:43px;font-weight:300;letter-spacing:-2px}
 .wallpaper-preview-label{position:absolute;z-index:1;bottom:12px;left:13px;font-size:12px;font-weight:600}
 .wallpaper-settings-buttons{display:flex;gap:8px;margin-top:11px}
-.wallpaper-settings-buttons button{min-height:40px;border-radius:10px;padding:0 12px;font-size:13px;font-weight:650}
+.wallpaper-settings-buttons button,.wallpaper-settings-buttons .wallpaper-file-picker{min-height:40px;border-radius:10px;padding:0 12px;font-size:13px;font-weight:650}
 .wallpaper-primary{flex:1;background:#087cff;color:#fff}
 .wallpaper-secondary{background:#f0f2f5;color:#525963}
-.wallpaper-both{width:100%;margin-top:2px;min-height:45px;border-radius:12px;background:#eaf3ff;color:#087cff;font-size:14px;font-weight:700}
+.wallpaper-file-picker{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.wallpaper-file-picker input{position:absolute;inset:0;width:100%;height:100%;opacity:0;display:block;margin:0;padding:0;cursor:pointer;font-size:100px}
+.wallpaper-both{position:relative;display:flex;align-items:center;justify-content:center;width:100%;margin-top:2px;min-height:45px;border-radius:12px;background:#eaf3ff;color:#087cff;font-size:14px;font-weight:700;overflow:hidden;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .wallpaper-settings-footnote{font-size:11px;color:#9298a1;line-height:1.65;margin:13px 4px 0}
 .calendar-head{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 8px}
 .calendar-head strong{font-size:24px}
@@ -744,10 +746,18 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   }
   function renderWallpaperSettings(){
     const body='<div class="wallpaper-settings"><p class="wallpaper-settings-intro">從你的照片中挑選喜歡的圖片，分別設定鎖定螢幕和主畫面。照片只會儲存在這台裝置的瀏覽器裡。</p>'+
-      '<section class="wallpaper-settings-card"><div class="wallpaper-settings-card-title">鎖定螢幕</div><div class="wallpaper-settings-preview" style="'+wallpaperPreviewStyle("lock")+'"><span class="wallpaper-preview-time">9:41</span><span class="wallpaper-preview-label">星期六　11月28日</span></div><div class="wallpaper-settings-buttons"><button class="wallpaper-primary" data-wallpaper-action="pick-lock">選擇照片</button><button class="wallpaper-secondary" data-wallpaper-action="reset-lock">恢復預設</button></div></section>'+
-      '<section class="wallpaper-settings-card"><div class="wallpaper-settings-card-title">主畫面</div><div class="wallpaper-settings-preview" style="'+wallpaperPreviewStyle("home")+'"><span class="wallpaper-preview-label">主畫面預覽</span></div><div class="wallpaper-settings-buttons"><button class="wallpaper-primary" data-wallpaper-action="pick-home">選擇照片</button><button class="wallpaper-secondary" data-wallpaper-action="reset-home">恢復預設</button></div></section>'+
-      '<button class="wallpaper-both" data-wallpaper-action="pick-both">同一張照片套用到兩個畫面</button><p class="wallpaper-settings-footnote">支援手機相簿中的常見圖片格式。照片會自動裁切填滿畫面，並保存在本機；清除瀏覽器網站資料後，這些自訂壁紙也會一併清除。</p><input id="wallpaperInput" type="file" accept="image/*" hidden></div>';
+      '<section class="wallpaper-settings-card"><div class="wallpaper-settings-card-title">鎖定螢幕</div><div class="wallpaper-settings-preview" style="'+wallpaperPreviewStyle("lock")+'"><span class="wallpaper-preview-time">9:41</span><span class="wallpaper-preview-label">星期六　11月28日</span></div><div class="wallpaper-settings-buttons"><label class="wallpaper-primary wallpaper-file-picker">選擇照片<input class="wallpaper-file-input" type="file" accept="image/*" data-wallpaper-target="lock"></label><button class="wallpaper-secondary" data-wallpaper-action="reset-lock">恢復預設</button></div></section>'+
+      '<section class="wallpaper-settings-card"><div class="wallpaper-settings-card-title">主畫面</div><div class="wallpaper-settings-preview" style="'+wallpaperPreviewStyle("home")+'"><span class="wallpaper-preview-label">主畫面預覽</span></div><div class="wallpaper-settings-buttons"><label class="wallpaper-primary wallpaper-file-picker">選擇照片<input class="wallpaper-file-input" type="file" accept="image/*" data-wallpaper-target="home"></label><button class="wallpaper-secondary" data-wallpaper-action="reset-home">恢復預設</button></div></section>'+
+      '<label class="wallpaper-both">同一張照片套用到兩個畫面<input class="wallpaper-file-input" type="file" accept="image/*" data-wallpaper-target="both"></label><p class="wallpaper-settings-footnote">支援手機相簿中的常見圖片格式。照片會自動裁切填滿畫面，並保存在本機；清除瀏覽器網站資料後，這些自訂壁紙也會一併清除。</p></div>';
     appWindow.innerHTML=appShell("牆紙",body,'<button class="nav-action" data-wallpaper-action="back">設定</button>');
+    appWindow.querySelectorAll(".wallpaper-file-input").forEach(input=>{
+      input.addEventListener("change",()=>{
+        const file=input.files&&input.files[0];
+        const target=input.dataset.wallpaperTarget||"both";
+        input.value="";
+        if(file)handleWallpaperFile(file,target);
+      });
+    });
   }
   const PHONE_AUDIO_BASE="/1128hbd/assets/voice/";
   const PHONE_CALL_TURNS=[
@@ -1018,11 +1028,6 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       if(wallpaperAction){
         const action=wallpaperAction.dataset.wallpaperAction;
         if(action==="back"){renderApp("settings");return}
-        if(action==="pick-lock"||action==="pick-home"||action==="pick-both"){
-          wallpaperTarget=action==="pick-lock"?"lock":action==="pick-home"?"home":"both";
-          $("#wallpaperInput")?.click();
-          return;
-        }
         if(action==="reset-lock"||action==="reset-home"||action==="reset-both"){
           resetWallpaper(action==="reset-lock"?"lock":action==="reset-home"?"home":"both");
           return;
@@ -1045,11 +1050,6 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   });
   appWindow.addEventListener("change",e=>{
     if(e.target&&e.target.id==="lineAvatarInput")handleLineAvatar(e.target.files&&e.target.files[0]);
-    if(e.target&&e.target.id==="wallpaperInput"){
-      const file=e.target.files&&e.target.files[0];
-      handleWallpaperFile(file,wallpaperTarget);
-      e.target.value="";
-    }
   });
   appWindow.addEventListener("submit",e=>{
     if(e.target&&e.target.id==="lineComposer"){e.preventDefault();sendLineMessage()}
