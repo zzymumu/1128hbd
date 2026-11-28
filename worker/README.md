@@ -2,35 +2,35 @@
 
 This is the server-side chat endpoint for the 1128 birthday phone simulator.
 
-## Character setup
+## Character and model behavior
 
-The LINE character is configured as an established fictional boyfriend version of Wen Shangyi, with natural Taiwanese Mandarin, familiar couple dynamics, restrained affection, and clear boundaries against inventing real private-life details. The roleplay uses the project's supplied character traits rather than claiming to reproduce the real person's private personality.
+- The LINE character is a fictional boyfriend version of Wen Shangyi, not the real person.
+- Text-only turns use `deepseek-v4-pro` for natural Taiwanese Traditional Chinese chat.
+- Turns containing a player-sent photo use `deepseek-flash` vision so the character can respond to visible details.
+- Built-in stickers are passed as their meaning and label so the character can react naturally.
+- The endpoint accepts up to 50 player messages and up to 100 alternating chat-history messages.
+- Story progression, dates, affection values, and game saves stay outside the AI endpoint.
 
-## What it does
+The photo album itself is stored in IndexedDB in each player's browser. A photo is sent to the AI service only when the player explicitly chooses it in LINE and confirms sending it; the album is not uploaded or synchronized to a server.
 
-- Uses `deepseek-v4-pro` for text-only chat and `deepseek-flash` for turns that include an image, so the character can react to photos and image stickers.
-- Sends image inputs as compressed base64 data URLs and validates their format and size on the Worker.
-- Keeps the DeepSeek API key on the server as a Cloudflare Worker secret named `DEEPSEEK_API_KEY`.
-- Accepts only requests from `https://zzymumu.github.io` in browsers.
-- Provides `GET /health` and `POST /chat`.
-- Validates the submitted chat history and rejects histories containing more than 50 player messages.
-- Keeps the game storyline, affection values, saves, and dates outside the AI endpoint.
+## One-time deployment setup
 
-The 50-message cap is enforced against the conversation history submitted by the browser. The game UI should also persist its message counter/history locally. This is suitable for a casual birthday feature, but it is not identity-based anti-abuse protection: a visitor who clears browser storage can start a new local conversation. If stronger per-player enforcement is needed, add Cloudflare Turnstile and/or a server-side KV/Durable Object session store.
+1. Keep the existing Cloudflare Worker named `1128hbd-line-ai`.
+2. In that Worker, keep `DEEPSEEK_API_KEY` configured as a Cloudflare secret. Never put this key in the website or GitHub.
+3. Create a Cloudflare API token with permission to edit Workers Scripts for the account.
+4. In this GitHub repository, open **Settings → Secrets and variables → Actions** and add:
+   - `CLOUDFLARE_API_TOKEN`: the Cloudflare API token
+   - `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID
+5. After that, changes to `worker/index.js` automatically deploy the Worker through **Deploy LINE AI Worker**. You can also run that workflow manually from the Actions tab.
 
-## Deploy automatically from GitHub
+If those two GitHub secrets are not configured yet, the Worker deployment workflow safely skips deployment. The GitHub Pages website can still deploy independently.
 
-1. Open https://dash.cloudflare.com/ and sign in or create a free account.
-2. Open **Workers & Pages** → **Create application** → **Create Worker**.
-3. Give it a name such as `1128hbd-line-ai`.
-4. Choose **Deploy**, then open **Edit code**.
-5. Replace the starter code with the contents of `worker/index.js` from this repository and save/deploy.
-6. Open the Worker **Settings** → **Variables and Secrets** (the exact label may vary) → **Add** → **Secret**.
-7. Set the variable name to `DEEPSEEK_API_KEY`, paste the key into the secret value field, and save.
-8. Deploy a new version if Cloudflare asks.
-9. Test the Worker URL by opening `https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev/health`. It should return JSON with `ok: true`. Do not paste your API key into a URL or browser code.
+## Health check
 
-After deployment, configure the website's LINE chat client to call:
-- `https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev/chat`
+After the Worker has been deployed, its health endpoint should return `ok: true`:
 
-Do not put the DeepSeek API key in `index.html`, GitHub, or any public client-side file.
+`https://1128hbd-line-ai.332128272.workers.dev/health`
+
+The chat endpoint used by the website is:
+
+`https://1128hbd-line-ai.332128272.workers.dev/chat`
