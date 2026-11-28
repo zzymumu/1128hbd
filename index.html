@@ -37,13 +37,11 @@ button{border:0;cursor:pointer}
 .lock-bottom{position:absolute;bottom:26px;left:0;right:0;padding:0 31px;display:flex;align-items:center;justify-content:space-between}
 .round-control{width:49px;height:49px;border-radius:50%;background:#ffffff30;border:1px solid #ffffff48;color:white;display:grid;place-items:center}
 .round-control svg{width:21px;height:21px}
-.lock-content{touch-action:pan-y;transition:transform .28s cubic-bezier(.2,.7,.2,1),opacity .24s ease}
-.lock-content.lock-exit{animation:lockExit .26s cubic-bezier(.22,.61,.36,1) both;pointer-events:none}
+.lock-content{touch-action:pan-y;transition:transform .25s cubic-bezier(.2,.7,.2,1),opacity .22s ease}
+.lock-content.lock-exit{transition:none;animation:lockExit .26s cubic-bezier(.22,.61,.36,1) both;pointer-events:none}
 .lock-content.lock-return{animation:lockReturn .24s ease-out both}
-.lock-content.lock-snap-back{animation:lockSnapBack .25s cubic-bezier(.2,.7,.2,1) both}
 @keyframes lockExit{to{opacity:0;transform:translate3d(0,-34px,0) scale(.985)}}
 @keyframes lockReturn{from{opacity:0;transform:translate3d(0,-22px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
-@keyframes lockSnapBack{from{transform:translate3d(0,-22px,0);opacity:.86}to{transform:translate3d(0,0,0);opacity:1}}
 .unlock-hint{position:absolute;bottom:92px;left:0;right:0;color:#ffffffdc;font-size:13px;letter-spacing:.2px;animation:breathe 2.2s ease-in-out infinite}
 @keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}
 .home-indicator{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:135px;height:5px;border-radius:8px;background:#fff;z-index:30;cursor:pointer;opacity:.95}
@@ -461,7 +459,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function showPasscode(){
     if(passcodeScreen.classList.contains("visible"))return;
     lockScreen.style.display="block";
-    lockScreen.classList.remove("lock-return","lock-snap-back");
+    lockScreen.classList.remove("lock-return");
     lockScreen.classList.add("lock-exit");
     const onLockExit=e=>{
       if(e.target!==lockScreen||e.animationName!=="lockExit")return;
@@ -485,7 +483,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     };
     passcodeScreen.addEventListener("animationend",onPasscodeClose);
     lockScreen.style.display="block";
-    lockScreen.classList.remove("lock-exit","lock-snap-back");
+    lockScreen.classList.remove("lock-exit");
     lockScreen.classList.add("lock-return");
     const onLockReturn=e=>{
       if(e.target!==lockScreen||e.animationName!=="lockReturn")return;
@@ -546,14 +544,6 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(distance>48){
       suppressLockClick=true;showPasscode();
       setTimeout(()=>{suppressLockClick=false},450);
-    }else if(lockMoved&&distance>0){
-      lockScreen.classList.add("lock-snap-back");
-      const onSnap=e=>{
-        if(e.target!==lockScreen||e.animationName!=="lockSnapBack")return;
-        lockScreen.classList.remove("lock-snap-back");
-        lockScreen.removeEventListener("animationend",onSnap);
-      };
-      lockScreen.addEventListener("animationend",onSnap);
     }
     if(lockMoved&&!suppressLockClick){
       suppressLockClick=true;
