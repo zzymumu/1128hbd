@@ -371,6 +371,17 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
 .photo-viewer-bottom{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:center}
 .photo-viewer-bottom button{background:#ffffff18;color:#ff7777}
 /* LINE photo and sticker messages */
+.line-photo-preview-overlay{position:absolute;inset:48px 0 28px;z-index:12;background:#080a0dcc;display:flex;align-items:center;justify-content:center;padding:18px}
+.line-photo-preview-card{width:min(100%,330px);background:#fff;border-radius:19px;padding:14px;box-shadow:0 18px 48px #0005}
+.line-photo-preview-card h3{font-size:16px;margin:2px 2px 11px}
+.line-photo-preview-card img{display:block;width:100%;max-height:45vh;object-fit:contain;border-radius:11px;background:#f1f2f4}
+.line-photo-preview-name{font-size:11px;color:#8b929a;margin:7px 2px}
+.line-photo-preview-card input{width:100%;height:39px;border:0;outline:0;border-radius:10px;background:#f1f2f4;padding:0 11px;font-size:13px}
+.line-photo-preview-actions{display:flex;gap:9px;margin-top:12px}
+.line-photo-preview-actions button{height:42px;flex:1;border-radius:11px;background:#f0f2f4;color:#515a63;font-size:13px;font-weight:650}
+.line-photo-preview-actions button:last-child{background:#06c755;color:#fff}
+
+/* LINE photo and sticker messages */
 .line-message-bubble.line-image-bubble{padding:0;background:transparent;overflow:hidden;box-shadow:none}
 .line-message-row.mine .line-message-bubble.line-image-bubble{background:transparent}
 .line-image-content{max-width:210px;max-height:260px;overflow:hidden;border-radius:13px;background:#fff;box-shadow:0 1px 2px #52677722}
@@ -1410,20 +1421,36 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   async function sendLinePhotoFromAlbum(id){
     try{
       const record=await getPhotoRecord(id);if(!record)throw new Error("找不到這張照片");
-      const imageData=await blobToDataUrl(await compressPhotoFile(record.blob,640,0.68));
-      if(imageData.length>350000)throw new Error("這張照片太大，請先縮小後再傳送");
-      linePhotoPickerOpen=false;revokePhotoUrls(linePhotoPickerUrls);
-      await sendLinePayload({type:"image",content:"",imageData:imageData});
+      const blob=await compressPhotoFile(record.blob,640,0.68);
+      linePhotoPickerOpen=false;revokePhotoUrls(linePhotoPickerUrls);renderLine();
+      await openLinePhotoPreview(blob,record.name||"相簿照片");
     }catch(error){linePhotoPickerOpen=false;renderLine();showToast(error.message||"照片傳送失敗")}
+  }
+  async function openLinePhotoPreview(blob,name){
+    if(pendingLinePhotoUrl)URL.revokeObjectURL(pendingLinePhotoUrl);
+    pendingLinePhotoName=name||"照片";
+    pendingLinePhotoData=await blobToDataUrl(blob);
+    if(pendingLinePhotoData.length>1800000)throw new Error("圖片檔案太大，請換一張較小的圖片");
+    pendingLinePhotoUrl=URL.createObjectURL(blob);
+    appWindow.insertAdjacentHTML("beforeend",'<div class="line-photo-preview-overlay" id="linePhotoPreview"><div class="line-photo-preview-card"><h3>傳送照片給溫尚翊</h3><img src="'+pendingLinePhotoUrl+'" alt="照片預覽"><div class="line-photo-preview-name">'+lineEscape(pendingLinePhotoName)+'</div><input id="linePhotoCaption" maxlength="300" placeholder="想跟他說什麼？（選填）"><div class="line-photo-preview-actions"><button data-line-action="cancel-send-image">取消</button><button data-line-action="confirm-send-image">傳送照片</button></div></div></div>');
+  }
+  function closeLinePhotoPreview(){
+    $("#linePhotoPreview")?.remove();pendingLinePhotoData=null;pendingLinePhotoName="";
+    if(pendingLinePhotoUrl){URL.revokeObjectURL(pendingLinePhotoUrl);pendingLinePhotoUrl=null}
+  }
+  async function confirmLinePhotoSend(){
+    if(!pendingLinePhotoData)return;
+    const imageData=pendingLinePhotoData;
+    const content=($("#linePhotoCaption")?.value||"").trim();
+    closeLinePhotoPreview();
+    await sendLinePayload({type:"image",content:content,imageData:imageData});
   }
   async function handleLinePhotoFile(file){
     if(!file)return;
     try{
       const blob=await compressPhotoFile(file,640,0.68);
-      const imageData=await blobToDataUrl(blob);
-      if(imageData.length>350000)throw new Error("圖片檔案太大，請換一張較小的圖片");
-      await sendLinePayload({type:"image",content:"",imageData:imageData});
-    }catch(error){showToast(error.message||"圖片傳送失敗")}
+      await openLinePhotoPreview(blob,file.name||"手機照片");
+    }catch(error){showToast(error.message||"圖片讀取失敗")}
   }
 
   function renderApp(id){
@@ -1546,6 +1573,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         if(name==="pick-photo"){lineStickerPanelOpen=false;openLinePhotoPicker();return}
         if(name==="close-photo-picker"){linePhotoPickerOpen=false;revokePhotoUrls(linePhotoPickerUrls);renderLine();return}
         if(name==="pick-device-photo"){$("#linePhotoInput")?.click();return}
+        if(name==="confirm-send-image"){confirmLinePhotoSend();return}
+        if(name==="cancel-send-image"){closeLinePhotoPreview();return}
       }
     }
     const t=e.target.closest("[data-toast]");if(t)showToast(t.dataset.toast+"功能即將開放");
