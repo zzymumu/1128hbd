@@ -1247,30 +1247,56 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     {id:"puppy",emoji:"🐶",label:"小狗狗"}
   ];
   function revokePhotoUrls(list){list.forEach(url=>{try{URL.revokeObjectURL(url)}catch(_){}});list.length=0}
+  function hydratePhotoRecord(record){
+    if(!record)return null;
+    // Keep records written by older versions readable; new records use ArrayBuffer for Safari.
+    if(record.blob&&typeof record.blob.slice==="function")return record;
+    if(record.data)return {...record,blob:new Blob([record.data],{type:record.type||"image/jpeg"})};
+    return {...record,blob:null};
+  }
   async function getPhotoRecords(){
     const db=await openWallpaperDB();
     return new Promise((resolve,reject)=>{
-      const request=db.transaction("photos","readonly").objectStore("photos").getAll();
-      request.onsuccess=()=>resolve((request.result||[]).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)));
-      request.onerror=()=>reject(request.error||new Error("無法讀取相簿"));
+      const tx=db.transaction("photos","readonly");
+      const request=tx.objectStore("photos").getAll();
+      request.onsuccess=()=>resolve((request.result||[]).map(hydratePhotoRecord).filter(record=>record&&record.blob).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)));
+      request.onerror=()=>reject(request.error||tx.error||new Error("無法讀取相簿"));
+      tx.onerror=()=>reject(tx.error||new Error("無法讀取相簿"));
     });
   }
   async function getPhotoRecord(id){
     const db=await openWallpaperDB();
     return new Promise((resolve,reject)=>{
-      const request=db.transaction("photos","readonly").objectStore("photos").get(id);
-      request.onsuccess=()=>resolve(request.result||null);
-      request.onerror=()=>reject(request.error||new Error("找不到這張照片"));
+      const tx=db.transaction("photos","readonly");
+      const request=tx.objectStore("photos").get(id);
+      request.onsuccess=()=>resolve(hydratePhotoRecord(request.result||null));
+      request.onerror=()=>reject(request.error||tx.error||new Error("找不到這張照片"));
+      tx.onerror=()=>reject(tx.error||new Error("找不到這張照片"));
     });
   }
   async function putPhotoRecord(record){
+    if(!record||!record.blob)throw new Error("無法讀取照片資料");
+    const blob=record.blob;
+    // Safari can preview Blob URLs but may fail when a Blob is structured-cloned into IndexedDB.
+    // Store the bytes as an ArrayBuffer, matching the proven wallpaper persistence path.
+    const data=await readBlobAsArrayBuffer(blob);
+    const storedRecord={
+      id:record.id,
+      name:record.name||"照片",
+      createdAt:record.createdAt||Date.now(),
+      type:record.type||blob.type||"image/jpeg",
+      data:data
+    };
     const db=await openWallpaperDB();
     return new Promise((resolve,reject)=>{
-      const tx=db.transaction("photos","readwrite");
-      tx.objectStore("photos").put(record);
-      tx.oncomplete=()=>resolve(record);
-      tx.onerror=()=>reject(tx.error||new Error("照片儲存失敗"));
-      tx.onabort=()=>reject(tx.error||new Error("照片儲存失敗"));
+      let tx;
+      try{
+        tx=db.transaction("photos","readwrite");
+        tx.oncomplete=()=>resolve({...storedRecord,blob:blob});
+        tx.onerror=()=>reject(tx.error||new Error("照片儲存失敗"));
+        tx.onabort=()=>reject(tx.error||new Error("照片儲存失敗"));
+        tx.objectStore("photos").put(storedRecord);
+      }catch(error){reject(error)}
     });
   }
 
@@ -1279,8 +1305,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     {id:"starter-wen-avatar",name:"溫尚翊",src:LINE_AVATAR_URL}
   ];
   async function ensureStarterPhotos(){
-    const flag="1128hbd_photo_starters_v1";
-    try{if(localStorage.getItem(flag)==="1")return}catch(_){}
+    // Check the actual records each time instead of trusting an old one-time flag.
+    // This also repairs starter photos if an earlier Safari save attempt failed.
     for(const item of PHOTO_STARTER_SEEDS){
       try{
         if(await getPhotoRecord(item.id))continue;
@@ -1290,7 +1316,6 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         await putPhotoRecord({id:item.id,name:item.name,createdAt:Date.now(),blob,type:blob.type||"image/jpeg"});
       }catch(error){console.warn("Starter photo seed skipped:",error)}
     }
-    try{localStorage.setItem(flag,"1")}catch(_){}
   }
 
   async function removePhotoRecord(id){
@@ -1353,7 +1378,12 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       pendingPhotoIndex++;
       if(pendingPhotoIndex<pendingPhotoFiles.length){renderPhotoUploadPreview();return}
       const count=pendingPhotoFiles.length;clearPendingPhotoUpload();showToast("已新增 "+count+" 張照片");await renderPhotos();
-    }catch(error){if(button)button.disabled=false;showToast(error.message||"新增照片失敗")}
+    }catch(error){
+      if(button)button.disabled=false;
+      const message=error&&error.name==="QuotaExceededError"?"Safari 可用儲存空間不足，請換一張較小的照片":error&&error.name==="SecurityError"?"Safari 暫時無法使用網站儲存空間，請確認網站資料權限":error&&error.message?error.message:"新增照片失敗";
+      console.error("Photo album save failed:",error);
+      showToast(message);
+    }
   }
   function cancelPhotoUpload(){clearPendingPhotoUpload();renderPhotos()}
   async function renderPhotos(){
