@@ -20,9 +20,9 @@ button{border:0;cursor:pointer}
 .side-button.one{height:28px;top:150px}.side-button.two{height:54px;top:205px}.side-button.three{height:54px;top:274px}
 .screen{position:relative;width:100%;height:100%;border-radius:49px;overflow:hidden;background:#11151f;isolation:isolate}
 .wallpaper{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 18% 20%,#ffbf9b 0,transparent 34%),radial-gradient(ellipse at 82% 32%,#8c9ed8 0,transparent 38%),radial-gradient(ellipse at 55% 85%,#263f65 0,transparent 44%),linear-gradient(150deg,#2e3b5e 0%,#17243b 44%,#0a1323 100%)}
-.wallpaper:before{content:"";position:absolute;width:125%;height:68%;left:-15%;top:34%;border-radius:50%;background:linear-gradient(120deg,#f3b59a44,#8b9fca33 45%,#0d1a31aa);filter:blur(30px);transform:rotate(-17deg)}
+.wallpaper:before{content:"";position:absolute;width:125%;height:68%;left:-15%;top:34%;border-radius:50%;background:radial-gradient(ellipse at 35% 45%,#f3b59a44,transparent 58%),radial-gradient(ellipse at 75% 55%,#8b9fca33,transparent 62%);transform:rotate(-17deg)}
 .wallpaper:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#00000008 0%,#00000000 34%,#02061155 100%)}
-.grain{position:absolute;inset:0;opacity:.12;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.34'/%3E%3C/svg%3E")}
+.grain{display:none}
 .status{position:absolute;top:0;left:0;right:0;height:44px;padding:13px 27px 0;display:flex;align-items:flex-start;justify-content:space-between;color:#fff;font-size:15px;font-weight:650;letter-spacing:-.2px;line-height:16px;z-index:21;pointer-events:none}
 .status.dark{color:#17191d}
 .status-left{display:flex;align-items:center;gap:5px;visibility:visible;font-size:15px;font-weight:650;letter-spacing:-.2px;line-height:16px;font-variant-numeric:tabular-nums}
@@ -35,22 +35,35 @@ button{border:0;cursor:pointer}
 .lock-time{position:absolute;top:128px;left:0;right:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue","Segoe UI Light","Segoe UI",Arial,sans-serif;font-size:92px;line-height:1.04;font-weight:300;letter-spacing:-4.8px;text-shadow:0 2px 14px #0002;font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
 .lock-note{position:absolute;top:250px;left:0;right:0;font-size:13px;color:#ffffffd9;letter-spacing:.2px}
 .lock-bottom{position:absolute;bottom:26px;left:0;right:0;padding:0 31px;display:flex;align-items:center;justify-content:space-between}
-.round-control{width:49px;height:49px;border-radius:50%;background:#ffffff27;border:1px solid #ffffff3c;color:white;display:grid;place-items:center;backdrop-filter:blur(14px)}
+.round-control{width:49px;height:49px;border-radius:50%;background:#ffffff30;border:1px solid #ffffff48;color:white;display:grid;place-items:center}
 .round-control svg{width:21px;height:21px}
+.lock-content{touch-action:pan-y;transition:transform .28s cubic-bezier(.2,.7,.2,1),opacity .24s ease}
+.lock-content.lock-exit{animation:lockExit .26s cubic-bezier(.22,.61,.36,1) both;pointer-events:none}
+.lock-content.lock-return{animation:lockReturn .24s ease-out both}
+.lock-content.lock-snap-back{animation:lockSnapBack .25s cubic-bezier(.2,.7,.2,1) both}
+@keyframes lockExit{to{opacity:0;transform:translate3d(0,-34px,0) scale(.985)}}
+@keyframes lockReturn{from{opacity:0;transform:translate3d(0,-22px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes lockSnapBack{from{transform:translate3d(0,-22px,0);opacity:.86}to{transform:translate3d(0,0,0);opacity:1}}
 .unlock-hint{position:absolute;bottom:92px;left:0;right:0;color:#ffffffdc;font-size:13px;letter-spacing:.2px;animation:breathe 2.2s ease-in-out infinite}
 @keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}
 .home-indicator{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:135px;height:5px;border-radius:8px;background:#fff;z-index:30;cursor:pointer;opacity:.95}
-.passcode-screen{position:absolute;inset:0;z-index:20;color:white;text-align:center;display:none}
-.passcode-screen.visible{display:block;animation:fadein .22s ease}
-@keyframes fadein{from{opacity:0}to{opacity:1}}
+.passcode-screen{position:absolute;inset:0;z-index:20;color:white;text-align:center;display:none;transform:translate3d(0,12px,0);opacity:0;backface-visibility:hidden}
+.passcode-screen.visible{display:block;animation:passcodeEnter .3s cubic-bezier(.2,.75,.25,1) both}
+.passcode-screen.closing{display:block;animation:passcodeExit .17s ease-in both}
+.passcode-screen.unlocking{display:block;pointer-events:none;animation:passcodeUnlock .28s cubic-bezier(.4,0,.2,1) both}
+@keyframes passcodeEnter{from{opacity:0;transform:translate3d(0,18px,0) scale(.99)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes passcodeExit{to{opacity:0;transform:translate3d(0,12px,0)}}
+@keyframes passcodeUnlock{to{opacity:0;transform:translate3d(0,-26px,0) scale(1.015)}}
+@keyframes keyShake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.passcode-screen.shake .keypad{animation:keyShake .32s ease}
 .passcode-title{position:absolute;top:170px;left:0;right:0;font-size:19px;font-weight:550}
 .passcode-subtitle{position:absolute;top:202px;left:0;right:0;font-size:13px;color:#ffffffb8}
 .dots{position:absolute;top:247px;left:0;right:0;display:flex;justify-content:center;gap:18px}
 .dot{width:11px;height:11px;border:1.5px solid #ffffffd9;border-radius:50%;transition:background .12s,transform .12s}
 .dot.filled{background:white;transform:scale(1.03)}
 .keypad{position:absolute;top:303px;left:50%;transform:translateX(-50%);width:270px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px 18px}
-.key{width:72px;height:72px;border-radius:50%;justify-self:center;background:#ffffff24;border:1px solid #ffffff25;color:white;font-size:30px;font-weight:350;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;backdrop-filter:blur(10px);transition:background .12s,transform .12s}
-.key:active{background:#ffffff55;transform:scale(.94)}
+.key{width:72px;height:72px;border-radius:50%;justify-self:center;background:#ffffff2b;border:1px solid #ffffff30;color:white;font-size:30px;font-weight:350;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;box-shadow:inset 0 1px #ffffff18;transition:background .1s ease,transform .1s ease,box-shadow .1s ease;touch-action:manipulation}
+.key:active,.key.pressed{background:#ffffff52;transform:scale(.94);box-shadow:inset 0 1px #ffffff38}
 .key small{font-size:8px;font-weight:650;letter-spacing:1.5px;margin-top:5px;min-height:8px}
 .key.blank{visibility:hidden}.key.utility{font-size:13px;background:transparent;border:0}
 .passcode-error{position:absolute;top:280px;left:0;right:0;color:#ffd4d4;font-size:12px;opacity:0;transition:opacity .15s}
@@ -58,9 +71,10 @@ button{border:0;cursor:pointer}
 .passcode-cancel{position:absolute;bottom:48px;left:28px;color:white;background:transparent;font-size:14px}
 .passcode-delete{position:absolute;bottom:48px;right:28px;color:white;background:transparent;font-size:14px}
 .home-screen{position:absolute;inset:0;display:none;z-index:3;color:white}
-.home-screen.visible{display:block;animation:fadein .28s ease}
+.home-screen.visible{display:block;animation:homeReveal .38s cubic-bezier(.2,.7,.25,1) both}
+@keyframes homeReveal{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:scale(1)}}
 .home-wallpaper{position:absolute;inset:0;background:radial-gradient(ellipse at 14% 17%,#f2b99b 0,transparent 32%),radial-gradient(ellipse at 83% 36%,#9baad3 0,transparent 38%),radial-gradient(ellipse at 45% 95%,#273f65 0,transparent 48%),linear-gradient(150deg,#45506e 0%,#1c2b48 45%,#0c1526 100%)}
-.home-wallpaper:after{content:"";position:absolute;inset:0;background:#07101b18;backdrop-filter:saturate(1.05)}
+.home-wallpaper:after{content:"";position:absolute;inset:0;background:#07101b18}
 .app-grid{position:absolute;top:92px;left:18px;right:18px;display:grid;grid-template-columns:repeat(4,1fr);column-gap:9px;row-gap:22px}
 .app-icon-wrap{appearance:none;-webkit-appearance:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-width:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:#fff;text-shadow:0 1px 4px #0006;cursor:pointer;outline:none}
 .app-icon{width:60px;height:60px;border-radius:16px;display:grid;place-items:center;box-shadow:0 3px 9px #0003;overflow:hidden;position:relative;background:transparent;flex:0 0 auto}
@@ -441,22 +455,119 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     $("#lockTime").textContent=time;$("#statusTime").textContent=time;$("#lockDate").textContent=date;
   }
   updateClock();setInterval(updateClock,10000);
-  function showPasscode(){lockScreen.style.display="none";passcodeScreen.classList.add("visible");entered="";updateDots();$("#passcodeError").classList.remove("show")}
-  function cancelPasscode(){passcodeScreen.classList.remove("visible");lockScreen.style.display="block";entered="";updateDots()}
+  function hapticFeedback(duration){
+    try{if(navigator&&typeof navigator.vibrate==="function")navigator.vibrate(duration||8)}catch(_){}
+  }
+  function showPasscode(){
+    if(passcodeScreen.classList.contains("visible"))return;
+    lockScreen.style.display="block";
+    lockScreen.classList.remove("lock-return","lock-snap-back");
+    lockScreen.classList.add("lock-exit");
+    const onLockExit=e=>{
+      if(e.target!==lockScreen||e.animationName!=="lockExit")return;
+      lockScreen.style.display="none";
+      lockScreen.classList.remove("lock-exit");
+      lockScreen.removeEventListener("animationend",onLockExit);
+    };
+    lockScreen.addEventListener("animationend",onLockExit);
+    passcodeScreen.classList.remove("closing","unlocking","shake");
+    passcodeScreen.classList.add("visible");
+    entered="";updateDots();$("#passcodeError").classList.remove("show");
+  }
+  function cancelPasscode(){
+    if(!passcodeScreen.classList.contains("visible"))return;
+    passcodeScreen.classList.remove("visible","unlocking");
+    passcodeScreen.classList.add("closing");
+    const onPasscodeClose=e=>{
+      if(e.target!==passcodeScreen||e.animationName!=="passcodeExit")return;
+      passcodeScreen.classList.remove("closing");
+      passcodeScreen.removeEventListener("animationend",onPasscodeClose);
+    };
+    passcodeScreen.addEventListener("animationend",onPasscodeClose);
+    lockScreen.style.display="block";
+    lockScreen.classList.remove("lock-exit","lock-snap-back");
+    lockScreen.classList.add("lock-return");
+    const onLockReturn=e=>{
+      if(e.target!==lockScreen||e.animationName!=="lockReturn")return;
+      lockScreen.classList.remove("lock-return");
+      lockScreen.removeEventListener("animationend",onLockReturn);
+    };
+    lockScreen.addEventListener("animationend",onLockReturn);
+    entered="";updateDots();
+  }
   function updateDots(){document.querySelectorAll(".dot").forEach((d,i)=>d.classList.toggle("filled",i<entered.length))}
   function enterDigit(d){
     if(entered.length>=4)return;
-    entered+=d;updateDots();
+    entered+=d;updateDots();hapticFeedback(7);
     if(entered.length===4){
-      if(entered===passcode){passcodeScreen.classList.remove("visible");$("#status").classList.add("show-time","dark");homeScreen.classList.add("visible");entered="";updateDots()}
-      else{ $("#passcodeError").classList.add("show");setTimeout(()=>{entered="";updateDots();$("#passcodeError").classList.remove("show")},650)}
+      if(entered===passcode){
+        $("#status").classList.add("show-time","dark");
+        homeScreen.classList.add("visible");
+        passcodeScreen.classList.remove("closing");
+        passcodeScreen.classList.add("unlocking");
+        const onUnlock=e=>{
+          if(e.target!==passcodeScreen||e.animationName!=="passcodeUnlock")return;
+          passcodeScreen.classList.remove("visible","unlocking");
+          passcodeScreen.removeEventListener("animationend",onUnlock);
+          entered="";updateDots();
+        };
+        passcodeScreen.addEventListener("animationend",onUnlock);
+      }else{
+        $("#passcodeError").classList.add("show");
+        passcodeScreen.classList.add("shake");hapticFeedback(18);
+        setTimeout(()=>{entered="";updateDots();$("#passcodeError").classList.remove("show");passcodeScreen.classList.remove("shake")},650);
+      }
     }
   }
-  function deleteDigit(){entered=entered.slice(0,-1);updateDots();$("#passcodeError").classList.remove("show")}
-  $("#lockScreen").addEventListener("click",e=>{if(!e.target.closest("button"))showPasscode()});
-  let touchStartY=null;
-  $("#lockScreen").addEventListener("touchstart",e=>{touchStartY=e.touches[0].clientY},{passive:true});
-  $("#lockScreen").addEventListener("touchend",e=>{if(touchStartY!==null&&touchStartY-e.changedTouches[0].clientY>35)showPasscode();touchStartY=null},{passive:true});
+  function deleteDigit(){if(!entered.length)return;entered=entered.slice(0,-1);updateDots();$("#passcodeError").classList.remove("show");hapticFeedback(6)}
+  let touchStartY=null,lockMoved=false,suppressLockClick=false;
+  $("#lockScreen").addEventListener("touchstart",e=>{
+    if(e.target.closest("button")){touchStartY=null;return}
+    touchStartY=e.touches[0].clientY;lockMoved=false;
+    lockScreen.style.transition="none";
+  },{passive:true});
+  $("#lockScreen").addEventListener("touchmove",e=>{
+    if(touchStartY===null)return;
+    const delta=e.touches[0].clientY-touchStartY;
+    if(delta<0){
+      lockMoved=true;
+      const offset=Math.max(-42,delta);
+      lockScreen.style.transform="translate3d(0,"+offset+"px,0)";
+      lockScreen.style.opacity=String(Math.max(.76,1+offset/180));
+    }
+  },{passive:true});
+  $("#lockScreen").addEventListener("touchend",e=>{
+    if(touchStartY===null)return;
+    const distance=touchStartY-e.changedTouches[0].clientY;
+    lockScreen.style.transition="";
+    lockScreen.style.transform="";
+    lockScreen.style.opacity="";
+    touchStartY=null;
+    if(distance>48){
+      suppressLockClick=true;showPasscode();
+      setTimeout(()=>{suppressLockClick=false},450);
+    }else if(lockMoved){
+      lockScreen.classList.add("lock-snap-back");
+      const onSnap=e=>{
+        if(e.target!==lockScreen||e.animationName!=="lockSnapBack")return;
+        lockScreen.classList.remove("lock-snap-back");
+        lockScreen.removeEventListener("animationend",onSnap);
+      };
+      lockScreen.addEventListener("animationend",onSnap);
+    }
+    lockMoved=false;
+  },{passive:true});
+  $("#lockScreen").addEventListener("click",e=>{
+    if(suppressLockClick){suppressLockClick=false;return}
+    if(!e.target.closest("button"))showPasscode();
+  });
+  $("#keypad").addEventListener("pointerdown",e=>{
+    const b=e.target.closest(".key");if(!b)return;
+    b.classList.add("pressed");hapticFeedback(7);
+  });
+  ["pointerup","pointercancel","pointerleave"].forEach(type=>{
+    $("#keypad").addEventListener(type,e=>{const b=e.target.closest(".key");if(b)b.classList.remove("pressed")});
+  });
   $("#keypad").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.key)enterDigit(b.dataset.key);if(b.dataset.action==="delete")deleteDigit()});
   $("#cancelPasscode").addEventListener("click",cancelPasscode);
   $("#deletePasscode").addEventListener("click",deleteDigit);
