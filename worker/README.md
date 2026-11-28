@@ -18,7 +18,7 @@ The LINE character is configured as an established fictional boyfriend version o
 
 The 50-message cap is enforced against the conversation history submitted by the browser. The game UI should also persist its message counter/history locally. This is suitable for a casual birthday feature, but it is not identity-based anti-abuse protection: a visitor who clears browser storage can start a new local conversation. If stronger per-player enforcement is needed, add Cloudflare Turnstile and/or a server-side KV/Durable Object session store.
 
-## Deploy from the Cloudflare dashboard
+## Deploy automatically from GitHub
 
 1. Open https://dash.cloudflare.com/ and sign in or create a free account.
 2. Open **Workers & Pages** → **Create application** → **Create Worker**.
