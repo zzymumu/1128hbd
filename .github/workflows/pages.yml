@@ -29,10 +29,10 @@ jobs:
           import re
           from pathlib import Path
           html = Path("index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>", html, flags=re.IGNORECASE)
+          scripts = re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script>", html, flags=re.IGNORECASE)
           if not scripts or not any(script.strip() for script in scripts):
               raise SystemExit("No inline application script found")
-          Path("/tmp/phone-app.js").write_text("\\n".join(scripts), encoding="utf-8")
+          Path("/tmp/phone-app.js").write_text("\n".join(scripts), encoding="utf-8")
           PY
           node --check /tmp/phone-app.js
           cp worker/index.js /tmp/worker.mjs
