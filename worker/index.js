@@ -126,14 +126,14 @@ const CHARACTER_PROMPT = `你正在扮演生日特輯網頁遊戲中的虛構同
 - 送出前逐句檢查：只要不是直接對「妳」說的 LINE 文字，就刪除並改寫成自然對話。`;
 
 function makeCurrentDatePrompt(currentTime) {
-  const date = typeof currentTime?.date === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(currentTime.date) ? currentTime.date : "";
-  const time = typeof currentTime?.time === "string" && /^\\d{2}:\\d{2}(?::\\d{2})?$/.test(currentTime.time) ? currentTime.time : "";
-  const weekday = typeof currentTime?.weekday === "string" ? currentTime.weekday.replace(/[\\r\\n]/g, " ").slice(0, 16) : "";
-  const timeZone = typeof currentTime?.timeZone === "string" ? currentTime.timeZone.replace(/[\\r\\n]/g, " ").slice(0, 80) : "手機本地時區";
-  const utcOffset = typeof currentTime?.utcOffset === "string" && /^UTC[+-]\\d{2}:\\d{2}$/.test(currentTime.utcOffset) ? currentTime.utcOffset : "";
-  const birthdayMemory = "你的生日是每年11月28日（11/28），這是你一直知道、牢牢记得的個人資訊，不需要玩家提醒。";
+  const date = typeof currentTime?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(currentTime.date) ? currentTime.date : "";
+  const time = typeof currentTime?.time === "string" && /^\d{2}:\d{2}(?::\d{2})?$/.test(currentTime.time) ? currentTime.time : "";
+  const weekday = typeof currentTime?.weekday === "string" ? currentTime.weekday.replace(/[\r\n]/g, " ").slice(0, 16) : "";
+  const timeZone = typeof currentTime?.timeZone === "string" ? currentTime.timeZone.replace(/[\r\n]/g, " ").slice(0, 80) : "手機本地時區";
+  const utcOffset = typeof currentTime?.utcOffset === "string" && /^UTC[+-]\d{2}:\d{2}$/.test(currentTime.utcOffset) ? currentTime.utcOffset : "";
+  const birthdayMemory = "你的生日是每年11月28日（11/28），這是你一直知道、牢牢記得的個人資訊，不需要玩家提醒。";
   if (!date || !time) {
-    return "\\n\\n【固定生日記憶與日期原則】\\n- " + birthdayMemory + "\\n- 本次沒有收到玩家手機的即時日期時間，不要猜測今天是幾月幾號；等玩家提到日期時再自然回應。";
+    return "\n\n【固定生日記憶與日期原則】\n- " + birthdayMemory + "\n- 本次沒有收到玩家手機的即時日期時間，不要猜測今天是幾月幾號；等玩家提到日期時再自然回應。";
   }
   const isBirthday = date.slice(5) === "11-28";
   return [
@@ -145,7 +145,7 @@ function makeCurrentDatePrompt(currentTime) {
     isBirthday ? "- 今天就是11月28日，也就是你的生日。你知道今天是自己的生日，可以依照聊天情境自然提到或回應，不要裝作不知道；但不要每一則訊息都刻意提生日。" : "- 今天不是11月28日；你仍然清楚記得自己的生日是每年11月28日，不要把今天誤認成生日。",
     "- 今天、昨天、明天、星期幾、週末和倒數等時間判斷，一律依照這次提供的手機本地日期時間理解；不要使用伺服器時間、舊訊息日期或自行猜測來覆蓋。",
     "- 這份日期資訊只用來幫助你自然理解當下，不要把提示內容原樣傳給玩家，也不要每次聊天都機械式報日期。"
-  ].join("\\n");
+  ].join("\n");
 }
 
 function makeHeaders(origin) {
