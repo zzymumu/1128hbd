@@ -906,6 +906,20 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       lineState.avatar=await compressAvatar(file);saveLineState();renderLine();showToast("LINE 頭像已更新");
     }catch(error){showToast(error.message||"頭像設定失敗")}
   }
+  function getLineDeviceDateTime(){
+    const now=new Date();
+    const pad=value=>String(value).padStart(2,"0");
+    const offsetMinutes=-now.getTimezoneOffset();
+    const offsetSign=offsetMinutes>=0?"+":"-";
+    const offsetAbs=Math.abs(offsetMinutes);
+    return {
+      date:now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate()),
+      weekday:new Intl.DateTimeFormat("zh-TW",{weekday:"long"}).format(now),
+      time:pad(now.getHours())+":"+pad(now.getMinutes())+":"+pad(now.getSeconds()),
+      timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||"手機本地時區",
+      utcOffset:"UTC"+offsetSign+pad(Math.floor(offsetAbs/60))+":"+pad(offsetAbs%60)
+    };
+  }
   async function sendLinePayload(payload){
     if(lineSending)return;
     const used=lineState.used;
@@ -914,7 +928,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     linePendingMessage=pending;lineSending=true;lineStickerPanelOpen=false;linePhotoPickerOpen=false;renderLine();
     const messages=buildLineApiHistory().concat([{role:"user",content:lineApiContent(pending)}]);
     try{
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:messages})});
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:messages,currentTime:getLineDeviceDateTime()})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("溫尚翊還沒有回覆，請再試一次");
