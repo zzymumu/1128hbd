@@ -297,6 +297,14 @@ button{border:0;cursor:pointer}
 .line-chat-header button{background:transparent;color:#222;padding:5px;display:grid;place-items:center}
 .line-chat-header svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .line-chat-header .line-chat-title{font-size:16px;font-weight:700;flex:1}
+.line-chat-header .line-chat-title-button{flex:1;min-width:0;padding:6px 0;background:transparent;color:#202329;text-align:left;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.line-friend-profile-name{margin-top:13px;font-size:18px;font-weight:700;color:#202329}
+.line-remark-form{padding:17px 18px 20px}
+.line-remark-label{display:block;margin-bottom:9px;font-size:13px;font-weight:650;color:#4a5058}
+.line-remark-input{width:100%;height:43px;padding:0 12px;border:1px solid #dfe3e7;border-radius:9px;background:#fff;color:#202329;font-size:15px;outline:none}
+.line-remark-input:focus{border-color:#06c755;box-shadow:0 0 0 2px #06c75518}
+.line-remark-note{margin:9px 0 15px;font-size:11px;line-height:1.55;color:#969ca3}
+.line-remark-save{width:100%;height:43px;border-radius:9px;background:#06c755;color:#fff;font-size:14px;font-weight:650}
 .line-chat-header .line-chat-mini-avatar{width:31px;height:31px;border-radius:50%;object-fit:cover}
 .line-chat-quota{height:27px;flex:0 0 27px;display:flex;align-items:center;justify-content:center;background:#fff;color:#a0a5ab;font-size:10px;border-bottom:1px solid #f0f0f0}
 .line-chat-messages{flex:1;min-height:0;overflow:auto;padding:15px 12px 18px;background:#9eb7c8;background-image:linear-gradient(135deg,#ffffff22 25%,transparent 25%),linear-gradient(225deg,#ffffff18 25%,transparent 25%);background-size:34px 34px}
@@ -758,7 +766,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   const LINE_API_URL="https://1128hbd-line-ai.332128272.workers.dev/chat";
   const LINE_AVATAR_URL="/1128hbd/assets/avatars/dag-new-avatar.jpg";
   const LINE_STORAGE_KEY="1128hbd_line_state_v1";
-  let lineView="tabs",linePreviousTab="home",lineSending=false,linePendingMessage=null;
+  let lineView="tabs",linePreviousTab="home",lineFriendProfilePreviousView="chat",lineSending=false,linePendingMessage=null;
   function splitAssistantReply(value){
     return String(value??"").replace(/\r\n?/g,"\n").split(/\n+/).map(part=>part.trim()).filter(Boolean);
   }
@@ -781,12 +789,12 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       const messages=storedMessages.flatMap(m=>m.role==="assistant"?splitAssistantReply(m.content).map(content=>({...m,content})): [m]).slice(-100);
       const savedUsed=Number(saved.used);
       const used=Number.isFinite(savedUsed)?Math.min(50,Math.max(0,Math.floor(savedUsed))):storedMessages.filter(m=>m.role==="user").length;
-      return {avatar:typeof saved.avatar==="string"?saved.avatar:"",messages:messages,used:Math.min(50,used)};
+      return {avatar:typeof saved.avatar==="string"?saved.avatar:"",remark:typeof saved.remark==="string"?saved.remark.slice(0,20):"",messages:messages,used:Math.min(50,used)};
     }catch{return {avatar:"",messages:[],used:0}}
   }
   let lineState=loadLineState();
   function saveLineState(){
-    try{localStorage.setItem(LINE_STORAGE_KEY,JSON.stringify({avatar:lineState.avatar,used:lineState.used,messages:lineState.messages.slice(-100)}))}
+    try{localStorage.setItem(LINE_STORAGE_KEY,JSON.stringify({avatar:lineState.avatar,remark:lineState.remark||"",used:lineState.used,messages:lineState.messages.slice(-100)}))}
     catch{showToast("儲存空間不足，請換一張較小的圖片")}
   }
   function lineEscape(value){
@@ -802,8 +810,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function lineTop(title,actions){
     return '<div class="line-top"><h2>'+title+'</h2><div class="line-top-actions">'+(actions||"")+'</div></div>';
   }
+  function lineDisplayName(){return String(lineState.remark||"").trim()||"溫尚翊"}
   function lineFriendRow(subtitle){
-    return '<button class="line-friend-row" data-line-action="open-chat"><img class="line-friend-avatar" src="'+LINE_AVATAR_URL+'" alt="溫尚翊"><span class="line-friend-copy"><span class="line-friend-name">溫尚翊</span><span class="line-friend-sub">'+lineEscape(subtitle||"傳送訊息，開始今天的聊天吧")+'</span></span><span style="color:#c4c7cc;font-size:22px">›</span></button>';
+    return '<button class="line-friend-row" data-line-action="open-chat"><img class="line-friend-avatar" src="'+LINE_AVATAR_URL+'" alt="溫尚翊"><span class="line-friend-copy"><span class="line-friend-name">'+lineEscape(lineDisplayName())+'</span><span class="line-friend-sub">'+lineEscape(subtitle||"傳送訊息，開始今天的聊天吧")+'</span></span><span style="color:#c4c7cc;font-size:22px">›</span></button>';
   }
   function lineHomePage(){
     return lineTop("好友",'<button data-toast="搜尋好友">'+lineIcons.search+'</button><button data-toast="新增好友">'+lineIcons.add+'</button><button data-toast="QR Code">'+lineIcons.qr+'</button>')+
@@ -822,6 +831,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   }
   function lineProfilePage(){
     return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">我的個人資料</span></div><div class="line-profile-page"><div class="line-profile-hero"><div class="line-profile-large">'+(lineState.avatar?'<img src="'+lineState.avatar+'" alt="我的頭像">':'＋')+'</div><button class="line-profile-edit" data-line-action="pick-avatar">設定／更換大頭貼</button><div class="line-profile-caption">頭像只會儲存在這台裝置的瀏覽器</div></div><div class="line-profile-settings"><div class="line-profile-setting">顯示名稱 <span>我的個人資料</span></div><div class="line-profile-setting">個人狀態 <span>設定狀態訊息</span></div></div><input id="lineAvatarInput" type="file" accept="image/*" hidden></div>';
+  }
+  function lineFriendProfilePage(){
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero"><div class="line-profile-large"><img src="'+LINE_AVATAR_URL+'" alt="溫尚翊"></div><div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div><div class="line-profile-caption">LINE 名稱：溫尚翊</div></div><form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變溫尚翊的角色身份或聊天記憶。留空後儲存即可恢復原名稱。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
   }
   function lineMessageTime(value){
     return new Intl.DateTimeFormat("zh-TW",{hour:"numeric",minute:"2-digit",hourCycle:"h23"}).format(new Date(value||Date.now()));
@@ -851,13 +863,14 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const messages=lineState.messages.map(lineMessageRow).join("");
     const pending=linePendingMessage?lineMessageRow(linePendingMessage):"";
     const typing=lineSending?'<div class="line-message-row theirs line-typing"><img class="line-message-avatar" src="'+LINE_AVATAR_URL+'" alt=""><div class="line-message-bubble">正在輸入⋯</div></div>':"";
-    const empty=messages?"":'<div class="line-chat-empty">傳訊息給溫尚翊，開始今天的聊天吧。<br>這次生日特輯有 50 則自由訊息機會。</div>';
+    const empty=messages?"":'<div class="line-chat-empty">傳訊息給'+lineEscape(lineDisplayName())+'，開始今天的聊天吧。<br>這次生日特輯有 50 則自由訊息機會。</div>';
     const limit=remaining===0;
     const stickerPanel=lineStickerPanelOpen?'<div class="line-sticker-panel"><div class="line-sticker-panel-title">選擇一張貼圖</div><div class="line-sticker-grid">'+LINE_STICKERS.map(sticker=>'<button type="button" class="line-sticker-choice" data-line-sticker="'+sticker.id+'"><span>'+sticker.emoji+'</span><small>'+sticker.label+'</small></button>').join("")+'</div></div>':"";
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><img class="line-chat-mini-avatar" src="'+LINE_AVATAR_URL+'" alt=""><span class="line-chat-title">溫尚翊</span><button data-toast="語音通話" aria-label="語音通話">'+lineIcons.call+'</button><button data-toast="更多選項" aria-label="更多">'+lineIcons.qr+'</button></div><div class="line-chat-quota">'+(limit?"本次生日聊天的 50 則訊息機會已用完":"還可以傳送 "+remaining+" 則訊息")+'</div><div class="line-chat-messages" id="lineChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+pending+typing+'</div>'+(limit?'<div class="line-chat-limit">今天的 50 則自由訊息機會已經用完啦</div>':stickerPanel+'<form class="line-chat-composer" id="lineComposer"><button type="button" data-line-action="toggle-stickers" aria-label="貼圖">'+lineIcons.add+'</button><button type="button" data-line-action="pick-photo" aria-label="照片">'+lineIcons.photo+'</button><input class="line-chat-input" id="lineMessageInput" type="text" maxlength="1200" autocomplete="off" placeholder="輸入訊息" '+(lineSending?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineSending?"disabled":"")+'>送出</button><input id="linePhotoInput" type="file" accept="image/*" hidden></form>')+linePhotoPickerHtml();
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><img class="line-chat-mini-avatar" src="'+LINE_AVATAR_URL+'" alt=""><button class="line-chat-title-button" data-line-action="open-friend-profile" aria-label="好友資料">'+lineEscape(lineDisplayName())+'</button><button data-toast="語音通話" aria-label="語音通話">'+lineIcons.call+'</button><button data-line-action="open-friend-profile" aria-label="好友資料">'+lineIcons.qr+'</button></div><div class="line-chat-quota">'+(limit?"本次生日聊天的 50 則訊息機會已用完":"還可以傳送 "+remaining+" 則訊息")+'</div><div class="line-chat-messages" id="lineChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+pending+typing+'</div>'+(limit?'<div class="line-chat-limit">今天的 50 則自由訊息機會已經用完啦</div>':stickerPanel+'<form class="line-chat-composer" id="lineComposer"><button type="button" data-line-action="toggle-stickers" aria-label="貼圖">'+lineIcons.add+'</button><button type="button" data-line-action="pick-photo" aria-label="照片">'+lineIcons.photo+'</button><input class="line-chat-input" id="lineMessageInput" type="text" maxlength="1200" autocomplete="off" placeholder="輸入訊息" '+(lineSending?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineSending?"disabled":"")+'>送出</button><input id="linePhotoInput" type="file" accept="image/*" hidden></form>')+linePhotoPickerHtml();
   }
   function linePageHtml(){
     if(lineView==="profile")return lineProfilePage();
+    if(lineView==="friend-profile")return lineFriendProfilePage();
     if(lineView==="chat")return lineChatPage();
     if(activeLineTab==="home")return lineHomePage();
     if(activeLineTab==="chat")return lineChatListPage();
@@ -877,7 +890,18 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function openLineProfile(){
     linePreviousTab=activeLineTab;lineView="profile";renderLine();
   }
+  function openLineFriendProfile(){
+    lineFriendProfilePreviousView=lineView;lineView="friend-profile";lineStickerPanelOpen=false;linePhotoPickerOpen=false;renderLine();
+  }
+  function saveLineRemark(){
+    const input=$("#lineRemarkInput");
+    if(!input)return;
+    lineState.remark=String(input.value||"").trim().slice(0,20);
+    saveLineState();renderLine();
+    showToast(lineState.remark?"備註名稱已更新":"已恢復原本名稱");
+  }
   function backLinePage(){
+    if(lineView==="friend-profile"){lineView=lineFriendProfilePreviousView||"chat";renderLine();return}
     lineView="tabs";lineStickerPanelOpen=false;linePhotoPickerOpen=false;activeLineTab=linePreviousTab;renderLine();
   }
   async function compressAvatar(file){
@@ -1570,7 +1594,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     pendingLinePhotoData=await blobToDataUrl(blob);
     if(pendingLinePhotoData.length>1800000)throw new Error("圖片檔案太大，請換一張較小的圖片");
     pendingLinePhotoUrl=URL.createObjectURL(blob);
-    appWindow.insertAdjacentHTML("beforeend",'<div class="line-photo-preview-overlay" id="linePhotoPreview"><div class="line-photo-preview-card"><h3>傳送照片給溫尚翊</h3><img src="'+pendingLinePhotoUrl+'" alt="照片預覽"><div class="line-photo-preview-name">'+lineEscape(pendingLinePhotoName)+'</div><input id="linePhotoCaption" maxlength="300" placeholder="想跟他說什麼？（選填）"><div class="line-photo-preview-actions"><button data-line-action="cancel-send-image">取消</button><button data-line-action="confirm-send-image">傳送照片</button></div></div></div>');
+    appWindow.insertAdjacentHTML("beforeend",'<div class="line-photo-preview-overlay" id="linePhotoPreview"><div class="line-photo-preview-card"><h3>傳送照片給'+lineEscape(lineDisplayName())+'</h3><img src="'+pendingLinePhotoUrl+'" alt="照片預覽"><div class="line-photo-preview-name">'+lineEscape(pendingLinePhotoName)+'</div><input id="linePhotoCaption" maxlength="300" placeholder="想跟他說什麼？（選填）"><div class="line-photo-preview-actions"><button data-line-action="cancel-send-image">取消</button><button data-line-action="confirm-send-image">傳送照片</button></div></div></div>');
   }
   function closeLinePhotoPreview(){
     $("#linePhotoPreview")?.remove();pendingLinePhotoData=null;pendingLinePhotoName="";
@@ -1705,6 +1729,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         const name=action.dataset.lineAction;
         if(name==="open-chat"){openLineChat();return}
         if(name==="open-profile"){openLineProfile();return}
+        if(name==="open-friend-profile"){openLineFriendProfile();return}
         if(name==="back"){backLinePage();return}
         if(name==="pick-avatar"){$("#lineAvatarInput")?.click();return}
         if(name==="toggle-stickers"){linePhotoPickerOpen=false;lineStickerPanelOpen=!lineStickerPanelOpen;renderLine();return}
@@ -1723,7 +1748,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(e.target&&e.target.id==="lineAvatarInput")handleLineAvatar(e.target.files&&e.target.files[0]);
   });
   appWindow.addEventListener("submit",e=>{
-    if(e.target&&e.target.id==="lineComposer"){e.preventDefault();sendLineMessage()}
+    if(e.target&&e.target.id==="lineComposer"){e.preventDefault();sendLineMessage();return}
+    if(e.target&&e.target.id==="lineRemarkForm"){e.preventDefault();saveLineRemark()}
   });
   appWindow.addEventListener("keydown",e=>{
     if(e.target&&e.target.id==="lineMessageInput"&&e.key==="Enter"){e.preventDefault();sendLineMessage()}
