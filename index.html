@@ -337,6 +337,18 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
 .phone-call-layer.active .phone-call-action-circle svg{width:25px;height:25px}
 .phone-key-call svg{width:25px;height:25px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.phone-call-action-circle.red svg{transform:rotate(135deg)}
 
+/* Photo upload confirmation */
+.photo-upload-overlay{position:absolute;inset:0;z-index:36;background:#090b10d9;display:flex;align-items:center;justify-content:center;padding:20px}
+.photo-upload-card{width:min(100%,330px);background:#fff;border-radius:20px;padding:15px;box-shadow:0 18px 55px #0005}
+.photo-upload-card h3{font-size:17px;margin:1px 2px 5px}
+.photo-upload-card p{font-size:12px;line-height:1.5;color:#8d949c;margin:0 2px 12px}
+.photo-upload-card img{display:block;width:100%;max-height:48vh;object-fit:contain;border-radius:12px;background:#f1f2f4}
+.photo-upload-name{font-size:11px;color:#858c95;margin:8px 2px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.photo-upload-actions{display:flex;gap:9px;margin-top:13px}
+.photo-upload-actions button{height:42px;flex:1;border-radius:11px;background:#f0f2f4;color:#505861;font-size:13px;font-weight:650}
+.photo-upload-actions button:last-child{background:#087cff;color:#fff}
+.photo-upload-actions button:disabled{opacity:.55}
+
 /* Personal photo library */
 .photo-library-head{display:flex;align-items:center;justify-content:space-between;padding:17px 18px 13px}
 .photo-library-title{font-size:24px;font-weight:760;letter-spacing:-.5px}
@@ -666,8 +678,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       const storedMessages=Array.isArray(saved.messages)?saved.messages.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string"&&(m.type!=="image"||typeof m.imageData==="string")):[];
       const messages=storedMessages.flatMap(m=>m.role==="assistant"?splitAssistantReply(m.content).map(content=>({...m,content})): [m]).slice(-100);
       const savedUsed=Number(saved.used);
-      const used=Number.isFinite(savedUsed)?Math.min(10,Math.max(0,Math.floor(savedUsed))):storedMessages.filter(m=>m.role==="user").length;
-      return {avatar:typeof saved.avatar==="string"?saved.avatar:"",messages:messages,used:Math.min(10,used)};
+      const used=Number.isFinite(savedUsed)?Math.min(50,Math.max(0,Math.floor(savedUsed))):storedMessages.filter(m=>m.role==="user").length;
+      return {avatar:typeof saved.avatar==="string"?saved.avatar:"",messages:messages,used:Math.min(50,used)};
     }catch{return {avatar:"",messages:[],used:0}}
   }
   let lineState=loadLineState();
@@ -733,14 +745,14 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   }
   function lineChatPage(){
     const used=lineState.used;
-    const remaining=Math.max(0,10-used);
+    const remaining=Math.max(0,50-used);
     const messages=lineState.messages.map(lineMessageRow).join("");
     const pending=linePendingMessage?lineMessageRow(linePendingMessage):"";
     const typing=lineSending?'<div class="line-message-row theirs line-typing"><img class="line-message-avatar" src="'+LINE_AVATAR_URL+'" alt=""><div class="line-message-bubble">正在輸入⋯</div></div>':"";
-    const empty=messages?"":'<div class="line-chat-empty">傳訊息給溫尚翊，開始今天的聊天吧。<br>這次生日特輯有 10 則自由訊息機會。</div>';
+    const empty=messages?"":'<div class="line-chat-empty">傳訊息給溫尚翊，開始今天的聊天吧。<br>這次生日特輯有 50 則自由訊息機會。</div>';
     const limit=remaining===0;
     const stickerPanel=lineStickerPanelOpen?'<div class="line-sticker-panel"><div class="line-sticker-panel-title">選擇一張貼圖</div><div class="line-sticker-grid">'+LINE_STICKERS.map(sticker=>'<button type="button" class="line-sticker-choice" data-line-sticker="'+sticker.id+'"><span>'+sticker.emoji+'</span><small>'+sticker.label+'</small></button>').join("")+'</div></div>':"";
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><img class="line-chat-mini-avatar" src="'+LINE_AVATAR_URL+'" alt=""><span class="line-chat-title">溫尚翊</span><button data-toast="語音通話" aria-label="語音通話">'+lineIcons.call+'</button><button data-toast="更多選項" aria-label="更多">'+lineIcons.qr+'</button></div><div class="line-chat-quota">'+(limit?"本次生日聊天的 10 則訊息機會已用完":"還可以傳送 "+remaining+" 則訊息")+'</div><div class="line-chat-messages" id="lineChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+pending+typing+'</div>'+(limit?'<div class="line-chat-limit">今天的 10 則自由訊息機會已經用完啦</div>':stickerPanel+'<form class="line-chat-composer" id="lineComposer"><button type="button" data-line-action="toggle-stickers" aria-label="貼圖">'+lineIcons.add+'</button><button type="button" data-line-action="pick-photo" aria-label="照片">'+lineIcons.photo+'</button><input class="line-chat-input" id="lineMessageInput" type="text" maxlength="1200" autocomplete="off" placeholder="輸入訊息" '+(lineSending?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineSending?"disabled":"")+'>送出</button><input id="linePhotoInput" type="file" accept="image/*" hidden></form>')+linePhotoPickerHtml();
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><img class="line-chat-mini-avatar" src="'+LINE_AVATAR_URL+'" alt=""><span class="line-chat-title">溫尚翊</span><button data-toast="語音通話" aria-label="語音通話">'+lineIcons.call+'</button><button data-toast="更多選項" aria-label="更多">'+lineIcons.qr+'</button></div><div class="line-chat-quota">'+(limit?"本次生日聊天的 50 則訊息機會已用完":"還可以傳送 "+remaining+" 則訊息")+'</div><div class="line-chat-messages" id="lineChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+pending+typing+'</div>'+(limit?'<div class="line-chat-limit">今天的 50 則自由訊息機會已經用完啦</div>':stickerPanel+'<form class="line-chat-composer" id="lineComposer"><button type="button" data-line-action="toggle-stickers" aria-label="貼圖">'+lineIcons.add+'</button><button type="button" data-line-action="pick-photo" aria-label="照片">'+lineIcons.photo+'</button><input class="line-chat-input" id="lineMessageInput" type="text" maxlength="1200" autocomplete="off" placeholder="輸入訊息" '+(lineSending?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineSending?"disabled":"")+'>送出</button><input id="linePhotoInput" type="file" accept="image/*" hidden></form>')+linePhotoPickerHtml();
   }
   function linePageHtml(){
     if(lineView==="profile")return lineProfilePage();
@@ -795,7 +807,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   async function sendLinePayload(payload){
     if(lineSending)return;
     const used=lineState.used;
-    if(used>=10){showToast("這次生日聊天的 10 則訊息機會已經用完");renderLine();return}
+    if(used>=50){showToast("這次生日聊天的 50 則訊息機會已經用完");renderLine();return}
     const pending={...payload,role:"user",time:Date.now()};
     linePendingMessage=pending;lineSending=true;lineStickerPanelOpen=false;linePhotoPickerOpen=false;renderLine();
     const messages=buildLineApiHistory().concat([{role:"user",content:lineApiContent(pending)}]);
@@ -811,7 +823,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       replyParts.forEach(part=>lineState.messages.push({role:"assistant",content:part,time:now}));
       lineState.messages=lineState.messages.slice(-100);
       const reportedUsed=Number(data.used);
-      lineState.used=Number.isFinite(reportedUsed)&&reportedUsed>0?Math.min(10,reportedUsed):used+1;
+      lineState.used=Number.isFinite(reportedUsed)&&reportedUsed>0?Math.min(50,reportedUsed):used+1;
       saveLineState();linePendingMessage=null;lineSending=false;renderLine();
     }catch(error){
       linePendingMessage=null;lineSending=false;renderLine();showToast(error.message||"連線暫時不穩定，請稍後再試");
@@ -1210,6 +1222,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   // 電話由玩家主動撥出，不提供主動來電觸發。
 
   let photoGridObjectUrls=[],photoViewerObjectUrl=null,activePhotoViewId=null;
+  let pendingPhotoFiles=[],pendingPhotoIndex=0,pendingPhotoPreviewUrl=null;
+  let pendingLinePhotoData=null,pendingLinePhotoUrl=null,pendingLinePhotoName="";
   let linePhotoPickerOpen=false,linePhotoPickerRecords=[],linePhotoPickerUrls=[],lineStickerPanelOpen=false;
   const LINE_STICKERS=[
     {id:"cat-laugh",emoji:"😹",label:"笑到不行"},
@@ -1248,6 +1262,26 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       tx.onabort=()=>reject(tx.error||new Error("照片儲存失敗"));
     });
   }
+
+  const PHOTO_STARTER_SEEDS=[
+    {id:"starter-birthday-wallpaper",name:"生日桌布",src:"/1128hbd/assets/wallpapers/monster-default.jpg"},
+    {id:"starter-wen-avatar",name:"溫尚翊",src:LINE_AVATAR_URL}
+  ];
+  async function ensureStarterPhotos(){
+    const flag="1128hbd_photo_starters_v1";
+    try{if(localStorage.getItem(flag)==="1")return}catch(_){}
+    for(const item of PHOTO_STARTER_SEEDS){
+      try{
+        if(await getPhotoRecord(item.id))continue;
+        const response=await fetch(item.src,{cache:"force-cache"});
+        if(!response.ok)continue;
+        const blob=await response.blob();
+        await putPhotoRecord({id:item.id,name:item.name,createdAt:Date.now(),blob,type:blob.type||"image/jpeg"});
+      }catch(error){console.warn("Starter photo seed skipped:",error)}
+    }
+    try{localStorage.setItem(flag,"1")}catch(_){}
+  }
+
   async function removePhotoRecord(id){
     const db=await openWallpaperDB();
     return new Promise((resolve,reject)=>{
@@ -1282,23 +1316,39 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     });
   }
   function newPhotoId(){return "photo_"+Date.now()+"_"+Math.random().toString(36).slice(2,9)}
-  async function handlePhotoFiles(fileList){
+  function clearPendingPhotoUpload(){
+    if(pendingPhotoPreviewUrl){URL.revokeObjectURL(pendingPhotoPreviewUrl);pendingPhotoPreviewUrl=null}
+    pendingPhotoFiles=[];pendingPhotoIndex=0;$("#photoUploadPreview")?.remove();
+  }
+  function renderPhotoUploadPreview(){
+    $("#photoUploadPreview")?.remove();
+    const file=pendingPhotoFiles[pendingPhotoIndex];if(!file)return;
+    if(pendingPhotoPreviewUrl)URL.revokeObjectURL(pendingPhotoPreviewUrl);
+    pendingPhotoPreviewUrl=URL.createObjectURL(file);
+    const index=pendingPhotoIndex+1,total=pendingPhotoFiles.length;
+    appWindow.insertAdjacentHTML("beforeend",'<div class="photo-upload-overlay" id="photoUploadPreview"><div class="photo-upload-card"><h3>加入相簿</h3><p>第 '+index+' / '+total+' 張，確認後才會儲存到這台手機</p><img src="'+pendingPhotoPreviewUrl+'" alt="照片預覽"><div class="photo-upload-name">'+lineEscape(file.name||"照片")+'</div><div class="photo-upload-actions"><button data-photo-action="cancel-upload">取消</button><button data-photo-action="confirm-upload">使用此照片</button></div></div></div>');
+  }
+  function handlePhotoFiles(fileList){
     const files=Array.from(fileList||[]).filter(file=>file&&file.type&&file.type.startsWith("image/"));
     if(!files.length)return;
-    let added=0;
-    try{
-      for(const file of files){
-        const blob=await compressPhotoFile(file,1600,0.84);
-        await putPhotoRecord({id:newPhotoId(),name:file.name||"照片",createdAt:Date.now(),blob:blob,type:blob.type||file.type});
-        added++;
-      }
-      showToast("已新增 "+added+" 張照片");
-      await renderPhotos();
-    }catch(error){showToast(error.message||"新增照片失敗");await renderPhotos()}
+    clearPendingPhotoUpload();pendingPhotoFiles=files;pendingPhotoIndex=0;renderPhotoUploadPreview();
   }
+  async function confirmPhotoUpload(){
+    const file=pendingPhotoFiles[pendingPhotoIndex];if(!file)return;
+    const button=appWindow.querySelector('[data-photo-action="confirm-upload"]');if(button)button.disabled=true;
+    try{
+      const blob=await compressPhotoFile(file,1600,0.84);
+      await putPhotoRecord({id:newPhotoId(),name:file.name||"照片",createdAt:Date.now(),blob:blob,type:blob.type||file.type});
+      pendingPhotoIndex++;
+      if(pendingPhotoIndex<pendingPhotoFiles.length){renderPhotoUploadPreview();return}
+      const count=pendingPhotoFiles.length;clearPendingPhotoUpload();showToast("已新增 "+count+" 張照片");await renderPhotos();
+    }catch(error){if(button)button.disabled=false;showToast(error.message||"新增照片失敗")}
+  }
+  function cancelPhotoUpload(){clearPendingPhotoUpload();renderPhotos()}
   async function renderPhotos(){
     revokePhotoUrls(photoGridObjectUrls);
     try{
+      await ensureStarterPhotos();
       const records=await getPhotoRecords();
       const tiles=records.map(record=>{
         const url=URL.createObjectURL(record.blob);photoGridObjectUrls.push(url);
@@ -1472,6 +1522,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         if(name==="add"){$("#photosInput")?.click();return}
         if(name==="close"){closePhotoViewer();return}
         if(name==="delete"){deletePhotoFromAlbum(photoAction.dataset.photoId||activePhotoViewId);return}
+        if(name==="confirm-upload"){confirmPhotoUpload();return}
+        if(name==="cancel-upload"){cancelPhotoUpload();return}
       }
       const photoTile=e.target.closest("[data-photo-id]");
       if(photoTile){openPhotoViewer(photoTile.dataset.photoId);return}
