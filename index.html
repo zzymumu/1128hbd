@@ -137,6 +137,19 @@ button{border:0;cursor:pointer}
 .wallpaper-file-picker input{position:absolute;inset:0;width:100%;height:100%;opacity:0;display:block;margin:0;padding:0;cursor:pointer;font-size:100px}
 .wallpaper-both{position:relative;display:flex;align-items:center;justify-content:center;width:100%;margin-top:2px;min-height:45px;border-radius:12px;background:#eaf3ff;color:#087cff;font-size:14px;font-weight:700;overflow:hidden;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .wallpaper-settings-footnote{font-size:11px;color:#9298a1;line-height:1.65;margin:13px 4px 0}
+.wallpaper-pending{margin:14px 0;padding:14px;background:#fff;border:1px solid #dce7f5;border-radius:15px;box-shadow:0 3px 12px #00000008}
+.wallpaper-pending[hidden]{display:none}
+.wallpaper-pending-title{font-size:15px;font-weight:700;color:#20252c;margin-bottom:9px}
+.wallpaper-pending-image-wrap{height:180px;border-radius:11px;background:#f0f2f5;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.wallpaper-pending-image{width:100%;height:100%;object-fit:contain}
+.wallpaper-pending-name{font-size:12px;color:#68707c;margin-top:9px;overflow-wrap:anywhere}
+.wallpaper-pending-target{font-size:12px;color:#8b929c;margin-top:4px}
+.wallpaper-save-status{font-size:12px;line-height:1.5;color:#68707c;margin-top:9px;min-height:18px}
+.wallpaper-pending-actions{display:flex;gap:9px;margin-top:12px}
+.wallpaper-pending-actions button{flex:1;min-height:43px;border-radius:11px;font-size:14px;font-weight:700}
+.wallpaper-save-confirm{background:#087cff;color:#fff}
+.wallpaper-save-confirm:disabled{opacity:.55}
+.wallpaper-save-cancel{background:#f0f2f5;color:#525963}
 .calendar-head{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 8px}
 .calendar-head strong{font-size:24px}
 .calendar-grid{padding:8px 14px;display:grid;grid-template-columns:repeat(7,1fr);gap:8px 0;text-align:center}
@@ -393,7 +406,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   const lockScreen=$("#lockScreen"),passcodeScreen=$("#passcodeScreen"),homeScreen=$("#homeScreen"),appWindow=$("#appWindow");
   const toastEl=$("#toast");
   let entered="",activeApp=null,activeLineTab="home",toastTimer=null,phoneTab="favorites",phoneDialDigits="",phoneCallMode=null,phoneCurrentCallId="call_01",phoneCallFiles=[],phoneCallLineIndex=0,phoneCallStartedAt=0,phoneCallTimer=null,phoneRingtoneAudio=null,phoneCallAudio=null,phoneCallMuted=false,phoneCallRecorded=false,phoneCallDirection="outgoing",phoneCallKeypadOpen=false,phoneCallAwaitingReply=false,phoneCallReplySent=false;
-  let wallpaperTarget="both",wallpaperDBPromise=null;
+  let wallpaperTarget="both",wallpaperDBPromise=null,pendingWallpaperFile=null,pendingWallpaperTarget="both",pendingWallpaperPreviewUrl=null;
   const wallpaperObjectUrls={lock:null,home:null};
   const passcode="1128";
   const iconSvg={
@@ -669,12 +682,16 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     return wallpaperDBPromise;
   }
   function saveWallpaperRecord(target,file){
+    const blob=file.slice(0,file.size,file.type||"application/octet-stream");
     return openWallpaperDB().then(db=>new Promise((resolve,reject)=>{
-      const tx=db.transaction("wallpapers","readwrite");
-      tx.objectStore("wallpapers").put({blob:file,name:file.name||"wallpaper",type:file.type||"",updatedAt:Date.now()},target);
-      tx.oncomplete=()=>resolve();
-      tx.onerror=()=>reject(tx.error||new Error("照片儲存失敗"));
-      tx.onabort=()=>reject(tx.error||new Error("照片儲存已取消"));
+      let tx;
+      try{
+        tx=db.transaction("wallpapers","readwrite");
+        tx.oncomplete=()=>resolve();
+        tx.onerror=()=>reject(tx.error||new Error("照片儲存失敗"));
+        tx.onabort=()=>reject(tx.error||new Error("照片儲存已取消"));
+        tx.objectStore("wallpapers").put({blob,name:file.name||"wallpaper",type:file.type||blob.type||"",updatedAt:Date.now()},target);
+      }catch(error){reject(error)}
     }));
   }
   function readWallpaperRecord(target){
@@ -713,18 +730,57 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     }
   }
   async function handleWallpaperFile(file,target){
-    if(!file)return;
-    if(file.type&&!file.type.startsWith("image/")){showToast("請選擇圖片檔案");return}
-    if(file.size>20*1024*1024){showToast("照片太大了，請選擇 20 MB 以下的圖片");return}
+    if(!file)return false;
+    if(file.type&&!file.type.startsWith("image/")){showToast("請選擇圖片檔案");return false}
+    if(file.size>20*1024*1024){showToast("照片太大了，請選擇 20 MB 以下的圖片");return false}
     const targets=target==="both"?["lock","home"]:[target];
     try{
       for(const item of targets)await saveWallpaperRecord(item,file);
       targets.forEach(item=>applyWallpaperBlob(item,file));
+      return true;
+    }catch(error){
+      console.error("Wallpaper save failed:",error);
+      const detail=error&&error.name==="QuotaExceededError"?"手機可用儲存空間不足，請換一張較小的照片":error&&error.name==="SecurityError"?"Safari 暫時無法使用網站儲存空間，請確認不是私人瀏覽模式":error&&error.message?error.message:"照片儲存失敗，請稍後再試";
+      const status=$("#wallpaperSaveStatus");
+      if(status)status.textContent=detail;
+      showToast(detail);
+      return false;
+    }
+  }
+  function clearPendingWallpaper(){
+    pendingWallpaperFile=null;
+    if(pendingWallpaperPreviewUrl){URL.revokeObjectURL(pendingWallpaperPreviewUrl);pendingWallpaperPreviewUrl=null}
+    const panel=$("#wallpaperPendingPanel");
+    if(panel)panel.hidden=true;
+  }
+  function showWallpaperPendingPreview(file,target){
+    if(!file)return;
+    if(file.type&&!file.type.startsWith("image/")){showToast("請選擇圖片檔案");return}
+    if(file.size>20*1024*1024){showToast("照片太大了，請選擇 20 MB 以下的圖片");return}
+    clearPendingWallpaper();
+    pendingWallpaperFile=file;
+    pendingWallpaperTarget=target;
+    pendingWallpaperPreviewUrl=URL.createObjectURL(file);
+    const panel=$("#wallpaperPendingPanel"),img=$("#wallpaperPendingImage"),name=$("#wallpaperPendingName"),targetLabel=$("#wallpaperPendingTarget"),status=$("#wallpaperSaveStatus");
+    if(panel)panel.hidden=false;
+    if(img){img.src=pendingWallpaperPreviewUrl;img.alt="所選壁紙預覽";img.onerror=()=>{img.style.display="none";if(status)status.textContent="此照片格式可能無法即時預覽，仍可嘗試儲存。"};img.onload=()=>{img.style.display="block";if(status)status.textContent="照片已載入，確認後即可套用。"}}
+    if(name)name.textContent=file.name||"已選擇照片";
+    if(targetLabel)targetLabel.textContent=target==="both"?"鎖定螢幕與主畫面":target==="lock"?"鎖定螢幕":"主畫面";
+    if(status)status.textContent="照片已選擇，點擊下方按鈕儲存。";
+  }
+  async function savePendingWallpaper(){
+    if(!pendingWallpaperFile)return;
+    const button=$("#wallpaperSaveBtn"),status=$("#wallpaperSaveStatus");
+    if(button){button.disabled=true;button.textContent="正在儲存…"}
+    if(status)status.textContent="正在將照片儲存到這台 iPhone…";
+    const ok=await handleWallpaperFile(pendingWallpaperFile,pendingWallpaperTarget);
+    if(button)button.disabled=false;
+    if(ok){
+      const target=pendingWallpaperTarget;
+      clearPendingWallpaper();
       renderWallpaperSettings();
       showToast(target==="both"?"鎖定螢幕與主畫面壁紙已更新":"壁紙已更新");
-    }catch(error){
-      showToast(error&&error.message?error.message:"照片儲存失敗，請稍後再試");
-    }
+    }else if(button){button.textContent="使用此照片"}
   }
   async function resetWallpaper(target){
     const targets=target==="both"?["lock","home"]:[target];
@@ -748,16 +804,20 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const body='<div class="wallpaper-settings"><p class="wallpaper-settings-intro">從你的照片中挑選喜歡的圖片，分別設定鎖定螢幕和主畫面。照片只會儲存在這台裝置的瀏覽器裡。</p>'+
       '<section class="wallpaper-settings-card"><div class="wallpaper-settings-card-title">鎖定螢幕</div><div class="wallpaper-settings-preview" style="'+wallpaperPreviewStyle("lock")+'"><span class="wallpaper-preview-time">9:41</span><span class="wallpaper-preview-label">星期六　11月28日</span></div><div class="wallpaper-settings-buttons"><label class="wallpaper-primary wallpaper-file-picker">選擇照片<input class="wallpaper-file-input" type="file" accept="image/*" data-wallpaper-target="lock"></label><button class="wallpaper-secondary" data-wallpaper-action="reset-lock">恢復預設</button></div></section>'+
       '<section class="wallpaper-settings-card"><div class="wallpaper-settings-card-title">主畫面</div><div class="wallpaper-settings-preview" style="'+wallpaperPreviewStyle("home")+'"><span class="wallpaper-preview-label">主畫面預覽</span></div><div class="wallpaper-settings-buttons"><label class="wallpaper-primary wallpaper-file-picker">選擇照片<input class="wallpaper-file-input" type="file" accept="image/*" data-wallpaper-target="home"></label><button class="wallpaper-secondary" data-wallpaper-action="reset-home">恢復預設</button></div></section>'+
-      '<label class="wallpaper-both">同一張照片套用到兩個畫面<input class="wallpaper-file-input" type="file" accept="image/*" data-wallpaper-target="both"></label><p class="wallpaper-settings-footnote">支援手機相簿中的常見圖片格式。照片會自動裁切填滿畫面，並保存在本機；清除瀏覽器網站資料後，這些自訂壁紙也會一併清除。</p></div>';
+      '<label class="wallpaper-both">同一張照片套用到兩個畫面<input class="wallpaper-file-input" type="file" accept="image/*" data-wallpaper-target="both"></label>'+
+      '<section class="wallpaper-pending" id="wallpaperPendingPanel" hidden><div class="wallpaper-pending-title">預覽所選照片</div><div class="wallpaper-pending-image-wrap"><img class="wallpaper-pending-image" id="wallpaperPendingImage" alt="所選壁紙預覽"></div><div class="wallpaper-pending-name" id="wallpaperPendingName"></div><div class="wallpaper-pending-target" id="wallpaperPendingTarget"></div><div class="wallpaper-save-status" id="wallpaperSaveStatus">照片已選擇，點擊下方按鈕儲存。</div><div class="wallpaper-pending-actions"><button class="wallpaper-save-cancel" id="wallpaperCancelBtn" type="button">取消</button><button class="wallpaper-save-confirm" id="wallpaperSaveBtn" type="button">使用此照片</button></div></section>'+
+      '<p class="wallpaper-settings-footnote">支援手機相簿中的常見圖片格式。照片會自動裁切填滿畫面，並保存在本機；清除瀏覽器網站資料後，這些自訂壁紙也會一併清除。</p></div>';
     appWindow.innerHTML=appShell("牆紙",body,'<button class="nav-action" data-wallpaper-action="back">設定</button>');
     appWindow.querySelectorAll(".wallpaper-file-input").forEach(input=>{
       input.addEventListener("change",()=>{
         const file=input.files&&input.files[0];
         const target=input.dataset.wallpaperTarget||"both";
         input.value="";
-        if(file)handleWallpaperFile(file,target);
+        if(file)showWallpaperPendingPreview(file,target);
       });
     });
+    $("#wallpaperSaveBtn")?.addEventListener("click",savePendingWallpaper);
+    $("#wallpaperCancelBtn")?.addEventListener("click",clearPendingWallpaper);
   }
   const PHONE_AUDIO_BASE="/1128hbd/assets/voice/";
   const PHONE_CALL_TURNS=[
