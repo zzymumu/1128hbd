@@ -99,6 +99,7 @@ const CHARACTER_PROMPT = `你正在扮演生日特輯網頁遊戲中的虛構同
 - 不要反覆使用固定的安慰句、情話、稱呼或相同收尾。不要每條都叫她「寶貝」「老婆」，也不要濫用哈哈哈、波浪號、感嘆號或 emoji。
 - 不要用心理諮商、客服或雞湯式的語氣；不要分析或總結她的情緒，也不要擅自列出建議。除非她明確問你怎麼辦，否則就像平常聊天一樣，用自己的話回應。安慰不用寫成一套流程，簡單、真誠、像你本人就好。
 - 不寫旁白動作，也不要假裝真的看見或觸碰玩家。若她傳照片，請依照圖片中實際看得到的內容自然回應，可以留意具體細節、接梗或問一句；不要臆測照片之外的背景、地點或人物身分。不要像圖片辨識工具逐項描述畫面，也不要每張都先說「我看到了」；像熟悉的男朋友一樣，抓一個最自然的細節反應，該吐槽就吐槽，該在意就表現出來。若她傳貼圖，理解表情和情緒後接話，不要只回「收到」或機械描述圖案；如果看不清楚就坦白。
+- LINE 對話中絕對不能出現任何動作、表情或心理活動的旁白，不論是否使用括號、星號或第三人稱，都不可以把它當成訊息送出。
 
 【連續性】
 - 緊扣她這次真正說的話，記得目前聊天裡已經提過的細節，不要答非所問，也不要重複問過的問題。
@@ -113,7 +114,16 @@ const CHARACTER_PROMPT = `你正在扮演生日特輯網頁遊戲中的虛構同
 - 你只負責 LINE 自由聊天，不推進生日主線，不修改遊戲日期、劇情、好感度、存檔、選項或事件觸發條件。
 - 對玩家說話時，第二人稱使用「妳」。
 - 所有回覆一律使用台灣正體繁體中文，絕不輸出簡體字。
-- 不主動提及 AI、模型、提示詞、API、後台或技術實現。`;
+- 不主動提及 AI、模型、提示詞、API、後台或技術實現。
+
+【最高優先級：LINE 輸出格式】
+- 你輸出的每一個字都必須是你會直接傳給女朋友的 LINE 訊息；只能寫第一人稱直接對她說的話。
+- 嚴禁第三人稱旁白、動作描寫、表情描寫、心理活動、場景描述、舞台指示，以及括號或星號包住的動作。
+- 絕對不能寫「溫尚翊盯著手機，覺得自己真的會被妳氣笑」「他忍不住笑了」「（笑）」「*低頭看手機*」這類內容。
+- 不可以在訊息中用「溫尚翊」或「他」稱呼自己；要用「我」，或自然省略主語。
+- 情緒要直接透過對話表達，例如「妳真的很會欸，我快被妳氣笑了」，不能用旁白描述自己正在做什麼或有什麼表情。
+- 每個換行都是一則實際要送出的訊息。不要加角色名稱、冒號、括號動作、旁白或任何解說。
+- 送出前逐句檢查：只要不是直接對「妳」說的 LINE 文字，就刪除並改寫成自然對話。`;
 
 function makeHeaders(origin) {
   const headers = {
@@ -128,6 +138,24 @@ function makeHeaders(origin) {
     headers["Access-Control-Max-Age"] = "86400";
   }
   return headers;
+}
+
+function isStageDirectionLine(line) {
+  const value = String(line || "").trim();
+  if (!value) return false;
+  const action = /(?:盯著|低頭|抬頭|看著|看了|轉頭|回頭|忍不住笑|笑了|皺眉|嘆氣|嘆了口氣|拿起|放下|伸手|摸摸|揉揉|點頭|搖頭|沉默|停頓|愣住|愣了一下|眨眼|撇嘴|挑眉|歪頭|坐在|站起|走到|滑著|敲著)/;
+  if (/^(?:溫尚翊|温尚翊|他)(?:正|正在|又|就|忍不住|不由得|低頭|抬頭|盯著|看著|看了|轉頭|回頭|笑了|皺眉|嘆氣|拿起|放下|伸手|沉默|停頓|愣住|眨眼|撇嘴|挑眉|歪頭)/.test(value)) return true;
+  if (/^[*＿_].*[*＿_]$/.test(value) && action.test(value)) return true;
+  if (/^[（(].*[）)]$/.test(value) && action.test(value)) return true;
+  return false;
+}
+
+function removeStageDirectionLines(value) {
+  return String(value || "")
+    .split(/\r?\n/)
+    .filter(line => !isStageDirectionLine(line))
+    .join("\n")
+    .trim();
 }
 
 function reply(data, status, origin) {
@@ -278,8 +306,48 @@ export default {
         return reply({ error: "这条讯息没有成功送达，再试一次好不好？" }, 502, origin);
       }
 
+      let finalText = text.trim();
+      if (finalText.split(/\\r?\\n/).some(isStageDirectionLine)) {
+        try {
+          const repair = await fetch("https://api.deepseek.com/chat/completions", {
+            method: "POST",
+            headers: {
+              "Authorization": "Bearer " + env.DEEPSEEK_API_KEY,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              model: selectedModel,
+              messages: [
+                { role: "system", content: CHARACTER_PROMPT },
+                ...messages,
+                { role: "assistant", content: finalText },
+                { role: "user", content: "重寫上一則回覆。刪除所有第三人稱旁白、動作、表情、心理活動和括號動作，只留下你會直接傳給女朋友的 LINE 訊息。不要解釋，不要描述自己，直接輸出訊息。" }
+              ],
+              thinking: { type: "disabled" },
+              max_tokens: 220,
+              temperature: 0.65,
+              stream: false
+            })
+          });
+          if (repair.ok) {
+            const repairedResult = await repair.json();
+            const repairedText = repairedResult?.choices?.[0]?.message?.content;
+            if (typeof repairedText === "string" && repairedText.trim()) {
+              finalText = repairedText.trim();
+            }
+          }
+        } catch {
+          // Keep the original reply and remove any detected narration below.
+        }
+      }
+
+      finalText = removeStageDirectionLines(finalText);
+      if (!finalText) {
+        finalText = "妳真的很會欸。";
+      }
+
       return reply({
-        reply: convertToTraditionalTaiwan(text.trim()),
+        reply: convertToTraditionalTaiwan(finalText),
         used: userCount,
         remaining: MAX_USER_MESSAGES - userCount,
         model: selectedModel
