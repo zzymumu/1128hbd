@@ -1,6 +1,6 @@
 const ALLOWED_ORIGIN = "https://zzymumu.github.io";
 const MODEL = "deepseek-v4-pro";
-const MAX_USER_MESSAGES = 50;
+const MAX_USER_MESSAGES = 10;
 
 
 /*
@@ -90,7 +90,7 @@ const CHARACTER_PROMPT = `你正在扮演生日特輯網頁遊戲中的虛構同
 - 不要每次都反問她，也不要把每個話題都變成關心問卷。可以接話、吐槽、分享自己的看法，偶爾只回一句也沒關係。
 - 不要反覆使用固定的安慰句、情話、稱呼或相同收尾。不要每條都叫她「寶貝」「老婆」，也不要濫用哈哈哈、波浪號、感嘆號或 emoji。
 - 不要用心理諮商、客服或雞湯式的語氣；不要分析或總結她的情緒，也不要擅自列出建議。除非她明確問你怎麼辦，否則就像平常聊天一樣，用自己的話回應。安慰不用寫成一套流程，簡單、真誠、像你本人就好。
-- 這是純文字聊天，不寫旁白動作，不要假裝真的看見玩家或觸碰玩家。
+- 不寫旁白動作，也不要假裝真的看見或觸碰玩家。若她傳照片，請依照圖片中實際看得到的內容自然回應，可以留意具體細節、接梗或問一句；不要臆測照片之外的背景、地點或人物身分。若她傳貼圖，理解表情和情緒後接話，不要只回「收到」或機械描述圖案；如果看不清楚就坦白。
 
 【連續性】
 - 緊扣她這次真正說的話，記得目前聊天裡已經提過的細節，不要答非所問，也不要重複問過的問題。
@@ -162,25 +162,65 @@ export default {
     }
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 100) {
-      return reply({ error: "聊天记录格式不正确。" }, 400, origin);
+      return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
     }
 
     const messages = [];
     let userCount = 0;
+    let imageCount = 0;
     let expectedRole = "user";
     let totalChars = 0;
 
     for (const item of body.messages) {
-      if (!item || item.role !== expectedRole || typeof item.content !== "string") {
-        return reply({ error: "聊天记录顺序不正确，请重新打开聊天。" }, 400, origin);
+      if (!item || item.role !== expectedRole) {
+        return reply({ error: "聊天記錄順序不正確，請重新開啟聊天。" }, 400, origin);
       }
-      const content = item.content.trim();
-      if (!content || content.length > 1200) {
-        return reply({ error: "单条讯息请控制在 1200 字以内。" }, 400, origin);
+
+      let content;
+      if (typeof item.content === "string") {
+        content = item.content.trim();
+        if (!content || content.length > 1200) {
+          return reply({ error: "單則訊息請控制在 1200 字以內。" }, 400, origin);
+        }
+        totalChars += content.length;
+      } else if (Array.isArray(item.content) && item.role === "user" && item.content.length >= 2 && item.content.length <= 3) {
+        const safeParts = [];
+        let hasText = false;
+        let hasImage = false;
+
+        for (const part of item.content) {
+          if (part && part.type === "text" && typeof part.text === "string") {
+            const text = part.text.trim();
+            if (!text || text.length > 1200) {
+              return reply({ error: "圖片訊息文字請控制在 1200 字以內。" }, 400, origin);
+            }
+            totalChars += text.length;
+            safeParts.push({ type: "text", text });
+            hasText = true;
+          } else if (part && part.type === "image_url" && part.image_url && typeof part.image_url.url === "string") {
+            const imageUrl = part.image_url.url;
+            const validDataUrl = /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(imageUrl);
+            if (hasImage || !validDataUrl || imageUrl.length > 1800000) {
+              return reply({ error: "圖片格式不支援，或圖片檔案太大。" }, 400, origin);
+            }
+            safeParts.push({ type: "image_url", image_url: { url: imageUrl, detail: "low" } });
+            hasImage = true;
+            imageCount += 1;
+          } else {
+            return reply({ error: "圖片訊息格式不正確。" }, 400, origin);
+          }
+        }
+
+        if (!hasText || !hasImage) {
+          return reply({ error: "圖片訊息需要包含文字和圖片。" }, 400, origin);
+        }
+        content = safeParts;
+      } else {
+        return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
       }
-      totalChars += content.length;
+
       if (totalChars > 24000) {
-        return reply({ error: "这段聊天记录太长了。" }, 400, origin);
+        return reply({ error: "這段聊天記錄太長了。" }, 400, origin);
       }
       if (item.role === "user") userCount += 1;
       messages.push({ role: item.role, content });
@@ -188,11 +228,17 @@ export default {
     }
 
     if (messages[messages.length - 1].role !== "user") {
-      return reply({ error: "请先发送一条讯息。" }, 400, origin);
+      return reply({ error: "請先傳送一則訊息。" }, 400, origin);
     }
     if (userCount > MAX_USER_MESSAGES) {
-      return reply({ error: "這次生日聊天的 50 輪機會已經用完啦。" }, 429, origin);
+      return reply({ error: "這次生日聊天的 10 則訊息機會已經用完啦。" }, 429, origin);
     }
+    if (imageCount > MAX_USER_MESSAGES) {
+      return reply({ error: "這次聊天的圖片數量已達上限。" }, 400, origin);
+    }
+
+    const hasImages = imageCount > 0;
+    const selectedModel = hasImages ? "deepseek-flash" : MODEL;
 
     try {
       const upstream = await fetch("https://api.deepseek.com/chat/completions", {
@@ -202,7 +248,7 @@ export default {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          model: MODEL,
+          model: selectedModel,
           messages: [
             { role: "system", content: CHARACTER_PROMPT },
             ...messages
@@ -227,7 +273,8 @@ export default {
       return reply({
         reply: convertToTraditionalTaiwan(text.trim()),
         used: userCount,
-        remaining: MAX_USER_MESSAGES - userCount
+        remaining: MAX_USER_MESSAGES - userCount,
+        model: selectedModel
       }, 200, origin);
     } catch {
       return reply({ error: "连线暂时不太稳定，请稍后再试。" }, 502, origin);
