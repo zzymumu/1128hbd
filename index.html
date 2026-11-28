@@ -651,9 +651,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function buildLineApiHistory(){
     const grouped=[];
     lineState.messages.forEach(message=>{
+      const content=lineApiContent(message);
       const previous=grouped[grouped.length-1];
-      if(previous&&previous.role===message.role)previous.content+="\n\n"+message.content;
-      else grouped.push({role:message.role,content:message.content});
+      if(previous&&previous.role===message.role)previous.content=mergeLineApiContent(previous.content,content);
+      else grouped.push({role:message.role,content:content});
     });
     const history=grouped.slice(-98);
     if(history.length&&history[0].role!=="user")history.shift();
@@ -662,11 +663,11 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function loadLineState(){
     try{
       const saved=JSON.parse(localStorage.getItem(LINE_STORAGE_KEY)||"{}");
-      const storedMessages=Array.isArray(saved.messages)?saved.messages.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string"):[];
+      const storedMessages=Array.isArray(saved.messages)?saved.messages.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string"&&(m.type!=="image"||typeof m.imageData==="string")):[];
       const messages=storedMessages.flatMap(m=>m.role==="assistant"?splitAssistantReply(m.content).map(content=>({...m,content})): [m]).slice(-100);
       const savedUsed=Number(saved.used);
-      const used=Number.isFinite(savedUsed)?Math.min(50,Math.max(0,Math.floor(savedUsed))):storedMessages.filter(m=>m.role==="user").length;
-      return {avatar:typeof saved.avatar==="string"?saved.avatar:"",messages:messages,used:used};
+      const used=Number.isFinite(savedUsed)?Math.min(10,Math.max(0,Math.floor(savedUsed))):storedMessages.filter(m=>m.role==="user").length;
+      return {avatar:typeof saved.avatar==="string"?saved.avatar:"",messages:messages,used:Math.min(10,used)};
     }catch{return {avatar:"",messages:[],used:0}}
   }
   let lineState=loadLineState();
@@ -716,18 +717,29 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const avatar=mine
       ? (lineState.avatar?'<img class="line-message-avatar" src="'+lineState.avatar+'" alt="我的頭像">':'<span class="line-message-avatar line-message-avatar-placeholder">我</span>')
       : '<img class="line-message-avatar" src="'+LINE_AVATAR_URL+'" alt="溫尚翊">';
-    const stack='<div class="line-message-stack"><div class="line-message-bubble">'+lineEscape(message.content)+'</div><span class="line-message-meta">'+(mine?"已讀　":"")+meta+'</span></div>';
+    let bubbleClass="",bubbleContent="";
+    if(message.type==="image"&&message.imageData){
+      bubbleClass=" line-image-bubble";
+      bubbleContent='<div class="line-image-content"><img src="'+lineEscape(message.imageData)+'" alt="傳送的照片"></div>'+(message.content?'<div class="line-image-caption">'+lineEscape(message.content)+'</div>':"");
+    }else if(message.type==="sticker"){
+      bubbleClass=" line-sticker-bubble";
+      bubbleContent='<span class="line-sticker-emoji">'+lineEscape(message.stickerEmoji||"🙂")+'</span><span class="line-sticker-label">'+lineEscape(message.stickerLabel||"貼圖")+'</span>';
+    }else{
+      bubbleContent=lineEscape(message.content);
+    }
+    const stack='<div class="line-message-stack"><div class="line-message-bubble'+bubbleClass+'">'+bubbleContent+'</div><span class="line-message-meta">'+(mine?"已讀　":"")+meta+'</span></div>';
     return '<div class="line-message-row '+(mine?"mine":"theirs")+'">'+(mine?stack+avatar:avatar+stack)+'</div>';
   }
   function lineChatPage(){
     const used=lineState.used;
-    const remaining=Math.max(0,50-used);
+    const remaining=Math.max(0,10-used);
     const messages=lineState.messages.map(lineMessageRow).join("");
-    const pending=linePendingMessage?lineMessageRow({role:"user",content:linePendingMessage,time:Date.now()}):"";
+    const pending=linePendingMessage?lineMessageRow(linePendingMessage):"";
     const typing=lineSending?'<div class="line-message-row theirs line-typing"><img class="line-message-avatar" src="'+LINE_AVATAR_URL+'" alt=""><div class="line-message-bubble">正在輸入⋯</div></div>':"";
-    const empty=messages?"":'<div class="line-chat-empty">傳訊息給溫尚翊，開始今天的聊天吧。<br>這次生日特輯有 50 輪自由聊天機會。</div>';
+    const empty=messages?"":'<div class="line-chat-empty">傳訊息給溫尚翊，開始今天的聊天吧。<br>這次生日特輯有 10 則自由訊息機會。</div>';
     const limit=remaining===0;
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><img class="line-chat-mini-avatar" src="'+LINE_AVATAR_URL+'" alt=""><span class="line-chat-title">溫尚翊</span><button data-toast="語音通話" aria-label="語音通話">'+lineIcons.call+'</button><button data-toast="更多選項" aria-label="更多">'+lineIcons.qr+'</button></div><div class="line-chat-quota">'+(limit?"本次生日聊天的 50 輪聊天機會已用完":"還可以聊 "+remaining+" 輪")+'</div><div class="line-chat-messages" id="lineChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+pending+typing+'</div>'+(limit?'<div class="line-chat-limit">今天的 50 輪聊天機會已經用完啦</div>':'<form class="line-chat-composer" id="lineComposer"><button type="button" data-toast="更多功能" aria-label="更多">'+lineIcons.add+'</button><button type="button" data-toast="照片" aria-label="照片">'+lineIcons.photo+'</button><input class="line-chat-input" id="lineMessageInput" type="text" maxlength="1200" autocomplete="off" placeholder="輸入訊息" '+(lineSending?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineSending?"disabled":"")+'>送出</button></form>');
+    const stickerPanel=lineStickerPanelOpen?'<div class="line-sticker-panel"><div class="line-sticker-panel-title">選擇一張貼圖</div><div class="line-sticker-grid">'+LINE_STICKERS.map(sticker=>'<button type="button" class="line-sticker-choice" data-line-sticker="'+sticker.id+'"><span>'+sticker.emoji+'</span><small>'+sticker.label+'</small></button>').join("")+'</div></div>':"";
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><img class="line-chat-mini-avatar" src="'+LINE_AVATAR_URL+'" alt=""><span class="line-chat-title">溫尚翊</span><button data-toast="語音通話" aria-label="語音通話">'+lineIcons.call+'</button><button data-toast="更多選項" aria-label="更多">'+lineIcons.qr+'</button></div><div class="line-chat-quota">'+(limit?"本次生日聊天的 10 則訊息機會已用完":"還可以傳送 "+remaining+" 則訊息")+'</div><div class="line-chat-messages" id="lineChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+pending+typing+'</div>'+(limit?'<div class="line-chat-limit">今天的 10 則自由訊息機會已經用完啦</div>':stickerPanel+'<form class="line-chat-composer" id="lineComposer"><button type="button" data-line-action="toggle-stickers" aria-label="貼圖">'+lineIcons.add+'</button><button type="button" data-line-action="pick-photo" aria-label="照片">'+lineIcons.photo+'</button><input class="line-chat-input" id="lineMessageInput" type="text" maxlength="1200" autocomplete="off" placeholder="輸入訊息" '+(lineSending?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineSending?"disabled":"")+'>送出</button><input id="linePhotoInput" type="file" accept="image/*" hidden></form>')+linePhotoPickerHtml();
   }
   function linePageHtml(){
     if(lineView==="profile")return lineProfilePage();
@@ -737,6 +749,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     return lineOtherTabPage();
   }
   function renderLine(){
+    revokePhotoUrls(linePhotoPickerUrls);
     appWindow.innerHTML='<div class="app-status-spacer"></div><div class="line-root">'+linePageHtml()+'</div><div class="app-homebar"></div>';
     if(lineView==="chat"){
       const list=$("#lineChatMessages");
@@ -744,13 +757,13 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     }
   }
   function openLineChat(){
-    linePreviousTab=activeLineTab;lineView="chat";renderLine();
+    linePreviousTab=activeLineTab;lineView="chat";lineStickerPanelOpen=false;linePhotoPickerOpen=false;renderLine();
   }
   function openLineProfile(){
     linePreviousTab=activeLineTab;lineView="profile";renderLine();
   }
   function backLinePage(){
-    lineView="tabs";activeLineTab=linePreviousTab;renderLine();
+    lineView="tabs";lineStickerPanelOpen=false;linePhotoPickerOpen=false;activeLineTab=linePreviousTab;renderLine();
   }
   async function compressAvatar(file){
     if(!file||!file.type.startsWith("image/"))throw new Error("請選擇圖片檔案");
@@ -778,15 +791,13 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       lineState.avatar=await compressAvatar(file);saveLineState();renderLine();showToast("LINE 頭像已更新");
     }catch(error){showToast(error.message||"頭像設定失敗")}
   }
-  async function sendLineMessage(){
+  async function sendLinePayload(payload){
     if(lineSending)return;
-    const input=$("#lineMessageInput");
-    const content=(input?.value||"").trim();
-    if(!content)return;
     const used=lineState.used;
-    if(used>=50){showToast("這次生日聊天的 50 輪機會已經用完");renderLine();return}
-    linePendingMessage=content;lineSending=true;renderLine();
-    const messages=buildLineApiHistory().concat([{role:"user",content:content}]);
+    if(used>=10){showToast("這次生日聊天的 10 則訊息機會已經用完");renderLine();return}
+    const pending={...payload,role:"user",time:Date.now()};
+    linePendingMessage=pending;lineSending=true;lineStickerPanelOpen=false;linePhotoPickerOpen=false;renderLine();
+    const messages=buildLineApiHistory().concat([{role:"user",content:lineApiContent(pending)}]);
     try{
       const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:messages})});
       let data={};try{data=await response.json()}catch{}
@@ -794,18 +805,27 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("溫尚翊還沒有回覆，請再試一次");
       const replyParts=splitAssistantReply(data.reply);
       if(!replyParts.length)throw new Error("溫尚翊還沒有回覆，請再試一次");
+      lineState.messages.push(pending);
       const now=Date.now();
-      lineState.messages.push({role:"user",content:content,time:now});
       replyParts.forEach(part=>lineState.messages.push({role:"assistant",content:part,time:now}));
       lineState.messages=lineState.messages.slice(-100);
       const reportedUsed=Number(data.used);
-      lineState.used=Number.isFinite(reportedUsed)&&reportedUsed>0?reportedUsed:used+1;
+      lineState.used=Number.isFinite(reportedUsed)&&reportedUsed>0?Math.min(10,reportedUsed):used+1;
       saveLineState();linePendingMessage=null;lineSending=false;renderLine();
     }catch(error){
       linePendingMessage=null;lineSending=false;renderLine();showToast(error.message||"連線暫時不穩定，請稍後再試");
     }
   }
-
+  async function sendLineMessage(){
+    const input=$("#lineMessageInput");
+    const content=(input?.value||"").trim();
+    if(!content)return;
+    await sendLinePayload({type:"text",content:content});
+  }
+  async function sendLineSticker(sticker){
+    if(!sticker)return;
+    await sendLinePayload({type:"sticker",content:"（妳傳了一張貼圖："+sticker.label+"）",stickerEmoji:sticker.emoji,stickerLabel:sticker.label});
+  }
   function appShell(title,body,actions){
     return '<div class="app-status-spacer"></div><div class="app-nav"><h2>'+title+'</h2><div>'+(actions||'')+'</div></div><div class="app-content">'+body+'</div><div class="app-homebar"></div>';
   }
@@ -1374,10 +1394,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       const body='<div class="calendar-head"><strong>2026年 11月</strong><span style="color:#087cff">‹　›</span></div><div class="calendar-grid">'+["日","一","二","三","四","五","六"].map(x=>'<span class="weekday">'+x+'</span>').join("")+Array.from({length:35},(_,i)=>{const n=i-0;return '<span>'+(n<1||n>30?"":(n===28?'<b class="today">28</b>':n))+'</span>'}).join("")+'</div><div style="padding:20px;color:#9298a1;font-size:13px">今天沒有行程</div>';
       appWindow.innerHTML=appShell("行事曆",body);return;
     }
-    if(id==="photos"){
-      const body='<div class="generic-title">圖庫</div><div style="padding:0 20px 12px;color:#9298a1;font-size:12px">最近項目</div><div class="photo-grid">'+Array.from({length:18},(_,i)=>'<div class="photo-tile" style="filter:hue-rotate('+(i*17)+'deg)"></div>').join("")+'</div>';
-      appWindow.innerHTML=appShell("照片",body);return;
-    }
+    if(id==="photos"){renderPhotos();return;}
     if(id==="camera"){
       appWindow.innerHTML='<div class="app-status-spacer" style="background:#111"></div><div class="camera-preview"><div class="camera-lens"></div></div><div class="camera-controls"><span style="color:#fff">◉</span><button class="shutter" aria-label="拍照"></button><span style="color:#fff">↻</span></div><div class="app-homebar" style="background:#111"><div style="width:135px;height:5px;border-radius:8px;background:#fff"></div></div>';return;
     }
@@ -1446,9 +1463,24 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         }
       }
     }
+    if(activeApp==="photos"){
+      const photoAction=e.target.closest("[data-photo-action]");
+      if(photoAction){
+        const name=photoAction.dataset.photoAction;
+        if(name==="add"){$("#photosInput")?.click();return}
+        if(name==="close"){closePhotoViewer();return}
+        if(name==="delete"){deletePhotoFromAlbum(photoAction.dataset.photoId||activePhotoViewId);return}
+      }
+      const photoTile=e.target.closest("[data-photo-id]");
+      if(photoTile){openPhotoViewer(photoTile.dataset.photoId);return}
+    }
     if(activeApp==="line"){
       const tab=e.target.closest("[data-line-tab]");
-      if(tab){activeLineTab=tab.dataset.lineTab;lineView="tabs";renderLine();return}
+      if(tab){activeLineTab=tab.dataset.lineTab;lineView="tabs";lineStickerPanelOpen=false;linePhotoPickerOpen=false;renderLine();return}
+      const sticker=e.target.closest("[data-line-sticker]");
+      if(sticker){sendLineSticker(LINE_STICKERS.find(item=>item.id===sticker.dataset.lineSticker));return}
+      const albumPhoto=e.target.closest("[data-line-photo-id]");
+      if(albumPhoto){sendLinePhotoFromAlbum(albumPhoto.dataset.linePhotoId);return}
       const action=e.target.closest("[data-line-action]");
       if(action){
         const name=action.dataset.lineAction;
@@ -1456,11 +1488,17 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         if(name==="open-profile"){openLineProfile();return}
         if(name==="back"){backLinePage();return}
         if(name==="pick-avatar"){$("#lineAvatarInput")?.click();return}
+        if(name==="toggle-stickers"){linePhotoPickerOpen=false;lineStickerPanelOpen=!lineStickerPanelOpen;renderLine();return}
+        if(name==="pick-photo"){lineStickerPanelOpen=false;openLinePhotoPicker();return}
+        if(name==="close-photo-picker"){linePhotoPickerOpen=false;revokePhotoUrls(linePhotoPickerUrls);renderLine();return}
+        if(name==="pick-device-photo"){$("#linePhotoInput")?.click();return}
       }
     }
     const t=e.target.closest("[data-toast]");if(t)showToast(t.dataset.toast+"功能即將開放");
   });
   appWindow.addEventListener("change",e=>{
+    if(e.target&&e.target.id==="photosInput"){handlePhotoFiles(e.target.files);e.target.value="";return}
+    if(e.target&&e.target.id==="linePhotoInput"){handleLinePhotoFile(e.target.files&&e.target.files[0]);e.target.value="";return}
     if(e.target&&e.target.id==="lineAvatarInput")handleLineAvatar(e.target.files&&e.target.files[0]);
   });
   appWindow.addEventListener("submit",e=>{
