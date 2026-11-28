@@ -539,8 +539,12 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   }
   function wallpaperImageSource(element){
     const background=element?getComputedStyle(element).backgroundImage:"";
-    const match=String(background).match(/url\\((?:"|')?([^"')]+)(?:"|')?\\)/i);
-    return match?match[1]:"";
+    const value=String(background);
+    const start=value.indexOf("url(");
+    if(start<0)return "";
+    const end=value.indexOf(")",start+4);
+    if(end<0)return "";
+    return value.slice(start+4,end).trim().replace(/^["']|["']$/g,"");
   }
   function sampleWallpaperLuminance(context,region,wallpaperRect,overlay){
     const x=Math.max(0,Math.floor(region.left-wallpaperRect.left));
