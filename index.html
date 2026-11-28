@@ -49,11 +49,11 @@ button{border:0;cursor:pointer}
 .home-indicator{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:135px;height:5px;border-radius:8px;background:#fff;z-index:30;cursor:pointer;opacity:.95}
 .passcode-screen{position:absolute;inset:0;z-index:20;color:white;text-align:center;display:none;transform:translate3d(0,12px,0);opacity:0;backface-visibility:hidden}
 .passcode-screen.visible{display:block;animation:passcodeEnter .3s cubic-bezier(.2,.75,.25,1) both}
-.passcode-screen.closing{display:block;animation:passcodeExit .17s ease-in both}
+.passcode-screen.closing{display:block;opacity:1;transform:translate3d(0,0,0);animation:passcodeExit .17s ease-in both}
 .passcode-screen.unlocking{display:block;pointer-events:none;animation:passcodeUnlock .28s cubic-bezier(.4,0,.2,1) both}
 @keyframes passcodeEnter{from{opacity:0;transform:translate3d(0,18px,0) scale(.99)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
-@keyframes passcodeExit{to{opacity:0;transform:translate3d(0,12px,0)}}
-@keyframes passcodeUnlock{to{opacity:0;transform:translate3d(0,-26px,0) scale(1.015)}}
+@keyframes passcodeExit{from{opacity:1;transform:translate3d(0,0,0)}to{opacity:0;transform:translate3d(0,12px,0)}}
+@keyframes passcodeUnlock{from{opacity:1;transform:translate3d(0,0,0) scale(1)}to{opacity:0;transform:translate3d(0,-26px,0) scale(1.015)}}
 @keyframes keyShake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
 .passcode-screen.shake .keypad{animation:keyShake .32s ease}
 .passcode-title{position:absolute;top:170px;left:0;right:0;font-size:19px;font-weight:550}
@@ -498,7 +498,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function updateDots(){document.querySelectorAll(".dot").forEach((d,i)=>d.classList.toggle("filled",i<entered.length))}
   function enterDigit(d){
     if(entered.length>=4)return;
-    entered+=d;updateDots();hapticFeedback(7);
+    entered+=d;updateDots();
     if(entered.length===4){
       if(entered===passcode){
         $("#status").classList.add("show-time","dark");
@@ -519,7 +519,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       }
     }
   }
-  function deleteDigit(){if(!entered.length)return;entered=entered.slice(0,-1);updateDots();$("#passcodeError").classList.remove("show");hapticFeedback(6)}
+  function deleteDigit(){if(!entered.length)return;entered=entered.slice(0,-1);updateDots();$("#passcodeError").classList.remove("show")}
   let touchStartY=null,lockMoved=false,suppressLockClick=false;
   $("#lockScreen").addEventListener("touchstart",e=>{
     if(e.target.closest("button")){touchStartY=null;return}
@@ -529,8 +529,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   $("#lockScreen").addEventListener("touchmove",e=>{
     if(touchStartY===null)return;
     const delta=e.touches[0].clientY-touchStartY;
+    if(Math.abs(delta)>8)lockMoved=true;
     if(delta<0){
-      lockMoved=true;
       const offset=Math.max(-42,delta);
       lockScreen.style.transform="translate3d(0,"+offset+"px,0)";
       lockScreen.style.opacity=String(Math.max(.76,1+offset/180));
@@ -546,7 +546,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(distance>48){
       suppressLockClick=true;showPasscode();
       setTimeout(()=>{suppressLockClick=false},450);
-    }else if(lockMoved){
+    }else if(lockMoved&&distance>0){
       lockScreen.classList.add("lock-snap-back");
       const onSnap=e=>{
         if(e.target!==lockScreen||e.animationName!=="lockSnapBack")return;
@@ -554,6 +554,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         lockScreen.removeEventListener("animationend",onSnap);
       };
       lockScreen.addEventListener("animationend",onSnap);
+    }
+    if(lockMoved&&!suppressLockClick){
+      suppressLockClick=true;
+      setTimeout(()=>{suppressLockClick=false},450);
     }
     lockMoved=false;
   },{passive:true});
@@ -565,8 +569,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const b=e.target.closest(".key");if(!b)return;
     b.classList.add("pressed");hapticFeedback(7);
   });
-  ["pointerup","pointercancel","pointerleave"].forEach(type=>{
-    $("#keypad").addEventListener(type,e=>{const b=e.target.closest(".key");if(b)b.classList.remove("pressed")});
+  ["pointerup","pointercancel"].forEach(type=>{
+    document.addEventListener(type,()=>{
+      document.querySelectorAll("#keypad .key.pressed").forEach(b=>b.classList.remove("pressed"));
+    });
   });
   $("#keypad").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.key)enterDigit(b.dataset.key);if(b.dataset.action==="delete")deleteDigit()});
   $("#cancelPasscode").addEventListener("click",cancelPasscode);
