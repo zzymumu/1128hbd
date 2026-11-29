@@ -249,7 +249,7 @@ function isStageDirectionLine(line) {
   const value = String(line || "").trim();
   if (!value) return false;
   const action = /(?:盯著|低頭|抬頭|看著|看了|轉頭|回頭|忍不住笑|笑了|皺眉|嘆氣|嘆了口氣|拿起|放下|伸手|摸摸|揉揉|點頭|搖頭|沉默|停頓|愣住|愣了一下|眨眼|撇嘴|挑眉|歪頭|坐在|站起|走到|滑著|敲著)/;
-  if (/^(?:溫尚翊|温尚翊|他)(?:正|正在|又|就|忍不住|不由得|低頭|抬頭|盯著|看著|看了|轉頭|回頭|笑了|皺眉|嘆氣|拿起|放下|伸手|沉默|停頓|愣住|眨眼|撇嘴|挑眉|歪頭)/.test(value)) return true;
+  if (/^(?:溫尚翊|温尚翊|怪獸|怪兽|陳信宏|陈信宏|阿信|蔡昇晏|瑪莎|玛莎|石錦航|石锦航|石頭|石头|劉冠佑|刘冠佑|冠佑|他)(?:正|正在|又|就|忍不住|不由得|低頭|抬頭|盯著|看著|看了|轉頭|回頭|笑了|皺眉|嘆氣|拿起|放下|伸手|沉默|停頓|愣住|眨眼|撇嘴|挑眉|歪頭)/.test(value)) return true;
   if (/^[*＿_].*[*＿_]$/.test(value) && action.test(value)) return true;
   if (/^[（(].*[）)]$/.test(value) && action.test(value)) return true;
   return false;
@@ -263,10 +263,19 @@ function removeStageDirectionLines(value) {
     .trim();
 }
 
-function removeSelfNameVocatives(value) {
+function removeSelfNameVocatives(value, characterId) {
+  const selfNames = {
+    monster: ["溫尚翊", "温尚翊", "怪獸", "怪兽"],
+    ashin: ["陳信宏", "陈信宏", "阿信"],
+    masa: ["蔡昇晏", "瑪莎", "玛莎"],
+    stone: ["石錦航", "石锦航", "石頭", "石头"],
+    kuanyou: ["劉冠佑", "刘冠佑", "冠佑"]
+  };
+  const names = selfNames[characterId] || selfNames.monster;
+  const prefix = new RegExp("^\\s*(?:" + names.join("|") + ")(?:(?:\\s|[,，、:：]+)|(?=妳|你))");
   return String(value || "")
     .split(/\r?\n/)
-    .map(line => line.replace(/^\s*(?:溫尚翊|温尚翊|怪獸|怪兽)(?:(?:[\\s,，、:：]+)|(?=妳|你))/, "").trim())
+    .map(line => line.replace(prefix, "").trim())
     .filter(Boolean)
     .join("\n")
     .trim();
@@ -439,7 +448,7 @@ export default {
                 { role: "system", content: systemPrompt },
                 ...messages,
                 { role: "assistant", content: finalText },
-                { role: "user", content: "重寫上一則回覆。刪除所有第三人稱旁白、動作、表情、心理活動和括號動作，只留下你會直接傳給女朋友的 LINE 訊息。不要解釋，不要描述自己，直接輸出訊息。" }
+                { role: "user", content: "重寫上一則回覆。刪除所有第三人稱旁白、動作、表情、心理活動和括號動作，只留下你會直接傳給玩家的 LINE 訊息。不要解釋，不要描述自己，直接輸出訊息。" }
               ],
               thinking: { type: "disabled" },
               max_tokens: 220,
@@ -460,9 +469,9 @@ export default {
       }
 
       finalText = removeStageDirectionLines(finalText);
-      finalText = removeSelfNameVocatives(finalText);
+      finalText = removeSelfNameVocatives(finalText, characterId);
       if (!finalText) {
-        finalText = "妳真的很會欸。";
+        finalText = characterId === "monster" ? "妳真的很會欸。" : characterId === "ashin" ? "真的喔，妳很有意思耶。" : characterId === "masa" ? "蛤，妳真的很會欸。" : characterId === "stone" ? "嗯，妳這樣說也有道理。" : "是喔，這樣我知道了。";
       }
 
       return reply({
