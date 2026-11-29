@@ -900,7 +900,6 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const active=saved.activeCharacterId||legacy.activeCharacterId;
     return {
       avatar:typeof saved.avatar==="string"?saved.avatar:typeof legacy.avatar==="string"?legacy.avatar:"",
-      characterAvatars:saved.characterAvatars&&typeof saved.characterAvatars==="object"?saved.characterAvatars:{},
       activeCharacterId:LINE_CHARACTERS.some(character=>character.id===active)?active:"monster",
       chats:chats
     };
@@ -956,7 +955,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       if(lineHistoryFallback)chats[character.id].messages=state.messages||[];
     });
     try{
-      localStorage.setItem(LINE_STORAGE_KEY,JSON.stringify({avatar:lineStore.avatar||"",characterAvatars:lineStore.characterAvatars||{},activeCharacterId:lineActiveCharacterId,chats:chats}));
+      localStorage.setItem(LINE_STORAGE_KEY,JSON.stringify({avatar:lineStore.avatar||"",activeCharacterId:lineActiveCharacterId,chats:chats}));
       return true;
     }catch(error){showToast("LINE 設定儲存空間不足");return false}
   }
@@ -1068,13 +1067,11 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   }
   function lineFriendProfilePage(){
     const character=getLineCharacter(lineActiveCharacterId);
-    const savedAvatar=(lineStore.characterAvatars&&lineStore.characterAvatars[lineActiveCharacterId])||character.avatar;
-    const avatar=savedAvatar
-      ? '<div class="line-profile-large"><img src="'+lineEscape(savedAvatar)+'" alt="'+lineEscape(character.name)+'"></div>'
+    const avatar=character.avatar
+      ? '<div class="line-profile-large"><img src="'+lineEscape(character.avatar)+'" alt="'+lineEscape(character.name)+'"></div>'
       : '<div class="line-profile-large line-character-avatar-placeholder" style="background:'+character.color+'">'+lineEscape(character.initial)+'</div>';
     const caption=character.id==="masa"?"你們是很好的朋友":"LINE 名稱："+character.name;
-    const avatarEdit=character.id==="masa"?'<button class="line-profile-edit" type="button" data-line-action="pick-friend-avatar">設定／更換瑪莎頭像</button><input id="lineFriendAvatarInput" type="file" accept="image/*" hidden>':"";
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero">'+avatar+'<div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div><div class="line-profile-caption">'+lineEscape(caption)+'</div>'+avatarEdit+'</div><form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變對方的角色身份或聊天記憶。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero">'+avatar+'<div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div><div class="line-profile-caption">'+lineEscape(caption)+'</div></div><form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變對方的角色身份或聊天記憶。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
   }
   function lineMessageTime(value){
     return new Intl.DateTimeFormat("zh-TW",{hour:"numeric",minute:"2-digit",hourCycle:"h23"}).format(new Date(value||Date.now()));
@@ -1190,20 +1187,6 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     try{
       lineStore.avatar=await compressAvatar(file);await saveLineState();renderLine();showToast("LINE 頭像已更新");
     }catch(error){showToast(error.message||"頭像設定失敗")}
-  }
-  async function handleLineFriendAvatar(file){
-    if(!file)return;
-    try{
-      const previous=lineStore.characterAvatars&&lineStore.characterAvatars[lineActiveCharacterId];
-      if(!lineStore.characterAvatars)lineStore.characterAvatars={};
-      lineStore.characterAvatars[lineActiveCharacterId]=await compressAvatar(file);
-      if(!saveLineMetadata()){
-        if(previous)lineStore.characterAvatars[lineActiveCharacterId]=previous;
-        else delete lineStore.characterAvatars[lineActiveCharacterId];
-        return;
-      }
-      renderLine();showToast("瑪莎的頭像已更新");
-    }catch(error){showToast(error.message||"好友頭像設定失敗")}
   }
   function getLineDeviceDateTime(){
     const now=new Date();
@@ -2021,7 +2004,6 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         if(name==="open-friend-profile"){openLineFriendProfile();return}
         if(name==="back"){backLinePage();return}
         if(name==="pick-avatar"){$("#lineAvatarInput")?.click();return}
-        if(name==="pick-friend-avatar"){$("#lineFriendAvatarInput")?.click();return}
         if(name==="toggle-stickers"){linePhotoPickerOpen=false;lineStickerPanelOpen=!lineStickerPanelOpen;renderLine();return}
         if(name==="pick-photo"){lineStickerPanelOpen=false;openLinePhotoPicker();return}
         if(name==="close-photo-picker"){linePhotoPickerOpen=false;revokePhotoUrls(linePhotoPickerUrls);renderLine();return}
@@ -2036,7 +2018,6 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(e.target&&e.target.id==="photosInput"){handlePhotoFiles(e.target.files);e.target.value="";return}
     if(e.target&&e.target.id==="linePhotoInput"){handleLinePhotoFile(e.target.files&&e.target.files[0]);e.target.value="";return}
     if(e.target&&e.target.id==="lineAvatarInput"){handleLineAvatar(e.target.files&&e.target.files[0]);e.target.value="";return}
-    if(e.target&&e.target.id==="lineFriendAvatarInput"){handleLineFriendAvatar(e.target.files&&e.target.files[0]);e.target.value="";return}
   });
   appWindow.addEventListener("submit",e=>{
     if(e.target&&e.target.id==="lineComposer"){e.preventDefault();sendLineMessage();return}
