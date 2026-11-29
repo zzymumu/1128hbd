@@ -958,9 +958,11 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const messages=stored.flatMap(m=>m.role==="assistant"?splitAssistantReply(m.content).map(content=>({...m,content})): [m]).slice(-100);
     const savedUsed=Number(saved.used);
     const used=Number.isFinite(savedUsed)?Math.min(50,Math.max(0,Math.floor(savedUsed))):stored.filter(m=>m.role==="user").length;
+    const inferredOrdinaryMessageCount=stored.filter(m=>m.role==="user"&&m.type!=="image"&&m.type!=="sticker"&&!m.relationshipAction&&!Number.isFinite(Number(m.affinityDelta))).length;
+    const ordinaryMessageCount=saved.ordinaryMessageCount!==undefined&&saved.ordinaryMessageCount!==null&&Number.isFinite(Number(saved.ordinaryMessageCount))?Math.max(0,Math.floor(Number(saved.ordinaryMessageCount))):inferredOrdinaryMessageCount;
     const defaultAffinity=id==="monster"?80:20;
     const defaultStatus=id==="monster"?"dating":"friend";
-    return {remark:typeof saved.remark==="string"?saved.remark.slice(0,20):"",messages:messages.length?messages:lineDefaultMessages(id),used:Math.min(50,used),affinity:Math.max(0,Math.min(100,Math.round(saved.affinity!==undefined&&saved.affinity!==null&&Number.isFinite(Number(saved.affinity))?Number(saved.affinity):defaultAffinity))),relationshipStatus:["friend","dating","ex","married"].includes(saved.relationshipStatus)?saved.relationshipStatus:defaultStatus,marriageDecision:["accepted","declined","later"].includes(saved.marriageDecision)?saved.marriageDecision:"",confessionDecision:saved.confessionDecision==="declined"?"declined":""};
+    return {remark:typeof saved.remark==="string"?saved.remark.slice(0,20):"",messages:messages.length?messages:lineDefaultMessages(id),used:Math.min(50,used),ordinaryMessageCount,affinity:Math.max(0,Math.min(100,Math.round(saved.affinity!==undefined&&saved.affinity!==null&&Number.isFinite(Number(saved.affinity))?Number(saved.affinity):defaultAffinity))),relationshipStatus:["friend","dating","ex","married"].includes(saved.relationshipStatus)?saved.relationshipStatus:defaultStatus,marriageDecision:["accepted","declined","later"].includes(saved.marriageDecision)?saved.marriageDecision:"",confessionDecision:saved.confessionDecision==="declined"?"declined":""};
   }
   function loadLineStore(){
     try{
@@ -1220,11 +1222,24 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(used>=50){showToast("這個聊天室的 50 則訊息機會已經用完");renderLine();return}
     const pending={...payload,role:"user",time:Date.now()};
     linePendingMessage=pending;lineSending=true;lineStickerPanelOpen=false;lineChoicePanelOpen=false;linePhotoPickerOpen=false;renderLine();
-    const messages=buildLineApiHistory().concat([{role:"user",content:lineApiContent(pending)}]);
+    const requestController=typeof AbortController!=="undefined"?new AbortController():null;
+    let requestTimeoutId=0;
     try{
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:messages,currentTime:getLineDeviceDateTime(),characterId:lineActiveCharacterId,relationshipStatus:lineState.relationshipStatus,affinity:lineState.affinity,currentPartnerId:lineStore.currentPartnerId,currentPartnerStatus:lineStore.currentPartnerId?(lineStore.chats[lineStore.currentPartnerId]?.relationshipStatus||"dating"):"friend",relationshipAction:payload.relationshipAction||"",isOpeningConversation:lineState.messages.length>0&&lineState.messages.every(message=>message.opening===true)})});
+      const messages=buildLineApiHistory().concat([{role:"user",content:lineApiContent(pending)}]);
+      const timeoutPromise=new Promise((_,reject)=>{
+        requestTimeoutId=setTimeout(()=>{
+          if(requestController)requestController.abort();
+          const timeoutError=new Error("AI_TIMEOUT");
+          timeoutError.name="TimeoutError";
+          reject(timeoutError);
+        },90000);
+      });
+      const response=await Promise.race([
+        fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},signal:requestController?requestController.signal:undefined,body:JSON.stringify({messages:messages,currentTime:getLineDeviceDateTime(),characterId:lineActiveCharacterId,relationshipStatus:lineState.relationshipStatus,affinity:lineState.affinity,currentPartnerId:lineStore.currentPartnerId,currentPartnerStatus:lineStore.currentPartnerId?(lineStore.chats[lineStore.currentPartnerId]?.relationshipStatus||"dating"):"friend",relationshipAction:payload.relationshipAction||"",isOpeningConversation:lineState.messages.length>0&&lineState.messages.every(message=>message.opening===true)})}),
+        timeoutPromise
+      ]);
       let data={};try{data=await response.json()}catch{}
-      if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
+      if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達（HTTP "+response.status+"），請稍後再試");
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error(lineCharacter(lineActiveCharacterId).name+"還沒有回覆，請再試一次");
       const replyParts=splitAssistantReply(data.reply);
       if(!replyParts.length)throw new Error(lineCharacter(lineActiveCharacterId).name+"還沒有回覆，請再試一次");
@@ -1236,15 +1251,31 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       lineState.used=Number.isFinite(reportedUsed)&&reportedUsed>0?Math.min(50,reportedUsed):used+1;
       const previousAffinity=lineState.affinity;
       const delta=Math.max(0,Math.min(5,Math.round(Number(payload.affinityDelta)||0)));
-      if(delta)lineState.affinity=Math.min(100,lineState.affinity+delta);
+      let bonus=0;
+      if(payload.ordinaryChat===true){
+        const ordinaryCount=Math.max(0,Math.floor(Number(lineState.ordinaryMessageCount)||0))+1;
+        lineState.ordinaryMessageCount=ordinaryCount;
+        if(ordinaryCount%10===0)bonus=5;
+      }
+      const gained=delta+bonus;
+      if(gained)lineState.affinity=Math.min(100,lineState.affinity+gained);
       if(payload.relationshipAction)applyLineRelationshipAction(payload.relationshipAction);
       saveLineState();linePendingMessage=null;lineSending=false;renderLine();
       if(lineState.affinity>=100&&previousAffinity<100){
         if(lineActiveCharacterId==="monster")showToast("怪獸好感度已達 100，結婚事件已解鎖 ♡");
         else showToast(lineStore.currentPartnerId?"好感度已達 100，關係事件已準備好":"好感度已達 100，告白事件已解鎖 ♡");
-      }else if(delta){showToast("好感度 +"+delta+" ♡")}
+      }else if(bonus){showToast("普通聊天累積滿 "+lineState.ordinaryMessageCount+" 則，好感度 +5 ♡")}
+      else if(delta){showToast("好感度 +"+delta+" ♡")}
     }catch(error){
-      linePendingMessage=null;lineSending=false;renderLine();showToast(error.message||"連線暫時不穩定，請稍後再試");
+      linePendingMessage=null;lineSending=false;renderLine();
+      if(payload.ordinaryChat===true){
+        const input=$("#lineMessageInput");
+        if(input){input.value=payload.content||"";input.focus()}
+      }
+      const timedOut=error&&(error.name==="AbortError"||error.name==="TimeoutError");
+      showToast(timedOut?"等了 90 秒還沒收到回覆，請稍後重試；原訊息已保留在輸入框。":error.message||"連線暫時不穩定，請稍後再試");
+    }finally{
+      if(requestTimeoutId)clearTimeout(requestTimeoutId);
     }
   }
   function applyLineRelationshipAction(action){
@@ -1289,7 +1320,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const input=$("#lineMessageInput");
     const content=(input?.value||"").trim();
     if(!content)return;
-    await sendLinePayload({type:"text",content:content});
+    await sendLinePayload({type:"text",content:content,ordinaryChat:true});
   }
   async function sendLineSticker(sticker){
     if(!sticker)return;
