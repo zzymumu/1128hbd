@@ -186,7 +186,7 @@ function makeRelationshipContext(body, characterId) {
     "- 本角色的好感度：" + affinity + "/100。好感度只作為關係階段參考，不要在回覆中直接報分數。",
     "- 好感度與關係事件由遊戲系統依玩家選項處理；不要自行加減分、不要假裝玩家已經選擇未發生的事件。"
   ];
-  if (openingContext) lines.push("- 你已經在這個聊天室傳送過以下開場訊息，玩家現在可能正在回覆它；請記得前文、自然接話，不要把開場訊息再傳一次：\\n" + openingContext);
+  if (openingContext) lines.push("- 你已經在這個聊天室傳送過以下開場訊息，玩家現在可能正在回覆它；請記得前文、自然接話，不要把開場訊息再傳一次：\n" + openingContext);
   if (characterId === "monster") {
     if (status === "dating") lines.push("- 妳現在是玩家的男朋友，請保留熟悉的戀愛默契、自然的台灣男生語氣和已建立的共同生活感。");
     if (status === "ex") lines.push("- 妳和玩家已經分手。即使仍有感情，也要承認關係已結束；不要擅自把她叫作女朋友或當作仍在交往。可以依對話自然表達不捨、嘴硬、難過或尊重她的決定。");
