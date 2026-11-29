@@ -237,17 +237,37 @@ function requestedVoiceCount(value) {
   return 1;
 }
 
-function makeVoicePrompt(eligible) {
-  return [
+function makeVoicePrompt(eligible, explicitlyRequested) {
+  const lines = [
     "",
     "【LINE 語音訊息規則】",
-    "- 玩家可以明確要求你發語音；這種情況系統會把你正常寫出的回覆轉成語音，你只要自然回覆，不要提及技術或輸出任何標記。",
-    eligible
-      ? "- 本次允許你考慮偶爾主動發一條語音。只有當此刻真的很適合用聲音表達（例如想逗她、分享一件小事、語氣比文字更有趣），才在整段回覆最後另起一行輸出精確標記 [[VOICE_MESSAGE]]。要非常偶爾，不要為了使用功能硬找理由；不適合就完全不要標記。"
-      : "- 本次不符合主動發語音的時機，絕對不要主動輸出語音標記。",
+    "- 玩家可以明確要求你發語音；這種情況系統會把你正常寫出的回覆轉成語音，你只要自然回覆，不要提及技術或輸出任何標記。"
+  ];
+
+  if (eligible) {
+    lines.push("- 本次允許你考慮偶爾主動發一條語音。只有當此刻真的很適合用聲音表達（例如想逗她、分享一件小事、語氣比文字更有趣），才在整段回覆最後另起一行輸出精確標記 [[VOICE_MESSAGE]]。要非常偶爾，不要為了使用功能硬找理由；不適合就完全不要標記。");
+  } else if (explicitlyRequested) {
+    lines.push("- 玩家這次明確要求語音，可以把本次自然回覆轉成語音；不要另外主動增加語音條數，也不要輸出技術說明。");
+  } else {
+    lines.push("- 本次不符合主動發語音的時機，絕對不要主動輸出語音標記。");
+  }
+
+  if (eligible || explicitlyRequested) {
+    lines.push(
+      "【語音表達方式】",
+      "- 整體聽感以自然聊天、親近、帶一點笑意為主，像熟悉的男朋友在 LINE 裡跟她說話；不要像播音員、客服或朗讀文章。",
+      "- 一般日常聊天放鬆、順口，不必刻意甜；逗她或開玩笑時可以輕快一點，讓字句帶出笑意；她撒嬌或需要安慰時自然放柔、親近一些；兩人親密互動時可以稍微黏人，但不要油膩或過度煽情；認真說話時保持沉穩溫柔。",
+      "- 依照當下語意自然變化，不要把每句話都念成同一種甜蜜語氣；不要每句都加感嘆號、笑聲、拖長音或相同語氣詞。",
+      "- 用自然口語、短句和合適標點呈現說話節奏；不要在文字裡加入括號動作、表情提示、舞台指示或「微笑著說」等不會真的念出來的說明。",
+      "- 保留溫尚翊原本直率、嘴硬、愛吐槽又會照顧人的個性，不要為了溫柔而變成另一個人。"
+    );
+  }
+
+  lines.push(
     "- [[VOICE_MESSAGE]] 是系統控制標記，絕不是要傳給玩家看的文字；只能放在最後一行，不能放進一般訊息句子。",
     "- 平常仍以文字聊天為主，不要每次回覆都發語音。單次最多三條語音。"
-  ].join("\n");
+  );
+  return lines.join("\n");
 }
 
 function bytesToBase64(bytes) {
@@ -346,7 +366,7 @@ export default {
     const requestedCount = explicitVoiceRequest ? requestedVoiceCount(latestText) : 0;
     const proactiveVoiceEligible = characterId === "monster" && body.proactiveVoiceEligible === true && !explicitVoiceRequest;
     const baseSystemPrompt = characterId === "masa" ? MASA_CHARACTER_PROMPT : CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime);
-    const systemPrompt = characterId === "monster" ? baseSystemPrompt + makeVoicePrompt(proactiveVoiceEligible) : baseSystemPrompt;
+    const systemPrompt = characterId === "monster" ? baseSystemPrompt + makeVoicePrompt(proactiveVoiceEligible, explicitVoiceRequest) : baseSystemPrompt;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 100) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
