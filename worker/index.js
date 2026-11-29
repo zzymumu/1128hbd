@@ -271,7 +271,7 @@ async function generateGuluGuluVoice(text, env) {
     body: JSON.stringify({
       text: String(text || "").slice(0, 6000),
       reference_id: String(env.GULUGULU_VOICE_ID).trim(),
-      speed: 0.85,
+      speed: 0.9,
       format: "mp3"
     })
   });
