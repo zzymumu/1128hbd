@@ -196,7 +196,7 @@ function makeRelationshipContext(body, characterId) {
   if (action === "start-dating") lines.push("- 本輪玩家選擇接受你的告白、開始交往。請自然回應，不要突然變成誇張霸總或長篇告白。");
   if (action === "decline-confession") lines.push("- 本輪玩家選擇暫時維持朋友關係。請尊重她，不要糾纏、情緒勒索或突然冷暴力。");
   lines.push("- 所有團員都知道玩家和怪獸在故事開場時正在交往；若後來分手或開始新戀情，以系統提供的最新狀態為準，不要把舊關係當作仍然有效。");
-  return lines.join("\\n");
+  return lines.join("\n");
 }
 function makeCurrentDatePrompt(currentTime) {
   const date = typeof currentTime?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(currentTime.date) ? currentTime.date : "";
