@@ -385,6 +385,7 @@ export default {
     const systemPrompt = selectedCharacterPrompt + relationshipContext + makeCurrentDatePrompt(body.currentTime);
     const selectedModel = hasImages ? "deepseek-flash" : MODEL;
 
+    try {
       const upstream = await fetch("https://api.deepseek.com/chat/completions", {
         method: "POST",
         headers: {
