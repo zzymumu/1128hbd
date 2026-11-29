@@ -208,6 +208,86 @@ function removeSelfNameVocatives(value, characterId) {
     .trim();
 }
 
+const GULUGULU_TTS_URL = "https://fuwafuwa.cc/v1/tts";
+const GULUGULU_VOICES_URL = "https://fuwafuwa.cc/v1/voices";
+const DEFAULT_MONSTER_VOICE_ID = "ca8fb681ce2040958c15ede5eef86177";
+
+function latestUserText(messages) {
+  const last = Array.isArray(messages) ? messages[messages.length - 1] : null;
+  if (!last || last.role !== "user") return "";
+  if (typeof last.content === "string") return last.content;
+  if (Array.isArray(last.content)) {
+    return last.content.filter(part => part && part.type === "text").map(part => String(part.text || "")).join("\n");
+  }
+  return "";
+}
+
+function isExplicitVoiceRequest(value) {
+  const text = String(value || "").trim().toLowerCase();
+  if (!text) return false;
+  if (/(?:不要|不用|別|别|不想|先不要|先別|先别).{0,6}(?:語音|语音|錄音|录音)|(?:語音|语音).{0,5}(?:不用|不要|別|别)/i.test(text)) return false;
+  return /(?:發|发|傳|传|錄|录|用|講|讲|說|说|回覆|回复).{0,8}(?:語音|语音)|(?:語音|语音).{0,10}(?:給我|给我|聽|听|講|讲|說|说|回覆|回复|來一條|来一条|可以嗎|可以吗)|(?:不要|別|别).{0,3}打字|voice (?:message|note)|send (?:me )?a voice/i.test(text);
+}
+
+function requestedVoiceCount(value) {
+  const text = String(value || "");
+  if (/(?:3|三)\s*(?:條|条|則|则)/.test(text)) return 3;
+  if (/(?:2|兩|两)\s*(?:條|条|則|则)/.test(text)) return 2;
+  return 1;
+}
+
+function makeVoicePrompt(eligible) {
+  return [
+    "",
+    "【LINE 語音訊息規則】",
+    "- 玩家可以明確要求你發語音；這種情況系統會把你正常寫出的回覆轉成語音，你只要自然回覆，不要提及技術或輸出任何標記。",
+    eligible
+      ? "- 本次允許你考慮偶爾主動發一條語音。只有當此刻真的很適合用聲音表達（例如想逗她、分享一件小事、語氣比文字更有趣），才在整段回覆最後另起一行輸出精確標記 [[VOICE_MESSAGE]]。要非常偶爾，不要為了使用功能硬找理由；不適合就完全不要標記。"
+      : "- 本次不符合主動發語音的時機，絕對不要主動輸出語音標記。",
+    "- [[VOICE_MESSAGE]] 是系統控制標記，絕不是要傳給玩家看的文字；只能放在最後一行，不能放進一般訊息句子。",
+    "- 平常仍以文字聊天為主，不要每次回覆都發語音。單次最多三條語音。"
+  ].join("\n");
+}
+
+function bytesToBase64(bytes) {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+async function generateGuluGuluVoice(text, env) {
+  if (!env.GULUGULU_API_KEY) throw new Error("語音服務尚未設定 API Key");
+  const upstream = await fetch(GULUGULU_TTS_URL, {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer " + env.GULUGULU_API_KEY,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      text: String(text || "").slice(0, 6000),
+      reference_id: DEFAULT_MONSTER_VOICE_ID,
+      speed: 1.0,
+      format: "mp3"
+    })
+  });
+  if (!upstream.ok) {
+    const status = upstream.status;
+    try { await upstream.arrayBuffer(); } catch (_) {}
+    throw new Error("語音服務暫時無法生成（" + status + "）");
+  }
+  const contentType = String(upstream.headers.get("Content-Type") || "").toLowerCase();
+  if (!contentType.startsWith("audio/")) throw new Error("語音服務沒有返回音訊檔案");
+  const buffer = await upstream.arrayBuffer();
+  if (!buffer.byteLength || buffer.byteLength > 4 * 1024 * 1024) throw new Error("語音檔案大小不符合限制");
+  return {
+    audioBase64: bytesToBase64(new Uint8Array(buffer)),
+    audioMime: contentType.includes("wav") ? "audio/wav" : "audio/mpeg"
+  };
+}
+
 function reply(data, status, origin) {
   return new Response(JSON.stringify(data), {
     status: status || 200,
@@ -229,7 +309,18 @@ export default {
     }
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return reply({ ok: true, service: "1128hbd-line-ai", model: MODEL }, 200, origin);
+      return reply({ ok: true, service: "1128hbd-line-ai", model: MODEL, voiceConfigured: Boolean(env.GULUGULU_API_KEY) }, 200, origin);
+    }
+
+    if (request.method === "GET" && url.pathname === "/voices") {
+      if (!env.GULUGULU_API_KEY) return reply({ error: "後台尚未設定語音 API Key。" }, 503, origin);
+      try {
+        const upstream = await fetch(GULUGULU_VOICES_URL, { headers: { "Authorization": "Bearer " + env.GULUGULU_API_KEY } });
+        if (!upstream.ok) return reply({ error: "暫時無法取得語音列表（" + upstream.status + "）。" }, 502, origin);
+        return reply(await upstream.json(), 200, origin);
+      } catch (_) {
+        return reply({ error: "語音列表連線失敗，請稍後再試。" }, 502, origin);
+      }
     }
 
     if (request.method !== "POST" || url.pathname !== "/chat") {
@@ -248,7 +339,12 @@ export default {
     }
 
     const characterId = body.characterId === "masa" ? "masa" : "monster";
-    const systemPrompt = characterId === "masa" ? MASA_CHARACTER_PROMPT : CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime);
+    const latestText = latestUserText(body.messages);
+    const explicitVoiceRequest = characterId === "monster" && isExplicitVoiceRequest(latestText);
+    const requestedCount = explicitVoiceRequest ? requestedVoiceCount(latestText) : 0;
+    const proactiveVoiceEligible = characterId === "monster" && body.proactiveVoiceEligible === true && !explicitVoiceRequest;
+    const baseSystemPrompt = characterId === "masa" ? MASA_CHARACTER_PROMPT : CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime);
+    const systemPrompt = characterId === "monster" ? baseSystemPrompt + makeVoicePrompt(proactiveVoiceEligible) : baseSystemPrompt;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 100) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
@@ -355,6 +451,8 @@ export default {
       }
 
       let finalText = text.trim();
+      const proactiveVoiceRequested = characterId === "monster" && finalText.includes("[[VOICE_MESSAGE]]");
+      finalText = finalText.replace(/\[\[VOICE_MESSAGE\]\]/g, "").trim();
       if (finalText.split(/\r?\n/).some(isStageDirectionLine)) {
         try {
           const repair = await fetch("https://api.deepseek.com/chat/completions", {
@@ -395,9 +493,36 @@ export default {
         finalText = characterId === "masa" ? "蛤，妳真的很會欸。" : "妳真的很會欸。";
       }
 
+      const traditionalReply = convertToTraditionalTaiwan(finalText);
+      const shouldSendVoice = explicitVoiceRequest || (proactiveVoiceEligible && proactiveVoiceRequested);
+      const voiceMessages = [];
+      let voiceError = "";
+      if (shouldSendVoice) {
+        if (!env.GULUGULU_API_KEY) {
+          voiceError = "語音功能尚未設定完成";
+        } else {
+          const lines = traditionalReply.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+          const voiceTexts = explicitVoiceRequest && requestedCount > 1
+            ? (lines.length > 1 ? lines.slice(0, Math.min(3, requestedCount)) : [traditionalReply])
+            : [traditionalReply];
+          for (const voiceText of voiceTexts.slice(0, 3)) {
+            try {
+              const generated = await generateGuluGuluVoice(voiceText, env);
+              voiceMessages.push({ text: voiceText, ...generated });
+            } catch (error) {
+              voiceError = error && error.message ? error.message : "語音暫時無法生成";
+              break;
+            }
+          }
+        }
+      }
+
       return reply({
-        reply: convertToTraditionalTaiwan(finalText),
-        model: selectedModel
+        reply: traditionalReply,
+        model: selectedModel,
+        voiceMessages,
+        voiceRequested: explicitVoiceRequest,
+        ...(voiceError ? { voiceError } : {})
       }, 200, origin);
     } catch {
       return reply({ error: "连线暂时不太稳定，请稍后再试。" }, 502, origin);
