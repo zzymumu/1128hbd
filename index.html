@@ -35,7 +35,6 @@ button{border:0;cursor:pointer}
 .lock-content{position:absolute;inset:0;color:white;text-align:center;z-index:2}
 .lock-date{position:absolute;top:105px;left:0;right:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","Segoe UI",Arial,sans-serif;font-size:16px;font-weight:600;letter-spacing:0;line-height:21px;text-shadow:0 1px 10px #0003}
 .lock-time{position:absolute;top:128px;left:0;right:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue","Segoe UI Light","Segoe UI",Arial,sans-serif;font-size:92px;line-height:1.04;font-weight:300;letter-spacing:-4.8px;text-shadow:0 2px 14px #0002;font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
-.lock-note{position:absolute;top:250px;left:0;right:0;font-size:13px;color:#ffffffd9;letter-spacing:.2px}
 .lock-bottom{position:absolute;bottom:26px;left:0;right:0;padding:0 31px;display:flex;align-items:center;justify-content:space-between}
 .round-control{width:49px;height:49px;border-radius:50%;background:#ffffff30;border:1px solid #ffffff48;color:white;display:grid;place-items:center}
 .round-control svg{width:21px;height:21px}
@@ -275,8 +274,7 @@ button{border:0;cursor:pointer}
 @media(max-width:520px) and (max-height:760px){
   .lock-date{top:78px}
   .lock-time{top:102px;font-size:78px}
-  .lock-note{top:218px}
-  .passcode-title{top:120px}
+.passcode-title{top:120px}
   .passcode-subtitle{top:150px}
   .dots{top:190px}
   .keypad{top:232px;width:240px;gap:8px 14px}
@@ -484,7 +482,6 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       <section class="lock-content" id="lockScreen">
         <div class="lock-date" id="lockDate">11月28日 星期六</div>
         <div class="lock-time" id="lockTime">9:41</div>
-        <div class="lock-note">溫尚翊，生日快樂</div>
         <div class="unlock-hint">向上滑動以解鎖</div>
         <div class="lock-bottom">
           <button class="round-control" aria-label="手電筒" id="flashlight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l1 5-2 2v9l-2 2-2-2v-9L8 8l1-5Z"/><path d="M9 8h6"/></svg></button>
@@ -857,36 +854,101 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   const LINE_API_URL="https://1128hbd-line-ai.332128272.workers.dev/chat";
   const LINE_AVATAR_URL="/1128hbd/assets/avatars/dag-new-avatar.jpg";
   const LINE_STORAGE_KEY="1128hbd_line_state_v1";
-  let lineView="tabs",linePreviousTab="home",lineFriendProfilePreviousView="chat",lineSending=false,linePendingMessage=null;
+  const LINE_CHARACTERS=[
+    {id:"monster",name:"溫尚翊",nickname:"怪獸",role:"五月天團長／吉他手",avatar:LINE_AVATAR_URL,initials:"怪",color:"#d9c3aa"},
+    {id:"ashin",name:"陳信宏",nickname:"阿信",role:"主唱／詞曲創作者",initials:"信",color:"#e8c7c8"},
+    {id:"masa",name:"蔡昇晏",nickname:"瑪莎",role:"貝斯手",initials:"莎",color:"#d9d4b5"},
+    {id:"stone",name:"石錦航",nickname:"石頭",role:"吉他手",initials:"石",color:"#c6d7d0"},
+    {id:"kuanyou",name:"劉冠佑",nickname:"冠佑",role:"鼓手",initials:"佑",color:"#c9d0e2"}
+  ];
+  const LINE_OPENING_MESSAGES={
+    monster:["妳今天晚上有空嗎？我想帶妳出去吃飯，阿信他們也會來。","我開車去接妳，時間妳再跟我說。"],
+    ashin:["欸，妳今天晚上有空嗎？大家說好要一起吃飯耶。","怪獸剛剛已經先問過妳了喔，感覺他很怕妳放他鴿子，盒盒。"],
+    masa:["團長女朋友，今晚出席嗎？","放心，今天不是要聽怪獸炫耀他多帥的聚會……應該啦。"],
+    stone:["晚上大家想一起吃個飯，妳跟尚翊一起來嗎？","他說會去接妳，妳們再慢慢過來就好。"],
+    kuanyou:["晚上大家約好聚一下，妳跟尚翊一起來吧。","時間還早，不用趕，他說會去接妳。"]
+  };
+  const LINE_RELATIONSHIP_CHOICES={
+    monster:{dating:[
+      {label:"挽住他的手，讓他帶妳去吃飯",message:"我挽住你的手，今天晚上想吃好一點，你帶我去嘛。",delta:3},
+      {label:"故意吐槽他又在臭屁",message:"你今天是不是又覺得自己很帥？少臭屁啦。",delta:2},
+      {label:"撒嬌要他開大G來接妳",message:"我今天不想搭車，你開大G來接我好不好？",delta:2}
+    ]},
+    ashin:{friend:[
+      {label:"分享今天看到的可愛小東西",message:"我今天看到一個超可愛的小東西，第一個就想到想傳給你看。",delta:3},
+      {label:"問他最近在聽什麼",message:"你最近有沒有什麼歌想推薦給我？",delta:2},
+      {label:"跟他分享一件小糗事",message:"我今天發生一件超糗的事，你先答應我不可以笑。",delta:2}],single:[
+      {label:"問他有沒有想單獨出去走走",message:"哪天要不要只有我們兩個出去走走？",delta:3},
+      {label:"傳訊息說突然想到他",message:"我剛剛突然想到你了，想說來找你聊一下。",delta:3},
+      {label:"問他願不願意陪妳聽歌",message:"下次陪我聽歌好不好？想跟你一起聽。",delta:2}]},
+    masa:{friend:[
+      {label:"故意找他鬥嘴",message:"我今天就是來找你鬥嘴的，怎樣？",delta:3},
+      {label:"請他幫忙挑吃的",message:"你幫我選一下今天吃什麼啦，我選不出來。",delta:2},
+      {label:"拜託他幫忙保守秘密",message:"我有件小事想跟你說，你先答應不准拿去笑我。",delta:2}],single:[
+      {label:"約他單獨吃飯",message:"下次要不要單獨跟我去吃飯？我請客。",delta:3},
+      {label:"故意問他有沒有想妳",message:"欸，你有沒有偶爾想到我啊？",delta:2},
+      {label:"傳一個只有你們懂的梗",message:"我剛剛想到我們上次那個笑話，又自己笑了。",delta:2}]},
+    stone:{friend:[
+      {label:"請他分享最近喜歡的歌",message:"最近有沒有哪首歌你很喜歡？想聽你推薦。",delta:3},
+      {label:"約他散步聊聊天",message:"哪天有空一起散步好不好？想跟你聊聊天。",delta:2},
+      {label:"分享今天的小心情",message:"今天有件小事想跟你分享，感覺你會懂。",delta:2}],single:[
+      {label:"約他單獨去散步",message:"下次只有我們兩個去散步，好不好？",delta:3},
+      {label:"告訴他跟他聊天很舒服",message:"我發現跟你聊天真的很舒服，會不知不覺聊很久。",delta:3},
+      {label:"問他想不想一起聽歌",message:"想不想找一天一起聽歌？我想知道你最近喜歡什麼。",delta:2}]},
+    kuanyou:{friend:[
+      {label:"問他大家什麼時候聚餐",message:"冠佑哥，大家下次什麼時候聚餐呀？",delta:2},
+      {label:"請他推薦好吃的店",message:"你有沒有推薦的餐廳？我最近很想吃好吃的。",delta:3},
+      {label:"跟他聊一件生活小事",message:"今天發生一件小事，想跟你分享一下。",delta:2}],single:[
+      {label:"問他有沒有空單獨吃飯",message:"下次有沒有空跟我單獨吃個飯？",delta:3},
+      {label:"謝謝他一直很照顧朋友",message:"我覺得你一直都很照顧大家，想認真跟你說聲謝謝。",delta:2},
+      {label:"問他最近有沒有想去的地方",message:"最近有沒有哪裡想去走走？如果有空可以一起去。",delta:2}]}
+  };
+  let lineView="tabs",linePreviousTab="home",lineFriendProfilePreviousView="chat",lineRelationshipPreviousView="chat",lineSending=false,linePendingMessage=null,lineChoicePanelOpen=false;
   function splitAssistantReply(value){
     return String(value??"").replace(/\r\n?/g,"\n").split(/\n+/).map(part=>part.trim()).filter(Boolean);
   }
-  function buildLineApiHistory(){
-    const grouped=[];
-    lineState.messages.forEach(message=>{
-      const content=lineApiContent(message);
-      const previous=grouped[grouped.length-1];
-      if(previous&&previous.role===message.role)previous.content=mergeLineApiContent(previous.content,content);
-      else grouped.push({role:message.role,content:content});
-    });
-    const history=grouped.slice(-98);
-    if(history.length&&history[0].role!=="user")history.shift();
-    return history;
+  function lineDefaultMessages(id){
+    const now=Date.now();
+    return (LINE_OPENING_MESSAGES[id]||[]).map((content,index)=>({role:"assistant",content,time:now-(2-index)*60000,opening:true}));
   }
-  function loadLineState(){
+  function lineNormalizeChatState(raw,id){
+    const saved=raw&&typeof raw==="object"?raw:{};
+    const stored=Array.isArray(saved.messages)?saved.messages.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string"&&(m.type!=="image"||typeof m.imageData==="string")):[];
+    const messages=stored.flatMap(m=>m.role==="assistant"?splitAssistantReply(m.content).map(content=>({...m,content})): [m]).slice(-100);
+    const savedUsed=Number(saved.used);
+    const used=Number.isFinite(savedUsed)?Math.min(50,Math.max(0,Math.floor(savedUsed))):stored.filter(m=>m.role==="user").length;
+    const defaultAffinity=id==="monster"?80:20;
+    const defaultStatus=id==="monster"?"dating":"friend";
+    return {remark:typeof saved.remark==="string"?saved.remark.slice(0,20):"",messages:messages.length?messages:lineDefaultMessages(id),used:Math.min(50,used),affinity:Math.max(0,Math.min(100,Math.round(Number.isFinite(Number(saved.affinity))?Number(saved.affinity):defaultAffinity))),relationshipStatus:["friend","dating","ex","married"].includes(saved.relationshipStatus)?saved.relationshipStatus:defaultStatus,marriageDecision:["accepted","declined","later"].includes(saved.marriageDecision)?saved.marriageDecision:"",confessionDecision:saved.confessionDecision==="declined"?"declined":""};
+  }
+  function loadLineStore(){
     try{
       const saved=JSON.parse(localStorage.getItem(LINE_STORAGE_KEY)||"{}");
-      const storedMessages=Array.isArray(saved.messages)?saved.messages.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string"&&(m.type!=="image"||typeof m.imageData==="string")):[];
-      const messages=storedMessages.flatMap(m=>m.role==="assistant"?splitAssistantReply(m.content).map(content=>({...m,content})): [m]).slice(-100);
-      const savedUsed=Number(saved.used);
-      const used=Number.isFinite(savedUsed)?Math.min(50,Math.max(0,Math.floor(savedUsed))):storedMessages.filter(m=>m.role==="user").length;
-      return {avatar:typeof saved.avatar==="string"?saved.avatar:"",remark:typeof saved.remark==="string"?saved.remark.slice(0,20):"",messages:messages,used:Math.min(50,used)};
-    }catch{return {avatar:"",messages:[],used:0}}
+      const hasChats=saved.chats&&typeof saved.chats==="object";
+      const chats={};
+      LINE_CHARACTERS.forEach(character=>{
+        const raw=hasChats?saved.chats[character.id]:(character.id==="monster"?saved:{});
+        chats[character.id]=lineNormalizeChatState(raw,character.id);
+      });
+      const validIds=LINE_CHARACTERS.map(item=>item.id);
+      const activeCharacterId=validIds.includes(saved.activeCharacterId)?saved.activeCharacterId:"monster";
+      const hasPartner=Object.prototype.hasOwnProperty.call(saved,"currentPartnerId");
+      const currentPartnerId=hasPartner?(validIds.includes(saved.currentPartnerId)?saved.currentPartnerId:null):"monster";
+      return {avatar:typeof saved.avatar==="string"?saved.avatar:"",activeCharacterId:activeCharacterId,currentPartnerId:currentPartnerId,chats:chats};
+    }catch{
+      const chats={};LINE_CHARACTERS.forEach(character=>{chats[character.id]=lineNormalizeChatState({},character.id)});
+      return {avatar:"",activeCharacterId:"monster",currentPartnerId:"monster",chats:chats};
+    }
   }
-  let lineState=loadLineState();
+  let lineStore=loadLineStore();
+  let lineActiveCharacterId=lineStore.activeCharacterId;
+  let lineState=lineStore.chats[lineActiveCharacterId]||lineStore.chats.monster;
   function saveLineState(){
-    try{localStorage.setItem(LINE_STORAGE_KEY,JSON.stringify({avatar:lineState.avatar,remark:lineState.remark||"",used:lineState.used,messages:lineState.messages.slice(-100)}))}
-    catch{showToast("儲存空間不足，請換一張較小的圖片")}
+    try{
+      lineStore.activeCharacterId=lineActiveCharacterId;
+      lineStore.chats[lineActiveCharacterId]=lineState;
+      localStorage.setItem(LINE_STORAGE_KEY,JSON.stringify({avatar:lineStore.avatar,activeCharacterId:lineStore.activeCharacterId,currentPartnerId:lineStore.currentPartnerId,chats:lineStore.chats}));
+    }catch{showToast("儲存空間不足，請換一張較小的圖片")}
   }
   function lineEscape(value){
     return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
