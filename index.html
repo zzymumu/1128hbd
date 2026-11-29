@@ -369,6 +369,16 @@ button{border:0;cursor:pointer}
 .line-message-row.mine .line-message-stack{flex-direction:row-reverse}
 .line-message-bubble{max-width:100%;padding:9px 12px;border-radius:15px;background:#fff;color:#202329;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 1px 1px #52677718}
 .line-message-row.mine .line-message-bubble{background:#9eea68}
+.line-message-bubble.line-voice-bubble{width:238px;max-width:100%;padding:10px 12px;white-space:normal}
+.line-voice-player{display:flex;align-items:center;gap:10px;min-width:0}
+.line-voice-play{width:34px;height:34px;flex:0 0 34px;border:0;border-radius:50%;background:#06c755;color:#fff;font-size:14px;font-weight:700;display:grid;place-items:center}
+.line-message-row.mine .line-voice-play{background:#079c43}
+.line-voice-track{flex:1;min-width:0}
+.line-voice-progress{height:4px;width:0;background:#06c755;border-radius:4px;transition:width .12s linear}
+.line-voice-track:before{content:"";display:block;height:4px;background:#e5e8eb;border-radius:4px;position:relative;top:4px}
+.line-voice-info{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:10px;color:#7d858c}
+.line-voice-audio{display:none}
+.line-voice-transcript{margin-top:8px;padding-top:7px;border-top:1px solid #edf0f1;color:#58616a;font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .line-message-meta{font-size:9px;color:#52616a;white-space:nowrap;padding-bottom:2px}
 .line-typing .line-message-bubble{color:#87929a;min-width:58px}
 .line-chat-composer{min-height:56px;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:7px 10px calc(7px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #eceef0}
@@ -875,7 +885,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   }
   function normalizeLineMessages(raw){
     return (Array.isArray(raw)?raw:[]).filter(message=>message&&["user","assistant"].includes(message.role)&&typeof message.content==="string"&&(message.type!=="image"||typeof message.imageData==="string"))
-      .flatMap(message=>message.role==="assistant"?splitAssistantReply(message.content).map(content=>({...message,content})): [{...message}]);
+      .flatMap(message=>message.role==="assistant"&&message.type!=="voice"?splitAssistantReply(message.content).map(content=>({...message,content})): [{...message}]);
   }
   function safeReadLineStorage(key){
     try{return JSON.parse(localStorage.getItem(key)||"{}")}catch(_){return {}}
@@ -1047,6 +1057,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(!message)return "";
     if(message.type==="image")return "照片";
     if(message.type==="sticker")return "貼圖";
+    if(message.type==="voice")return "語音訊息";
     return String(message.content||"訊息").replace(/\s+/g," ").slice(0,42);
   }
   function lineFriendRow(characterId,fallbackSubtitle){
@@ -1097,6 +1108,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     }else if(message.type==="sticker"){
       bubbleClass=" line-sticker-bubble";
       bubbleContent='<span class="line-sticker-emoji">'+lineEscape(message.stickerEmoji||"🙂")+'</span><span class="line-sticker-label">'+lineEscape(message.stickerLabel||"貼圖")+'</span>';
+    }else if(message.type==="voice"&&typeof message.audioBase64==="string"&&/^[A-Za-z0-9+/=]+$/.test(message.audioBase64)){
+      bubbleClass=" line-voice-bubble";
+      const audioMime=message.audioMime==="audio/wav"?"audio/wav":"audio/mpeg";
+      bubbleContent='<div class="line-voice-player"><button type="button" class="line-voice-play" data-line-voice-play aria-label="播放語音">▶</button><div class="line-voice-track"><div class="line-voice-progress"></div><div class="line-voice-info"><span>語音訊息</span><span data-line-voice-duration>--:--</span></div></div></div><audio class="line-voice-audio" preload="metadata" src="data:'+audioMime+';base64,'+message.audioBase64+'"></audio><div class="line-voice-transcript">'+lineEscape(message.content||"")+'</div>';
     }else{
       bubbleContent=lineEscape(message.content);
     }
@@ -1120,6 +1135,43 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(activeLineTab==="chat")return lineChatListPage();
     return lineOtherTabPage();
   }
+  function formatLineVoiceTime(value){
+    const seconds=Number.isFinite(value)&&value>0?Math.floor(value):0;
+    return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+  }
+  function bindLineVoicePlayers(list){
+    if(!list)return;
+    list.querySelectorAll("audio.line-voice-audio").forEach(audio=>{
+      const stack=audio.closest(".line-message-stack");
+      const button=stack?.querySelector("[data-line-voice-play]");
+      const progress=stack?.querySelector(".line-voice-progress");
+      const duration=stack?.querySelector("[data-line-voice-duration]");
+      const update=()=>{
+        const total=Number.isFinite(audio.duration)?audio.duration:0;
+        if(progress)progress.style.width=total?Math.min(100,(audio.currentTime/total)*100)+"%":"0%";
+        if(duration)duration.textContent=total?formatLineVoiceTime(audio.currentTime||total):"--:--";
+        if(button)button.textContent=audio.paused?"▶":"Ⅱ";
+      };
+      audio.addEventListener("loadedmetadata",update);
+      audio.addEventListener("timeupdate",update);
+      audio.addEventListener("play",update);
+      audio.addEventListener("pause",update);
+      audio.addEventListener("ended",()=>{audio.currentTime=0;update()});
+      update();
+    });
+  }
+  function lineCanSendProactiveVoice(){
+    let turns=0,lastTime=null;
+    for(let i=lineState.messages.length-1;i>=0;i--){
+      const message=lineState.messages[i];
+      if(message.role==="assistant"&&message.type==="voice")break;
+      if(message.role==="assistant"){
+        const stamp=message.time??i;
+        if(stamp!==lastTime){turns++;lastTime=stamp;}
+      }
+    }
+    return turns>=6;
+  }
   function renderLine(){
     const previousList=$("#lineChatMessages");
     if(previousList)lineScrollPositions[lineActiveCharacterId]=previousList.scrollTop;
@@ -1133,6 +1185,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         else list.scrollTop=Math.min(savedPosition,Math.max(0,list.scrollHeight-list.clientHeight));
         lineForceScrollBottom=false;
         const characterId=lineActiveCharacterId;
+        bindLineVoicePlayers(list);
         list.addEventListener("scroll",()=>{lineScrollPositions[characterId]=list.scrollTop},{passive:true});
       }
     }
@@ -1217,14 +1270,20 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       await saveLineState();
       linePendingMessage=null;
       if(activeApp==="line")renderLine();
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:lineActiveCharacterId,messages:messages,currentTime:getLineDeviceDateTime()})});
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:lineActiveCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),proactiveVoiceEligible:lineActiveCharacterId==="monster"&&lineCanSendProactiveVoice()})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("對方還沒有回覆，請再試一次");
       const replyParts=splitAssistantReply(data.reply);
       if(!replyParts.length)throw new Error("對方還沒有回覆，請再試一次");
       const now=Date.now();
-      replyParts.forEach(part=>lineState.messages.push({role:"assistant",content:part,time:now}));
+      const voiceMessages=Array.isArray(data.voiceMessages)?data.voiceMessages.slice(0,3).filter(item=>item&&typeof item.text==="string"&&typeof item.audioBase64==="string"&&/^[A-Za-z0-9+/=]+$/.test(item.audioBase64)):[];
+      if(voiceMessages.length){
+        voiceMessages.forEach((item,index)=>lineState.messages.push({role:"assistant",type:"voice",content:item.text,audioBase64:item.audioBase64,audioMime:item.audioMime==="audio/wav"?"audio/wav":"audio/mpeg",time:now+index}));
+      }else{
+        replyParts.forEach(part=>lineState.messages.push({role:"assistant",content:part,time:now}));
+        if(data.voiceRequested)showToast(data.voiceError||"語音暫時無法生成，先把文字回覆給妳");
+      }
       await saveLineState();linePendingMessage=null;lineSending=false;lineForceScrollBottom=true;if(activeApp==="line")renderLine();
     }catch(error){
       linePendingMessage=null;
@@ -1990,6 +2049,17 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     }
     if(activeApp==="line"){
       if(!lineHistoryLoaded)return;
+      const voiceButton=e.target.closest("[data-line-voice-play]");
+      if(voiceButton){
+        const stack=voiceButton.closest(".line-message-stack");
+        const audio=stack?.querySelector("audio.line-voice-audio");
+        if(!audio)return;
+        if(audio.paused){
+          appWindow.querySelectorAll("audio.line-voice-audio").forEach(other=>{if(other!==audio)other.pause()});
+          audio.play().catch(()=>showToast("語音播放失敗，請稍後再試"));
+        }else audio.pause();
+        return;
+      }
       const tab=e.target.closest("[data-line-tab]");
       if(tab){activeLineTab=tab.dataset.lineTab;lineView="tabs";lineStickerPanelOpen=false;linePhotoPickerOpen=false;renderLine();return}
       const sticker=e.target.closest("[data-line-sticker]");
