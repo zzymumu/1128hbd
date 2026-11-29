@@ -1106,10 +1106,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       if(!partnerId&&lineState.confessionDecision!=="declined")eventHtml='<div class="line-relationship-event"><strong>告白事件已解鎖</strong><p>你們的關係已經走到新的階段。妳可以選擇和他在一起，也可以繼續當朋友。</p><button data-relationship-action="start-dating">接受他的心意，開始交往</button><button class="secondary" data-relationship-action="decline-confession">先維持朋友關係</button></div>';
       else if(partnerId)eventHtml='<div class="line-relationship-event"><strong>這條路線已經準備好了</strong><p>妳目前和'+lineEscape(partner.name)+'的關係尚未結束。若想發展這條路線，請先處理目前的關係。</p></div>';
       else eventHtml='<div class="line-relationship-event"><strong>目前先維持朋友關係</strong><p>妳已經選擇暫時不接受告白。之後若改變心意，可以再從關係選項中重新決定。</p><button data-relationship-action="start-dating">我想重新考慮，接受他的心意</button></div>';
-    }else if(partnerId&&partnerId!==character.id){
-      eventHtml='<div class="line-relationship-event"><strong>目前是朋友關係</strong><p>妳現在和'+lineEscape(partner.name)+'正在交往。這位朋友會尊重妳的關係，不會逼妳做選擇。</p></div>';
     }else if(status==="ex"){
       eventHtml='<div class="line-relationship-event"><strong>你們已經分手</strong><p>之前的聊天和共同回憶都會保留。妳仍然可以繼續和他聊天，但不會自動恢復戀愛關係。</p></div>';
+    }else if(partnerId&&partnerId!==character.id){
+      eventHtml='<div class="line-relationship-event"><strong>目前是朋友關係</strong><p>妳現在和'+lineEscape(partner.name)+'正在交往。這位朋友會尊重妳的關係，不會逼妳做選擇。</p></div>';
     }else{
       eventHtml='<div class="line-relationship-event"><strong>你們是朋友</strong><p>大家本來就是朋友。妳可以透過聊天和互動選項慢慢增加好感，關係不會自動跳級。</p></div>';
     }
