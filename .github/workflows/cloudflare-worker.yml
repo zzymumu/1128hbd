@@ -25,23 +25,6 @@ jobs:
         if: ${{ env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == '' }}
         run: echo "::notice::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in repository Actions secrets to enable automatic Worker deployment."
 
-      - name: Add a timeout guard to DeepSeek requests
-        run: |
-          node <<'NODE'
-          const fs = require("node:fs");
-          const file = "worker/index.js";
-          const source = fs.readFileSync(file, "utf8");
-          const target = 'fetch("https://api.deepseek.com/chat/completions", {';
-          const count = source.split(target).length - 1;
-          if (count === 0) {
-            throw new Error("Could not find the DeepSeek request call; refusing to deploy without a timeout guard.");
-          }
-          if (!source.includes("signal: AbortSignal.timeout(75000)")) {
-            fs.writeFileSync(file, source.replaceAll(target, target + "\n        signal: AbortSignal.timeout(75000),"));
-          }
-          console.log("Added 75-second timeout guard to " + count + " DeepSeek request(s).");
-          NODE
-
       - name: Deploy LINE AI Worker
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
         uses: cloudflare/wrangler-action@v3
@@ -49,14 +32,3 @@ jobs:
           apiToken: ${{ env.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy worker/index.js --name 1128hbd-line-ai --compatibility-date 2026-11-28
-      - name: Verify LINE AI Worker health
-        if: ${{ env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
-        run: |
-          for attempt in 1 2 3 4 5; do
-            if curl --fail --silent --show-error https://1128hbd-line-ai.332128272.workers.dev/health; then
-              exit 0
-            fi
-            sleep 3
-          done
-          echo "LINE AI Worker health check failed." >&2
-          exit 1
