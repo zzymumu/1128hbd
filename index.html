@@ -968,7 +968,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       const hasChats=saved.chats&&typeof saved.chats==="object";
       const chats={};
       LINE_CHARACTERS.forEach(character=>{
-        const raw=hasChats?saved.chats[character.id]:(character.id==="monster"?saved:{});
+        const raw=hasChats?saved.chats[character.id]:(character.id==="monster"?{...saved,affinity:80,relationshipStatus:"dating"}:{});
         chats[character.id]=lineNormalizeChatState(raw,character.id);
       });
       const validIds=LINE_CHARACTERS.map(item=>item.id);
