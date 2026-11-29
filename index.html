@@ -960,7 +960,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const used=Number.isFinite(savedUsed)?Math.min(50,Math.max(0,Math.floor(savedUsed))):stored.filter(m=>m.role==="user").length;
     const defaultAffinity=id==="monster"?80:20;
     const defaultStatus=id==="monster"?"dating":"friend";
-    return {remark:typeof saved.remark==="string"?saved.remark.slice(0,20):"",messages:messages.length?messages:lineDefaultMessages(id),used:Math.min(50,used),affinity:Math.max(0,Math.min(100,Math.round(Number.isFinite(Number(saved.affinity))?Number(saved.affinity):defaultAffinity))),relationshipStatus:["friend","dating","ex","married"].includes(saved.relationshipStatus)?saved.relationshipStatus:defaultStatus,marriageDecision:["accepted","declined","later"].includes(saved.marriageDecision)?saved.marriageDecision:"",confessionDecision:saved.confessionDecision==="declined"?"declined":""};
+    return {remark:typeof saved.remark==="string"?saved.remark.slice(0,20):"",messages:messages.length?messages:lineDefaultMessages(id),used:Math.min(50,used),affinity:Math.max(0,Math.min(100,Math.round(saved.affinity!==undefined&&saved.affinity!==null&&Number.isFinite(Number(saved.affinity))?Number(saved.affinity):defaultAffinity))),relationshipStatus:["friend","dating","ex","married"].includes(saved.relationshipStatus)?saved.relationshipStatus:defaultStatus,marriageDecision:["accepted","declined","later"].includes(saved.marriageDecision)?saved.marriageDecision:"",confessionDecision:saved.confessionDecision==="declined"?"declined":""};
   }
   function loadLineStore(){
     try{
