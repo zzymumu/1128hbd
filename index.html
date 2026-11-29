@@ -1105,14 +1105,21 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       if(list)list.scrollTop=list.scrollHeight;
     }
   }
-  function openLineChat(){
-    linePreviousTab=activeLineTab;lineView="chat";lineStickerPanelOpen=false;linePhotoPickerOpen=false;renderLine();
+  function openLineChat(characterId){
+    if(lineSending){showToast("訊息送出中，等一下再切換聊天室");return}
+    const nextId=LINE_CHARACTERS.some(item=>item.id===characterId)?characterId:lineActiveCharacterId;
+    saveLineState();
+    lineActiveCharacterId=nextId;lineState=lineStore.chats[nextId];lineStore.activeCharacterId=nextId;
+    linePreviousTab=activeLineTab;lineView="chat";lineStickerPanelOpen=false;lineChoicePanelOpen=false;linePhotoPickerOpen=false;saveLineState();renderLine();
   }
   function openLineProfile(){
     linePreviousTab=activeLineTab;lineView="profile";renderLine();
   }
   function openLineFriendProfile(){
-    lineFriendProfilePreviousView=lineView;lineView="friend-profile";lineStickerPanelOpen=false;linePhotoPickerOpen=false;renderLine();
+    lineFriendProfilePreviousView=lineView;lineView="friend-profile";lineStickerPanelOpen=false;lineChoicePanelOpen=false;linePhotoPickerOpen=false;renderLine();
+  }
+  function openLineRelationship(){
+    lineRelationshipPreviousView=lineView;lineView="relationship";lineChoicePanelOpen=false;lineStickerPanelOpen=false;linePhotoPickerOpen=false;renderLine();
   }
   function saveLineRemark(){
     const input=$("#lineRemarkInput");
@@ -1122,8 +1129,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     showToast(lineState.remark?"備註名稱已更新":"已恢復原本名稱");
   }
   function backLinePage(){
+    if(lineView==="relationship"){lineView=lineRelationshipPreviousView||"chat";renderLine();return}
     if(lineView==="friend-profile"){lineView=lineFriendProfilePreviousView||"chat";renderLine();return}
-    lineView="tabs";lineStickerPanelOpen=false;linePhotoPickerOpen=false;activeLineTab=linePreviousTab;renderLine();
+    lineView="tabs";lineStickerPanelOpen=false;lineChoicePanelOpen=false;linePhotoPickerOpen=false;activeLineTab=linePreviousTab;renderLine();
   }
   async function compressAvatar(file){
     if(!file||!file.type.startsWith("image/"))throw new Error("請選擇圖片檔案");
@@ -1168,27 +1176,73 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   async function sendLinePayload(payload){
     if(lineSending)return;
     const used=lineState.used;
-    if(used>=50){showToast("這次生日聊天的 50 則訊息機會已經用完");renderLine();return}
+    if(used>=50){showToast("這個聊天室的 50 則訊息機會已經用完");renderLine();return}
     const pending={...payload,role:"user",time:Date.now()};
-    linePendingMessage=pending;lineSending=true;lineStickerPanelOpen=false;linePhotoPickerOpen=false;renderLine();
+    linePendingMessage=pending;lineSending=true;lineStickerPanelOpen=false;lineChoicePanelOpen=false;linePhotoPickerOpen=false;renderLine();
     const messages=buildLineApiHistory().concat([{role:"user",content:lineApiContent(pending)}]);
     try{
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:messages,currentTime:getLineDeviceDateTime()})});
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:messages,currentTime:getLineDeviceDateTime(),characterId:lineActiveCharacterId,relationshipStatus:lineState.relationshipStatus,affinity:lineState.affinity,currentPartnerId:lineStore.currentPartnerId,relationshipAction:payload.relationshipAction||""})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
-      if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("溫尚翊還沒有回覆，請再試一次");
+      if(typeof data.reply!=="string"||!data.reply.trim())throw new Error(lineCharacter(lineActiveCharacterId).name+"還沒有回覆，請再試一次");
       const replyParts=splitAssistantReply(data.reply);
-      if(!replyParts.length)throw new Error("溫尚翊還沒有回覆，請再試一次");
+      if(!replyParts.length)throw new Error(lineCharacter(lineActiveCharacterId).name+"還沒有回覆，請再試一次");
       lineState.messages.push(pending);
       const now=Date.now();
       replyParts.forEach(part=>lineState.messages.push({role:"assistant",content:part,time:now}));
       lineState.messages=lineState.messages.slice(-100);
       const reportedUsed=Number(data.used);
       lineState.used=Number.isFinite(reportedUsed)&&reportedUsed>0?Math.min(50,reportedUsed):used+1;
+      const previousAffinity=lineState.affinity;
+      const delta=Math.max(0,Math.min(5,Math.round(Number(payload.affinityDelta)||0)));
+      if(delta)lineState.affinity=Math.min(100,lineState.affinity+delta);
+      if(payload.relationshipAction)applyLineRelationshipAction(payload.relationshipAction);
       saveLineState();linePendingMessage=null;lineSending=false;renderLine();
+      if(lineState.affinity>=100&&previousAffinity<100){
+        if(lineActiveCharacterId==="monster")showToast("怪獸好感度已達 100，結婚事件已解鎖 ♡");
+        else showToast(lineStore.currentPartnerId?"好感度已達 100，關係事件已準備好":"好感度已達 100，告白事件已解鎖 ♡");
+      }else if(delta){showToast("好感度 +"+delta+" ♡")}
     }catch(error){
       linePendingMessage=null;lineSending=false;renderLine();showToast(error.message||"連線暫時不穩定，請稍後再試");
     }
+  }
+  function applyLineRelationshipAction(action){
+    if(action==="breakup"){
+      lineState.relationshipStatus="ex";
+      if(lineStore.currentPartnerId===lineActiveCharacterId)lineStore.currentPartnerId=null;
+      lineState.marriageDecision="";
+      return;
+    }
+    if(action==="marry"&&lineActiveCharacterId==="monster"&&lineStore.currentPartnerId==="monster"){
+      lineState.relationshipStatus="married";lineState.marriageDecision="accepted";lineStore.currentPartnerId="monster";return;
+    }
+    if(action==="decline-marriage"){lineState.marriageDecision="declined";return}
+    if(action==="postpone-marriage"){lineState.marriageDecision="later";return}
+    if(action==="start-dating"){
+      if(lineStore.currentPartnerId&&lineStore.currentPartnerId!==lineActiveCharacterId)return;
+      lineState.relationshipStatus="dating";lineState.confessionDecision="";lineStore.currentPartnerId=lineActiveCharacterId;return;
+    }
+    if(action==="decline-confession"){lineState.confessionDecision="declined";return}
+  }
+  function sendLineChoice(index){
+    const choices=lineChoicesForCurrent(),choice=choices[Number(index)];
+    if(!choice)return;
+    sendLinePayload({type:"text",content:choice.message,affinityDelta:choice.delta});
+  }
+  function sendLineRelationshipAction(action){
+    const messages={
+      breakup:"我想跟你認真談一件事。我想跟你分手。",
+      marry:"我願意，我想跟你結婚。",
+      "decline-marriage":"我現在還不想結婚，但我想繼續跟你在一起。",
+      "postpone-marriage":"我想再多一點時間，好不好？",
+      "start-dating":"我願意跟你在一起。",
+      "decline-confession":"我很珍惜你，但我想先維持朋友關係。"
+    };
+    const content=messages[action];if(!content)return;
+    if(action==="start-dating"&&lineStore.currentPartnerId&&lineStore.currentPartnerId!==lineActiveCharacterId){showToast("請先處理目前的交往關係");return}
+    if(action==="breakup"&&lineStore.currentPartnerId!==lineActiveCharacterId){showToast("目前沒有和這位角色交往");return}
+    if(action==="marry"&&(lineActiveCharacterId!=="monster"||lineState.affinity<100)){showToast("結婚事件尚未解鎖");return}
+    sendLinePayload({type:"text",content:content,relationshipAction:action});
   }
   async function sendLineMessage(){
     const input=$("#lineMessageInput");
