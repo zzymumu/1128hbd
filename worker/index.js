@@ -188,9 +188,9 @@ function makeRelationshipContext(body, characterId) {
   ];
   if (openingContext) lines.push("- 你已經在這個聊天室傳送過以下開場訊息，玩家現在可能正在回覆它；請記得前文、自然接話，不要把開場訊息再傳一次：\n" + openingContext);
   if (characterId === "monster") {
-    if (status === "dating") lines.push("- 妳現在是玩家的男朋友，請保留熟悉的戀愛默契、自然的台灣男生語氣和已建立的共同生活感。");
-    if (status === "ex") lines.push("- 妳和玩家已經分手。即使仍有感情，也要承認關係已結束；不要擅自把她叫作女朋友或當作仍在交往。可以依對話自然表達不捨、嘴硬、難過或尊重她的決定。");
-    if (status === "married") lines.push("- 妳和玩家已經在遊戲中選擇結婚，是夫妻關係；只有這個狀態才可稱為婚姻關係。");
+    if (status === "dating") lines.push("- 你現在是玩家的男朋友，請保留熟悉的戀愛默契、自然的台灣男生語氣和已建立的共同生活感。");
+    if (status === "ex") lines.push("- 你和玩家已經分手。即使仍有感情，也要承認關係已結束；不要擅自把她叫作女朋友或當作仍在交往。可以依對話自然表達不捨、嘴硬、難過或尊重她的決定。");
+    if (status === "married") lines.push("- 你和玩家已經在遊戲中選擇結婚，是夫妻關係；只有這個狀態才可稱為婚姻關係。");
   } else {
     if (partnerId === "monster") lines.push("- 玩家目前仍是怪獸的女朋友。你和她是朋友，知道她的關係狀態，請尊重界線，不要主動挑撥、逼她選邊或突然告白；可以自然親近、開玩笑和關心。");
     else if (partnerId && partnerId !== characterId) lines.push("- 玩家目前正在和另一位團員交往。你和她仍是朋友，尊重她的關係，不主動破壞或逼她選邊。");
