@@ -955,7 +955,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   }
   function linePlayerAvatar(sizeClass){
     const cls=sizeClass||"";
-    return '<div class="line-avatar '+cls+(lineState.avatar?'':' player-empty')+'">'+(lineState.avatar?'<img src="'+lineState.avatar+'" alt="我的 LINE 頭像">':'<span>＋</span>')+'</div>';
+    return '<div class="line-avatar '+cls+(lineStore.avatar?'':' player-empty')+'">'+(lineStore.avatar?'<img src="'+lineStore.avatar+'" alt="我的 LINE 頭像">':'<span>＋</span>')+'</div>';
   }
   function lineTabsHtml(){
     return '<div class="line-tabs">'+[['home','主頁'],['chat','聊天'],['voom','VOOM'],['call','通話'],['wallet','錢包']].map(([id,label])=>'<button class="line-tab '+(activeLineTab===id?'active':'')+'" data-line-tab="'+id+'">'+lineIcons[id]+'<span>'+label+'</span></button>').join("")+'</div>';
@@ -963,19 +963,36 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function lineTop(title,actions){
     return '<div class="line-top"><h2>'+title+'</h2><div class="line-top-actions">'+(actions||"")+'</div></div>';
   }
-  function lineDisplayName(){return String(lineState.remark||"").trim()||"溫尚翊"}
-  function lineFriendRow(subtitle){
-    return '<button class="line-friend-row" data-line-action="open-chat"><img class="line-friend-avatar" src="'+LINE_AVATAR_URL+'" alt="溫尚翊"><span class="line-friend-copy"><span class="line-friend-name">'+lineEscape(lineDisplayName())+'</span><span class="line-friend-sub">'+lineEscape(subtitle||"傳送訊息，開始今天的聊天吧")+'</span></span><span style="color:#c4c7cc;font-size:22px">›</span></button>';
+  function lineCharacter(id){return LINE_CHARACTERS.find(item=>item.id===id)||LINE_CHARACTERS[0]}
+  function lineCharacterAvatar(id,className){
+    const character=lineCharacter(id),cls=className||"line-avatar-fallback";
+    if(character.avatar)return '<img class="'+cls+'" src="'+character.avatar+'" alt="'+lineEscape(character.name)+'">';
+    return '<span class="'+cls+' line-character-initial" style="background:'+character.color+'">'+lineEscape(character.initials)+'</span>';
+  }
+  function lineDisplayName(){const character=lineCharacter(lineActiveCharacterId);return String(lineState.remark||"").trim()||character.name}
+  function lineLastMessagePreview(id){
+    const state=lineStore.chats[id],last=state&&state.messages&&state.messages[state.messages.length-1];
+    if(!last)return "你們本來就是朋友，傳訊息聊聊吧";
+    if(last.type==="image")return last.role==="user"?"你傳送了照片":"照片";
+    if(last.type==="sticker")return last.role==="user"?"你傳送了貼圖":"貼圖";
+    return (last.role==="user"?"你：":"")+String(last.content||"").slice(0,48);
+  }
+  function lineFriendRow(character,subtitle){
+    const state=lineStore.chats[character.id],name=String(state.remark||"").trim()||character.name;
+    return '<button class="line-friend-row" data-line-character="'+character.id+'">'+lineCharacterAvatar(character.id,"line-friend-avatar")+'<span class="line-friend-copy"><span class="line-friend-name">'+lineEscape(name)+'</span><span class="line-friend-sub">'+lineEscape(subtitle||lineLastMessagePreview(character.id))+'</span></span><span class="line-friend-affinity">'+state.affinity+'</span><span style="color:#c4c7cc;font-size:22px">›</span></button>';
+  }
+  function lineStoryBanner(){
+    return '<div class="line-story-banner"><strong>你們本來就是朋友</strong><p>阿信、瑪莎、石頭和冠佑都知道妳正在和怪獸交往。大家是熟悉多年的朋友，今晚也約好一起聚聚。</p></div>';
   }
   function lineHomePage(){
+    const friends=LINE_CHARACTERS.map(character=>lineFriendRow(character,lineLastMessagePreview(character.id))).join("");
     return lineTop("好友",'<button data-toast="搜尋好友">'+lineIcons.search+'</button><button data-toast="新增好友">'+lineIcons.add+'</button><button data-toast="QR Code">'+lineIcons.qr+'</button>')+
-      '<div class="app-content"><div class="line-search">'+lineIcons.search+'<span>搜尋</span></div><div class="line-home-section"><div class="line-section-title">我的個人資料</div><button class="line-profile" data-line-action="open-profile">'+linePlayerAvatar()+'<span class="line-profile-copy"><span class="line-profile-name">我的個人資料</span><span class="line-profile-sub">'+(lineState.avatar?"編輯個人資料":"點擊設定你的 LINE 頭像")+'</span></span><span style="color:#c4c7cc;font-size:22px">›</span></button><div class="line-section-title" style="margin-top:22px">好友</div>'+lineFriendRow("生日快樂！今天想聊什麼？")+'<div class="line-section-title" style="margin-top:22px">服務</div><div class="line-row"><span class="line-row-icon">▦</span>貼圖小舖<span class="chev">›</span></div><div class="line-row"><span class="line-row-icon">♫</span>LINE MUSIC<span class="chev">›</span></div></div></div>'+lineTabsHtml();
+      '<div class="app-content"><div class="line-search">'+lineIcons.search+'<span>搜尋</span></div><div class="line-home-section"><div class="line-section-title">我的個人資料</div><button class="line-profile" data-line-action="open-profile">'+linePlayerAvatar()+'<span class="line-profile-copy"><span class="line-profile-name">我的個人資料</span><span class="line-profile-sub">'+(lineStore.avatar?"編輯個人資料":"點擊設定你的 LINE 頭像")+'</span></span><span style="color:#c4c7cc;font-size:22px">›</span></button><div class="line-section-title" style="margin-top:22px">好友 · 五月天</div>'+lineStoryBanner()+friends+'<div class="line-section-title" style="margin-top:22px">服務</div><div class="line-row"><span class="line-row-icon">▦</span>貼圖小舖<span class="chev">›</span></div><div class="line-row"><span class="line-row-icon">♫</span>LINE MUSIC<span class="chev">›</span></div></div></div>'+lineTabsHtml();
   }
   function lineChatListPage(){
-    const lastMessage=lineState.messages[lineState.messages.length-1];
-    const last=lineState.messages.length?(lastMessage.type==="image"?"照片":lastMessage.type==="sticker"?"貼圖":lastMessage.content):"還沒有訊息，傳一句生日快樂給他吧";
+    const friends=LINE_CHARACTERS.map(character=>lineFriendRow(character,lineLastMessagePreview(character.id))).join("");
     return lineTop("聊天",'<button data-toast="搜尋聊天">'+lineIcons.search+'</button><button data-toast="新增聊天">'+lineIcons.add+'</button>')+
-      '<div class="app-content"><div class="line-search">'+lineIcons.search+'<span>搜尋</span></div><div class="line-list">'+lineFriendRow(last)+'</div></div>'+lineTabsHtml();
+      '<div class="app-content"><div class="line-search">'+lineIcons.search+'<span>搜尋</span></div>'+lineStoryBanner()+'<div class="line-list">'+friends+'</div></div>'+lineTabsHtml();
   }
   function lineOtherTabPage(){
     if(activeLineTab==="voom")return lineTop("VOOM",'<button data-toast="搜尋動態">'+lineIcons.search+'</button>')+'<div class="app-content"><div class="line-empty"><div class="line-empty-icon">'+lineIcons.voom+'</div><strong>暫時沒有動態</strong><p>好友分享的近況會顯示在這裡</p></div></div>'+lineTabsHtml();
@@ -983,10 +1000,22 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     return lineTop("錢包",'<button data-toast="更多服務">•••</button>')+'<div class="app-content"><div class="line-empty"><div class="line-empty-icon">'+lineIcons.wallet+'</div><strong>LINE 錢包</strong><p>相關服務會顯示在這裡</p></div></div>'+lineTabsHtml();
   }
   function lineProfilePage(){
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">我的個人資料</span></div><div class="line-profile-page"><div class="line-profile-hero"><div class="line-profile-large">'+(lineState.avatar?'<img src="'+lineState.avatar+'" alt="我的頭像">':'＋')+'</div><button class="line-profile-edit" data-line-action="pick-avatar">設定／更換大頭貼</button><div class="line-profile-caption">頭像只會儲存在這台裝置的瀏覽器</div></div><div class="line-profile-settings"><div class="line-profile-setting">顯示名稱 <span>我的個人資料</span></div><div class="line-profile-setting">個人狀態 <span>設定狀態訊息</span></div></div><input id="lineAvatarInput" type="file" accept="image/*" hidden></div>';
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">我的個人資料</span></div><div class="line-profile-page"><div class="line-profile-hero"><div class="line-profile-large">'+(lineStore.avatar?'<img src="'+lineStore.avatar+'" alt="我的頭像">':'＋')+'</div><button class="line-profile-edit" data-line-action="pick-avatar">設定／更換大頭貼</button><div class="line-profile-caption">頭像只會儲存在這台裝置的瀏覽器</div></div><div class="line-profile-settings"><div class="line-profile-setting">顯示名稱 <span>我的個人資料</span></div><div class="line-profile-setting">個人狀態 <span>設定狀態訊息</span></div></div><input id="lineAvatarInput" type="file" accept="image/*" hidden></div>';
+  }
+  function lineRelationshipStage(id){
+    const state=lineStore.chats[id],status=state.relationshipStatus,partner=lineStore.currentPartnerId;
+    if(status==="married")return "已結婚";
+    if(status==="dating"&&partner===id)return "正在交往";
+    if(status==="ex")return "曾經交往";
+    if(partner&&partner!==id)return "朋友";
+    if(state.affinity>=80)return "曖昧升溫";
+    if(state.affinity>=60)return "特別在意";
+    if(state.affinity>=40)return "熟悉的朋友";
+    return "朋友";
   }
   function lineFriendProfilePage(){
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero"><div class="line-profile-large"><img src="'+LINE_AVATAR_URL+'" alt="溫尚翊"></div><div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div><div class="line-profile-caption">LINE 名稱：溫尚翊</div></div><form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變溫尚翊的角色身份或聊天記憶。留空後儲存即可恢復原名稱。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
+    const character=lineCharacter(lineActiveCharacterId);
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero"><div class="line-profile-large">'+lineCharacterAvatar(character.id,"line-profile-character-avatar")+'</div><div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div><div class="line-profile-caption">LINE 名稱：'+lineEscape(character.name)+' · '+lineEscape(character.role)+'</div><div class="line-profile-caption">目前關係：'+lineEscape(lineRelationshipStage(character.id))+' · 好感度 '+lineState.affinity+'/100</div><button class="line-profile-edit" data-line-action="open-relationship">查看關係進度與選擇</button></div><form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變角色身份或聊天記憶。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
   }
   function lineMessageTime(value){
     return new Intl.DateTimeFormat("zh-TW",{hour:"numeric",minute:"2-digit",hourCycle:"h23"}).format(new Date(value||Date.now()));
@@ -995,7 +1024,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const mine=message.role==="user";
     const meta=lineMessageTime(message.time);
     const avatar=mine
-      ? (lineState.avatar?'<img class="line-message-avatar" src="'+lineState.avatar+'" alt="我的頭像">':'<span class="line-message-avatar line-message-avatar-placeholder">我</span>')
+      ? (lineStore.avatar?'<img class="line-message-avatar" src="'+lineStore.avatar+'" alt="我的頭像">':'<span class="line-message-avatar line-message-avatar-placeholder">我</span>')
       : '<img class="line-message-avatar" src="'+LINE_AVATAR_URL+'" alt="溫尚翊">';
     let bubbleClass="",bubbleContent="";
     if(message.type==="image"&&message.imageData){
@@ -1080,7 +1109,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   async function handleLineAvatar(file){
     if(!file)return;
     try{
-      lineState.avatar=await compressAvatar(file);saveLineState();renderLine();showToast("LINE 頭像已更新");
+      lineStore.avatar=await compressAvatar(file);saveLineState();renderLine();showToast("LINE 頭像已更新");
     }catch(error){showToast(error.message||"頭像設定失敗")}
   }
   function getLineDeviceDateTime(){
