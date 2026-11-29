@@ -1222,7 +1222,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     linePendingMessage=pending;lineSending=true;lineStickerPanelOpen=false;lineChoicePanelOpen=false;linePhotoPickerOpen=false;renderLine();
     const messages=buildLineApiHistory().concat([{role:"user",content:lineApiContent(pending)}]);
     try{
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:messages,currentTime:getLineDeviceDateTime(),characterId:lineActiveCharacterId,relationshipStatus:lineState.relationshipStatus,affinity:lineState.affinity,currentPartnerId:lineStore.currentPartnerId,relationshipAction:payload.relationshipAction||""})});
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:messages,currentTime:getLineDeviceDateTime(),characterId:lineActiveCharacterId,relationshipStatus:lineState.relationshipStatus,affinity:lineState.affinity,currentPartnerId:lineStore.currentPartnerId,relationshipAction:payload.relationshipAction||"",isOpeningConversation:lineState.messages.length>0&&lineState.messages.every(message=>message.opening===true)})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error(lineCharacter(lineActiveCharacterId).name+"還沒有回覆，請再試一次");
