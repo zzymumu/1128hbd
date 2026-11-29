@@ -210,7 +210,6 @@ function removeSelfNameVocatives(value, characterId) {
 
 const GULUGULU_TTS_URL = "https://fuwafuwa.cc/v1/tts";
 const GULUGULU_VOICES_URL = "https://fuwafuwa.cc/v1/voices";
-const DEFAULT_MONSTER_VOICE_ID = "ca8fb681ce2040958c15ede5eef86177";
 
 function latestUserText(messages) {
   const last = Array.isArray(messages) ? messages[messages.length - 1] : null;
@@ -225,8 +224,10 @@ function latestUserText(messages) {
 function isExplicitVoiceRequest(value) {
   const text = String(value || "").trim().toLowerCase();
   if (!text) return false;
-  if (/(?:不要|不用|別|别|不想|先不要|先別|先别).{0,6}(?:語音|语音|錄音|录音)|(?:語音|语音).{0,5}(?:不用|不要|別|别)/i.test(text)) return false;
-  return /(?:發|发|傳|传|錄|录|用|講|讲|說|说|回覆|回复).{0,8}(?:語音|语音)|(?:語音|语音).{0,10}(?:給我|给我|聽|听|講|讲|說|说|回覆|回复|來一條|来一条|可以嗎|可以吗)|(?:不要|別|别).{0,3}打字|voice (?:message|note)|send (?:me )?a voice/i.test(text);
+  // Only treat clear requests to avoid voice as opt-outs. "不要打字，改用語音"
+  // is a positive voice request and must not be mistaken for "不要語音".
+  if (/(?:不要|不用|先不要|別|别|先別|先别).{0,5}(?:發|发|傳|传|收|聽|听)?\s*(?:語音|语音|錄音|录音)|(?:語音|语音).{0,5}(?:不用|不要|別|别)/i.test(text)) return false;
+  return /(?:發|发|傳|传|錄|录|用|講|讲|說|说|回覆|回复).{0,12}(?:語音|语音|錄音|录音)|(?:語音|语音).{0,16}(?:給我|给我|聽|听|講|讲|說|说|回覆|回复|來一條|来一条|可以嗎|可以吗)|(?:不要|別|别).{0,3}打字|voice (?:message|note)|send (?:me )?a voice/i.test(text);
 }
 
 function requestedVoiceCount(value) {
@@ -260,6 +261,7 @@ function bytesToBase64(bytes) {
 
 async function generateGuluGuluVoice(text, env) {
   if (!env.GULUGULU_API_KEY) throw new Error("語音服務尚未設定 API Key");
+  if (!env.GULUGULU_VOICE_ID || !String(env.GULUGULU_VOICE_ID).trim()) throw new Error("尚未設定妳自己的語音模型 ID");
   const upstream = await fetch(GULUGULU_TTS_URL, {
     method: "POST",
     headers: {
@@ -268,7 +270,7 @@ async function generateGuluGuluVoice(text, env) {
     },
     body: JSON.stringify({
       text: String(text || "").slice(0, 6000),
-      reference_id: DEFAULT_MONSTER_VOICE_ID,
+      reference_id: String(env.GULUGULU_VOICE_ID).trim(),
       speed: 1.0,
       format: "mp3"
     })
