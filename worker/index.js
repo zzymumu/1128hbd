@@ -173,6 +173,7 @@ function makeRelationshipContext(body, characterId) {
   const names = { monster: "溫尚翊（怪獸）", ashin: "陳信宏（阿信）", masa: "蔡昇晏（瑪莎）", stone: "石錦航（石頭）", kuanyou: "劉冠佑（冠佑）" };
   const status = getSafeRelationshipStatus(body.relationshipStatus);
   const partnerId = getSafePartnerId(body.currentPartnerId);
+  const partnerStatus = getSafeRelationshipStatus(body.currentPartnerStatus);
   const affinity = Math.max(0, Math.min(100, Math.round(Number(body.affinity) || 0)));
   const partnerName = partnerId ? names[partnerId] : "";
   const statusLabel = status === "married" ? "已婚" : status === "dating" ? "正在交往" : status === "ex" ? "前任／已分手" : "朋友";
@@ -192,7 +193,8 @@ function makeRelationshipContext(body, characterId) {
     if (status === "ex") lines.push("- 你和玩家已經分手。即使仍有感情，也要承認關係已結束；不要擅自把她叫作女朋友或當作仍在交往。可以依對話自然表達不捨、嘴硬、難過或尊重她的決定。");
     if (status === "married") lines.push("- 你和玩家已經在遊戲中選擇結婚，是夫妻關係；只有這個狀態才可稱為婚姻關係。");
   } else {
-    if (partnerId === "monster") lines.push("- 玩家目前仍是怪獸的女朋友。你和她是朋友，知道她的關係狀態，請尊重界線，不要主動挑撥、逼她選邊或突然告白；可以自然親近、開玩笑和關心。");
+    if (partnerId === "monster" && partnerStatus === "married") lines.push("- 玩家目前已經和怪獸結婚。你和她是朋友，知道她的婚姻關係，請尊重界線，不要主動挑撥、逼她選邊或突然告白；可以自然親近、開玩笑和關心。");
+    else if (partnerId === "monster") lines.push("- 玩家目前仍是怪獸的女朋友。你和她是朋友，知道她的關係狀態，請尊重界線，不要主動挑撥、逼她選邊或突然告白；可以自然親近、開玩笑和關心。");
     else if (partnerId && partnerId !== characterId) lines.push("- 玩家目前正在和另一位團員交往。你和她仍是朋友，尊重她的關係，不主動破壞或逼她選邊。");
     else if (!partnerId) lines.push("- 玩家目前單身。你們本來就是朋友，可以依照好感度與相處逐步發展更親近的感情，但不能突然跳級告白或自動成為戀人。");
     else if (partnerId === characterId && status === "dating") lines.push("- 玩家目前是你的女朋友，你們已經交往。自然親近，不需要重新培養關係。");
