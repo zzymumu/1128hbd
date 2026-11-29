@@ -1997,7 +1997,13 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     }
     if(activeApp==="line"){
       const tab=e.target.closest("[data-line-tab]");
-      if(tab){activeLineTab=tab.dataset.lineTab;lineView="tabs";lineStickerPanelOpen=false;linePhotoPickerOpen=false;renderLine();return}
+      if(tab){activeLineTab=tab.dataset.lineTab;lineView="tabs";lineStickerPanelOpen=false;lineChoicePanelOpen=false;linePhotoPickerOpen=false;renderLine();return}
+      const contact=e.target.closest("[data-line-character]");
+      if(contact){openLineChat(contact.dataset.lineCharacter);return}
+      const choice=e.target.closest("[data-line-choice]");
+      if(choice){sendLineChoice(choice.dataset.lineChoice);return}
+      const relationshipAction=e.target.closest("[data-relationship-action]");
+      if(relationshipAction){sendLineRelationshipAction(relationshipAction.dataset.relationshipAction);return}
       const sticker=e.target.closest("[data-line-sticker]");
       if(sticker){sendLineSticker(LINE_STICKERS.find(item=>item.id===sticker.dataset.lineSticker));return}
       const albumPhoto=e.target.closest("[data-line-photo-id]");
@@ -2005,20 +2011,22 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       const action=e.target.closest("[data-line-action]");
       if(action){
         const name=action.dataset.lineAction;
-        if(name==="open-chat"){openLineChat();return}
+        if(name==="open-chat"){openLineChat("monster");return}
         if(name==="open-profile"){openLineProfile();return}
         if(name==="open-friend-profile"){openLineFriendProfile();return}
+        if(name==="open-relationship"){openLineRelationship();return}
+        if(name==="toggle-choices"){lineChoicePanelOpen=!lineChoicePanelOpen;lineStickerPanelOpen=false;linePhotoPickerOpen=false;renderLine();return}
         if(name==="back"){backLinePage();return}
         if(name==="pick-avatar"){$("#lineAvatarInput")?.click();return}
-        if(name==="toggle-stickers"){linePhotoPickerOpen=false;lineStickerPanelOpen=!lineStickerPanelOpen;renderLine();return}
-        if(name==="pick-photo"){lineStickerPanelOpen=false;openLinePhotoPicker();return}
+        if(name==="toggle-stickers"){linePhotoPickerOpen=false;lineChoicePanelOpen=false;lineStickerPanelOpen=!lineStickerPanelOpen;renderLine();return}
+        if(name==="pick-photo"){lineStickerPanelOpen=false;lineChoicePanelOpen=false;openLinePhotoPicker();return}
         if(name==="close-photo-picker"){linePhotoPickerOpen=false;revokePhotoUrls(linePhotoPickerUrls);renderLine();return}
         if(name==="pick-device-photo"){$("#linePhotoInput")?.click();return}
         if(name==="confirm-send-image"){confirmLinePhotoSend();return}
         if(name==="cancel-send-image"){closeLinePhotoPreview();return}
       }
     }
-    const t=e.target.closest("[data-toast]");if(t)showToast(t.dataset.toast+"功能即將開放");
+        const t=e.target.closest("[data-toast]");if(t)showToast(t.dataset.toast+"功能即將開放");
   });
   appWindow.addEventListener("change",e=>{
     if(e.target&&e.target.id==="photosInput"){handlePhotoFiles(e.target.files);e.target.value="";return}
