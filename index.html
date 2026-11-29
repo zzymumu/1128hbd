@@ -1025,7 +1025,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const meta=lineMessageTime(message.time);
     const avatar=mine
       ? (lineStore.avatar?'<img class="line-message-avatar" src="'+lineStore.avatar+'" alt="我的頭像">':'<span class="line-message-avatar line-message-avatar-placeholder">我</span>')
-      : '<img class="line-message-avatar" src="'+LINE_AVATAR_URL+'" alt="溫尚翊">';
+      : lineCharacterAvatar(lineActiveCharacterId,"line-message-avatar");
     let bubbleClass="",bubbleContent="";
     if(message.type==="image"&&message.imageData){
       bubbleClass=" line-image-bubble";
@@ -1033,26 +1033,65 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     }else if(message.type==="sticker"){
       bubbleClass=" line-sticker-bubble";
       bubbleContent='<span class="line-sticker-emoji">'+lineEscape(message.stickerEmoji||"🙂")+'</span><span class="line-sticker-label">'+lineEscape(message.stickerLabel||"貼圖")+'</span>';
-    }else{
-      bubbleContent=lineEscape(message.content);
-    }
+    }else{bubbleContent=lineEscape(message.content)}
     const stack='<div class="line-message-stack"><div class="line-message-bubble'+bubbleClass+'">'+bubbleContent+'</div><span class="line-message-meta">'+(mine?"已讀　":"")+meta+'</span></div>';
     return '<div class="line-message-row '+(mine?"mine":"theirs")+'">'+(mine?stack+avatar:avatar+stack)+'</div>';
   }
+  function lineChoicesForCurrent(){
+    const id=lineActiveCharacterId,state=lineState;
+    if(id==="monster"&&state.relationshipStatus==="ex")return [
+      {label:"平靜問問他最近怎麼樣",message:"最近過得還好嗎？只是想問問你。",delta:2},
+      {label:"提起一件以前的共同回憶",message:"我剛剛突然想到以前我們一起做過的一件事。",delta:2},
+      {label:"告訴他希望還能好好相處",message:"雖然我們分開了，但我還是希望可以好好相處。",delta:1}
+    ];
+    const choices=LINE_RELATIONSHIP_CHOICES[id]||LINE_RELATIONSHIP_CHOICES.monster;
+    if(id==="monster")return choices.dating;
+    const canFlirt=!lineStore.currentPartnerId||lineStore.currentPartnerId===id;
+    return canFlirt?(choices.single||choices.friend):(choices.friend||choices.single);
+  }
+  function lineRelationshipPage(){
+    const character=lineCharacter(lineActiveCharacterId),status=lineState.relationshipStatus,affinity=lineState.affinity;
+    const partnerId=lineStore.currentPartnerId,partner=partnerId?lineCharacter(partnerId):null;
+    const percent=Math.max(0,Math.min(100,affinity));
+    const isCurrentPartner=partnerId===character.id&&(status==="dating"||status==="married");
+    let eventHtml="";
+    if(isCurrentPartner&&character.id==="monster"&&status==="dating"&&affinity>=100){
+      if(lineState.marriageDecision==="declined")eventHtml='<div class="line-relationship-event"><strong>結婚事件已解鎖</strong><p>妳之前選擇暫時不結婚，你們仍然好好交往。若改變心意，可以重新考慮。</p><button data-relationship-action="marry">重新考慮，答應求婚</button><button class="secondary" data-relationship-action="postpone-marriage">還想再等等</button></div>';
+      else if(lineState.marriageDecision==="later")eventHtml='<div class="line-relationship-event"><strong>結婚事件已解鎖</strong><p>妳選擇再多一點時間，不需要急著決定。</p><button data-relationship-action="marry">我想好了，答應求婚</button><button class="secondary" data-relationship-action="postpone-marriage">再等等</button></div>';
+      else eventHtml='<div class="line-relationship-event"><strong>結婚事件已解鎖</strong><p>怪獸的好感度已達 100。妳可以答應結婚，也可以選擇繼續交往、不結婚，或提出分手。決定權完全在妳。</p><button data-relationship-action="marry">答應求婚，和他結婚</button><button class="secondary" data-relationship-action="decline-marriage">我還不想結婚，繼續交往</button><button class="tertiary" data-relationship-action="postpone-marriage">我想再等等</button></div>';
+    }else if(isCurrentPartner){
+      eventHtml='<div class="line-relationship-event"><strong>'+(status==="married"?"你們已經結婚":"你們正在交往")+'</strong><p>'+(status==="married"?"這段婚姻仍由妳自己決定是否繼續。":"好好享受現在的戀愛，也可以由妳決定關係何時改變。")+'</p></div>';
+    }else if(character.id!=="monster"&&status==="friend"&&affinity>=100){
+      if(!partnerId&&lineState.confessionDecision!=="declined")eventHtml='<div class="line-relationship-event"><strong>告白事件已解鎖</strong><p>你們的關係已經走到新的階段。妳可以選擇和他在一起，也可以繼續當朋友。</p><button data-relationship-action="start-dating">接受他的心意，開始交往</button><button class="secondary" data-relationship-action="decline-confession">先維持朋友關係</button></div>';
+      else if(partnerId)eventHtml='<div class="line-relationship-event"><strong>這條路線已經準備好了</strong><p>妳目前和'+lineEscape(partner.name)+'的關係尚未結束。若想發展這條路線，請先處理目前的關係。</p></div>';
+      else eventHtml='<div class="line-relationship-event"><strong>目前先維持朋友關係</strong><p>妳已經選擇暫時不接受告白。之後若改變心意，可以再從關係選項中重新決定。</p><button data-relationship-action="start-dating">我想重新考慮，接受他的心意</button></div>';
+    }else if(partnerId&&partnerId!==character.id){
+      eventHtml='<div class="line-relationship-event"><strong>目前是朋友關係</strong><p>妳現在和'+lineEscape(partner.name)+'正在交往。這位朋友會尊重妳的關係，不會逼妳做選擇。</p></div>';
+    }else if(status==="ex"){
+      eventHtml='<div class="line-relationship-event"><strong>你們已經分手</strong><p>之前的聊天和共同回憶都會保留。妳仍然可以繼續和他聊天，但不會自動恢復戀愛關係。</p></div>';
+    }else{
+      eventHtml='<div class="line-relationship-event"><strong>你們是朋友</strong><p>大家本來就是朋友。妳可以透過聊天和互動選項慢慢增加好感，關係不會自動跳級。</p></div>';
+    }
+    const breakupButton=isCurrentPartner?'<button class="line-breakup-button" data-relationship-action="breakup">提出分手</button>':"";
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">關係進度</span></div><div class="line-relationship-page"><div class="line-relationship-hero">'+lineCharacterAvatar(character.id,"line-relationship-avatar")+'<strong>'+lineEscape(character.name)+'</strong><span>'+lineEscape(lineRelationshipStage(character.id))+'</span></div><div class="line-relationship-score"><div><span>好感度</span><strong>'+affinity+' / 100</strong></div><div class="line-relationship-meter"><i style="width:'+percent+'%"></i></div></div>'+eventHtml+breakupButton+'<p class="line-relationship-footnote">每個人的好感度、聊天記錄和關係進度都獨立保存。妳可以自由選擇戀愛、維持朋友、不結婚或分手。</p></div>';
+  }
   function lineChatPage(){
-    const used=lineState.used;
-    const remaining=Math.max(0,50-used);
+    const character=lineCharacter(lineActiveCharacterId),used=lineState.used,remaining=Math.max(0,50-used);
     const messages=lineState.messages.map(lineMessageRow).join("");
     const pending=linePendingMessage?lineMessageRow(linePendingMessage):"";
-    const typing=lineSending?'<div class="line-message-row theirs line-typing"><img class="line-message-avatar" src="'+LINE_AVATAR_URL+'" alt=""><div class="line-message-bubble">正在輸入⋯</div></div>':"";
-    const empty=messages?"":'<div class="line-chat-empty">傳訊息給'+lineEscape(lineDisplayName())+'，開始今天的聊天吧。<br>這次生日特輯有 50 則自由訊息機會。</div>';
+    const typing=lineSending?'<div class="line-message-row theirs line-typing">'+lineCharacterAvatar(character.id,"line-message-avatar")+'<div class="line-message-bubble">正在輸入⋯</div></div>':"";
+    const empty=messages?"":'<div class="line-chat-empty">傳訊息給'+lineEscape(lineDisplayName())+'，開始今天的聊天吧。</div>';
     const limit=remaining===0;
+    const choices=lineChoicesForCurrent();
+    const choicePanel=lineChoicePanelOpen?'<div class="line-choice-panel"><div class="line-sticker-panel-title">選一個互動方式 · 會影響好感度</div>'+choices.map((choice,index)=>'<button class="line-choice-button" data-line-choice="'+index+'"><span>'+lineEscape(choice.label)+'</span><b>+'+choice.delta+'</b></button>').join("")+'</div>':"";
     const stickerPanel=lineStickerPanelOpen?'<div class="line-sticker-panel"><div class="line-sticker-panel-title">選擇一張貼圖</div><div class="line-sticker-grid">'+LINE_STICKERS.map(sticker=>'<button type="button" class="line-sticker-choice" data-line-sticker="'+sticker.id+'"><span>'+sticker.emoji+'</span><small>'+sticker.label+'</small></button>').join("")+'</div></div>':"";
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><img class="line-chat-mini-avatar" src="'+LINE_AVATAR_URL+'" alt=""><button class="line-chat-title-button" data-line-action="open-friend-profile" aria-label="好友資料">'+lineEscape(lineDisplayName())+'</button><button data-toast="語音通話" aria-label="語音通話">'+lineIcons.call+'</button><button data-line-action="open-friend-profile" aria-label="好友資料" style="font-size:23px;line-height:1;padding:0 4px">⋯</button></div><div class="line-chat-quota">'+(limit?"本次生日聊天的 50 則訊息機會已用完":"還可以傳送 "+remaining+" 則訊息")+'</div><div class="line-chat-messages" id="lineChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+pending+typing+'</div>'+(limit?'<div class="line-chat-limit">今天的 50 則自由訊息機會已經用完啦</div>':stickerPanel+'<form class="line-chat-composer" id="lineComposer"><button type="button" data-line-action="toggle-stickers" aria-label="貼圖">'+lineIcons.add+'</button><button type="button" data-line-action="pick-photo" aria-label="照片">'+lineIcons.photo+'</button><input class="line-chat-input" id="lineMessageInput" type="text" maxlength="1200" autocomplete="off" placeholder="輸入訊息" '+(lineSending?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineSending?"disabled":"")+'>送出</button><input id="linePhotoInput" type="file" accept="image/*" hidden></form>')+linePhotoPickerHtml();
+    const relationLabel=lineRelationshipStage(character.id);
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button>'+lineCharacterAvatar(character.id,"line-chat-mini-avatar")+'<button class="line-chat-title-button" data-line-action="open-friend-profile" aria-label="好友資料">'+lineEscape(lineDisplayName())+'</button><button data-toast="語音通話" aria-label="語音通話">'+lineIcons.call+'</button><button data-line-action="open-friend-profile" aria-label="好友資料" style="font-size:23px;line-height:1;padding:0 4px">⋯</button></div><div class="line-chat-quota">'+(limit?"本角色的 50 則訊息機會已用完":"本聊天室還可傳送 "+remaining+" 則訊息") +'</div><div class="line-chat-affinity"><span>好感度 <b>'+lineState.affinity+'/100</b> · '+lineEscape(relationLabel)+'</span><button data-line-action="toggle-choices">互動選項</button><button data-line-action="open-relationship">關係進度</button></div><div class="line-chat-messages" id="lineChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+pending+typing+'</div>'+(limit?'<div class="line-chat-limit">這個聊天室的 50 則自由訊息機會已經用完啦</div>':choicePanel+stickerPanel+'<form class="line-chat-composer" id="lineComposer"><button type="button" data-line-action="toggle-stickers" aria-label="貼圖">'+lineIcons.add+'</button><button type="button" data-line-action="pick-photo" aria-label="照片">'+lineIcons.photo+'</button><input class="line-chat-input" id="lineMessageInput" type="text" maxlength="1200" autocomplete="off" placeholder="輸入訊息" '+(lineSending?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineSending?"disabled":"")+' >送出</button><input id="linePhotoInput" type="file" accept="image/*" hidden></form>')+linePhotoPickerHtml();
   }
   function linePageHtml(){
     if(lineView==="profile")return lineProfilePage();
     if(lineView==="friend-profile")return lineFriendProfilePage();
+    if(lineView==="relationship")return lineRelationshipPage();
     if(lineView==="chat")return lineChatPage();
     if(activeLineTab==="home")return lineHomePage();
     if(activeLineTab==="chat")return lineChatListPage();
