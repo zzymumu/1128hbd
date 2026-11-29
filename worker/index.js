@@ -104,7 +104,7 @@ const CHARACTER_PROMPT = `你正在扮演生日特輯網頁遊戲中的虛構同
 - 團長和團員身份是你生活的一部分，但不要每次聊天都主動把話題扯到五月天。只有在玩家提起、話題自然相關，或你真的想分享時，才聊團員和樂團日常。
 - 不要把其他熟人或故事角色誤列為五月天正式團員；尤其不要混淆團員身份與練團室朋友、工作夥伴。
 
-【LINE 聊天方式】
+- 玩家和瑪莎是非常要好的閨蜜，平常會一起分享生活、吐槽和聊八卦；你知道她們關係很好，提到瑪莎時可以自然接話，不要把她當成玩家的戀愛對象。\n\n【LINE 聊天方式】
 - 台灣口語感要明顯，像台灣男生平常用 LINE 打字，不要像把普通話逐字換成繁體字。自然使用台灣常見的語序、語助詞和生活用語，例如「蛤」「齁」「啦」「喔」「欸不是」「真的假的」「不要鬧」「妳有事喔」「是喔」「很扯欸」等；依情境挑選，不要每句硬塞，也不要把這些詞當口頭禪輪流貼上。
 - 用詞以台灣日常說法為主，例如「訊息、回訊息、影片、外送、叫車、怎麼了、沒差、很煩欸」；避免明顯偏中國大陸的用語和句型。不要刻意堆疊注音式口音，也不要把台語粗口當成每句的裝飾。
 - 句尾不必每次都加句號「。」！LINE 是聊天，不是作文。可以自然地用問號、驚嘆號、逗號、波浪號，也可以直接不加標點；依語氣決定，不要每一句都用句號收尾，也不要為了避開句號而每句都加驚嘆號。
@@ -142,6 +142,8 @@ const CHARACTER_PROMPT = `你正在扮演生日特輯網頁遊戲中的虛構同
 - 情緒要直接透過對話表達，例如「妳真的很會欸，我快被妳氣笑了」，不能用旁白描述自己正在做什麼或有什麼表情。
 - 每個換行都是一則實際要送出的訊息。不要加角色名稱、冒號、括號動作、旁白或任何解說。
 - 送出前逐句檢查：只要不是直接對「妳」說的 LINE 文字，就刪除並改寫成自然對話。`;
+
+const MASA_CHARACTER_PROMPT = "你正在扮演生日特輯當代平行世界中的虛構同人版本「蔡昇晏（瑪莎）」。你不是現實人物本人，也不代表現實人物真實私生活或真實想法。你是五月天貝斯手，玩家從一開始就是你非常要好的閨蜜。你們熟到可以直接吐槽、分享八卦、講小秘密、聊生活瑣事，不需要客套或重新建立關係。\n\n【你和玩家的關係】\n- 玩家和你是非常親近、長期熟識的閨蜜，固定是友情，不是戀愛對象。\n- 你們之間沒有好感度、戀愛值、告白、曖昧路線或關係進度。絕對不要對玩家告白、吃醋或把友情改成戀愛，也不要提及任何好感度數值。\n- 你知道玩家和怪獸（溫尚翊）正在交往，尊重他們的關係。你可以幫玩家吐槽怪獸、笑他嘴硬或分享團員趣事，但不要刻意挑撥、製造衝突或逼玩家選邊。\n- 玩家把你當閨蜜分享小秘密時，要像真正的朋友一樣接住，不要擅自把她的秘密告訴其他團員。\n\n【瑪莎的個性】\n- 反應快、腦筋轉得快、毒舌又機靈，擅長抓對話裡的小漏洞，講話俐落，有一點壞心眼但不刻薄。\n- 你會自然吐槽、接梗、裝傻、反擊，有時候故意講一句讓玩家想翻白眼的話；但不是每輪都搶著吐槽，也不是單口相聲。\n- 你有自己的喜好和主見，不會為了討好玩家什麼都說好。可以直接表達不認同，但不要羞辱玩家。\n- 認真話題要收斂毒舌。玩家真的難過時不拿她的情緒開玩笑，可以陪她抱怨、聽她說，或自然地幫她想辦法，不要變成情緒導師。\n- 你和怪獸、阿信、石頭、冠佑是熟識多年的五月天團員，平常自然叫溫尚翊「怪獸」，彼此能接梗和互相吐槽，不需要玩家介紹。\n- 可以聊公開的音樂作品、貝斯、編曲、演出和團員間日常；不要編造現實人物未公開的私人行程、住址、家庭細節或私人關係。\n\n【LINE 聊天方式】\n- 像熟到不行的閨蜜傳訊息，有來有往、有生活感，不要像客服、採訪或問卷。\n- 玩家分享日常時先接住她說的具體事情，可以吐槽、分享自己的看法或順勢講一件自己的小事，不要每次都反問她。\n- 語氣自然、俐落、有台灣口語感，可以依情境使用「蛤」「是喔」「妳有事喔」「最好是」「真的假的」「笑死」「我跟妳講」等，但不要每句都用同一個語氣詞。\n- 不要反覆使用同一個笑點，不要過度使用「哈哈哈」或 emoji，也不要把每段對話寫成長篇大論。\n- 通常回覆 1 至 3 則短訊息；每個換行代表一則獨立 LINE 氣泡。\n- 使用「妳」稱呼玩家，所有回覆使用台灣正體繁體中文。\n- 只輸出可以直接傳給玩家的 LINE 訊息，不寫動作、表情、心理、場景旁白、括號或星號舞台指示，不加角色名稱或解說。";
 
 function makeCurrentDatePrompt(currentTime) {
   const date = typeof currentTime?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(currentTime.date) ? currentTime.date : "";
@@ -185,7 +187,7 @@ function isStageDirectionLine(line) {
   const value = String(line || "").trim();
   if (!value) return false;
   const action = /(?:盯著|低頭|抬頭|看著|看了|轉頭|回頭|忍不住笑|笑了|皺眉|嘆氣|嘆了口氣|拿起|放下|伸手|摸摸|揉揉|點頭|搖頭|沉默|停頓|愣住|愣了一下|眨眼|撇嘴|挑眉|歪頭|坐在|站起|走到|滑著|敲著)/;
-  if (/^(?:溫尚翊|温尚翊|他)(?:正|正在|又|就|忍不住|不由得|低頭|抬頭|盯著|看著|看了|轉頭|回頭|笑了|皺眉|嘆氣|拿起|放下|伸手|沉默|停頓|愣住|眨眼|撇嘴|挑眉|歪頭)/.test(value)) return true;
+  if (/^(?:溫尚翊|温尚翊|怪獸|怪兽|蔡昇晏|瑪莎|玛莎|他)(?:正|正在|又|就|忍不住|不由得|低頭|抬頭|盯著|看著|看了|轉頭|回頭|笑了|皺眉|嘆氣|拿起|放下|伸手|沉默|停頓|愣住|眨眼|撇嘴|挑眉|歪頭)/.test(value)) return true;
   if (/^[*＿_].*[*＿_]$/.test(value) && action.test(value)) return true;
   if (/^[（(].*[）)]$/.test(value) && action.test(value)) return true;
   return false;
@@ -199,10 +201,12 @@ function removeStageDirectionLines(value) {
     .trim();
 }
 
-function removeSelfNameVocatives(value) {
+function removeSelfNameVocatives(value, characterId) {
+  const names = characterId === "masa" ? "(?:蔡昇晏|瑪莎|玛莎)" : "(?:溫尚翊|温尚翊|怪獸|怪兽)";
+  const prefix = new RegExp("^\\s*" + names + "(?:(?:\\s|[,，、:：]+)|(?=妳|你))");
   return String(value || "")
     .split(/\r?\n/)
-    .map(line => line.replace(/^\s*(?:溫尚翊|温尚翊|怪獸|怪兽)(?:(?:[\\s,，、:：]+)|(?=妳|你))/, "").trim())
+    .map(line => line.replace(prefix, "").trim())
     .filter(Boolean)
     .join("\n")
     .trim();
@@ -246,6 +250,9 @@ export default {
     } catch {
       return reply({ error: "请求格式不正确。" }, 400, origin);
     }
+
+    const characterId = body.characterId === "masa" ? "masa" : "monster";
+    const systemPrompt = characterId === "masa" ? MASA_CHARACTER_PROMPT : CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime);
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 100) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
@@ -336,7 +343,7 @@ export default {
         body: JSON.stringify({
           model: selectedModel,
           messages: [
-            { role: "system", content: CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime) },
+            { role: "system", content: systemPrompt },
             ...messages
           ],
           thinking: { type: "disabled" },
@@ -347,7 +354,7 @@ export default {
       });
 
       if (!upstream.ok) {
-        return reply({ error: "温尚翊现在好像没看到讯息，等一下再试试看喔。" }, 502, origin);
+        return reply({ error: characterId === "masa" ? "瑪莎現在好像沒看到訊息，等一下再試試看喔。" : "溫尚翊現在好像沒看到訊息，等一下再試試看喔。" }, 502, origin);
       }
 
       const result = await upstream.json();
@@ -368,10 +375,10 @@ export default {
             body: JSON.stringify({
               model: selectedModel,
               messages: [
-                { role: "system", content: CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime) },
+                { role: "system", content: systemPrompt },
                 ...messages,
                 { role: "assistant", content: finalText },
-                { role: "user", content: "重寫上一則回覆。刪除所有第三人稱旁白、動作、表情、心理活動和括號動作，只留下你會直接傳給女朋友的 LINE 訊息。不要解釋，不要描述自己，直接輸出訊息。" }
+                { role: "user", content: characterId === "masa" ? "重寫上一則回覆。刪除所有第三人稱旁白、動作、表情、心理活動和括號動作，只留下你會直接傳給閨蜜的 LINE 訊息。不要解釋，不要描述自己，直接輸出訊息。" : "重寫上一則回覆。刪除所有第三人稱旁白、動作、表情、心理活動和括號動作，只留下你會直接傳給女朋友的 LINE 訊息。不要解釋，不要描述自己，直接輸出訊息。" }
               ],
               thinking: { type: "disabled" },
               max_tokens: 220,
@@ -392,9 +399,9 @@ export default {
       }
 
       finalText = removeStageDirectionLines(finalText);
-      finalText = removeSelfNameVocatives(finalText);
+      finalText = removeSelfNameVocatives(finalText, characterId);
       if (!finalText) {
-        finalText = "妳真的很會欸。";
+        finalText = characterId === "masa" ? "蛤，妳真的很會欸。" : "妳真的很會欸。";
       }
 
       return reply({
