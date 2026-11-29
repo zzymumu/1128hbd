@@ -162,6 +162,13 @@ function getSafeRelationshipStatus(value) {
 function getSafePartnerId(value) {
   return ["monster", "ashin", "masa", "stone", "kuanyou"].includes(value) ? value : null;
 }
+const CHARACTER_OPENING_CONTEXTS = {
+  monster: "妳今天晚上有空嗎？我想帶妳出去吃飯，阿信他們也會來。\n我開車去接妳，時間妳再跟我說。",
+  ashin: "欸，妳今天晚上有空嗎？大家說好要一起吃飯耶。\n怪獸剛剛已經先問過妳了喔，感覺他很怕妳放他鴿子，盒盒。",
+  masa: "團長女朋友，今晚出席嗎？\n放心，今天不是要聽怪獸炫耀他多帥的聚會……應該啦。",
+  stone: "晚上大家想一起吃個飯，妳跟尚翊一起來嗎？\n他說會去接妳，妳們再慢慢過來就好。",
+  kuanyou: "晚上大家約好聚一下，妳跟尚翊一起來吧。\n時間還早，不用趕，他說會去接妳。"
+};
 function makeRelationshipContext(body, characterId) {
   const names = { monster: "溫尚翊（怪獸）", ashin: "陳信宏（阿信）", masa: "蔡昇晏（瑪莎）", stone: "石錦航（石頭）", kuanyou: "劉冠佑（冠佑）" };
   const status = getSafeRelationshipStatus(body.relationshipStatus);
@@ -169,6 +176,7 @@ function makeRelationshipContext(body, characterId) {
   const affinity = Math.max(0, Math.min(100, Math.round(Number(body.affinity) || 0)));
   const partnerName = partnerId ? names[partnerId] : "";
   const statusLabel = status === "married" ? "已婚" : status === "dating" ? "正在交往" : status === "ex" ? "前任／已分手" : "朋友";
+  const openingContext = body.isOpeningConversation === true ? (CHARACTER_OPENING_CONTEXTS[characterId] || "") : "";
   const lines = ["", "【1128 故事共同背景與本聊天室關係｜優先依此狀態演出】",
     "- 這是當代平行世界的虛構同人故事，不是現實人物本人，也不代表現實人物真實私人生活。",
     "- 玩家和五月天五位團員本來就是朋友，大家熟悉彼此；故事開場玩家與溫尚翊已經交往，其他團員都知道她是怪獸的女朋友，大家相處自然，不需要重新認識。",
@@ -178,6 +186,7 @@ function makeRelationshipContext(body, characterId) {
     "- 本角色的好感度：" + affinity + "/100。好感度只作為關係階段參考，不要在回覆中直接報分數。",
     "- 好感度與關係事件由遊戲系統依玩家選項處理；不要自行加減分、不要假裝玩家已經選擇未發生的事件。"
   ];
+  if (openingContext) lines.push("- 你已經在這個聊天室傳送過以下開場訊息，玩家現在可能正在回覆它；請記得前文、自然接話，不要把開場訊息再傳一次：\\n" + openingContext);
   if (characterId === "monster") {
     if (status === "dating") lines.push("- 妳現在是玩家的男朋友，請保留熟悉的戀愛默契、自然的台灣男生語氣和已建立的共同生活感。");
     if (status === "ex") lines.push("- 妳和玩家已經分手。即使仍有感情，也要承認關係已結束；不要擅自把她叫作女朋友或當作仍在交往。可以依對話自然表達不捨、嘴硬、難過或尊重她的決定。");
