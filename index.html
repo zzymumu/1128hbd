@@ -723,6 +723,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
 .line-call-settings-test{width:100%;height:40px;margin-top:9px;border:1px solid #e4e7eb;border-radius:11px;background:#fff;color:#59616b;font-size:13px;font-weight:600}
 .line-daily-note-label{display:inline-flex;align-items:center;gap:5px;margin:0 0 5px 2px;color:#a7834f;font-size:10px;font-weight:650;letter-spacing:.2px}
 .line-daily-note-label:before{content:"";width:5px;height:5px;border-radius:50%;background:#d5ad70}
+.line-daily-note-label.anniversary-reminder-label{color:#b47c6c}
+.line-daily-note-label.anniversary-reminder-label:before{background:#d28b78}
 .line-message-row.daily-note .line-message-bubble{background:#fff9ed;border:1px solid #f0e5ca;color:#514635}
 .line-message-row.daily-note .line-voice-bubble{background:#fff9ed}
 .line-note-settings-page{padding:17px 16px 25px}
@@ -1431,6 +1433,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const frequency=Number(value.frequencyHours);
     return {
       enabled:value.enabled!==false,
+      anniversaryReminderEnabled:value.anniversaryReminderEnabled!==false,
+      sentAnniversaryReminders:Array.isArray(value.sentAnniversaryReminders)?value.sentAnniversaryReminders.filter(item=>typeof item==="string"&&item.length<=180).slice(-100):[],
       frequencyHours:[24,48,72].includes(frequency)?frequency:48,
       lastNoteAt:Number.isFinite(Number(value.lastNoteAt))?Number(value.lastNoteAt):0,
       nextNoteAt:Number.isFinite(Number(value.nextNoteAt))?Number(value.nextNoteAt):0
@@ -1731,7 +1735,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     }
     if(!saveLineTimelineEvents())return;
     calendarSelectedDate=date;calendarViewDate=new Date(Number(date.slice(0,4)),Number(date.slice(5,7))-1,1);
-    calendarFormOpen=false;calendarEditingId=null;renderHomeWidgets();renderCalendarApp();showToast("已加入你們的共同紀念日 ♡");
+    calendarFormOpen=false;calendarEditingId=null;renderHomeWidgets();renderCalendarApp();scheduleLineDailyNote();showToast("已加入你們的共同紀念日 ♡");
   }
   function editCalendarEvent(id){
     const item=lineTimelineEvents.find(event=>event.id===id&&event.source==="manual");if(!item)return;
@@ -1741,7 +1745,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const item=lineTimelineEvents.find(event=>event.id===id&&event.source==="manual");if(!item)return;
     if(!window.confirm("確定要刪除「"+item.title+"」嗎？"))return;
     lineTimelineEvents=lineTimelineEvents.filter(event=>event.id!==id);saveLineTimelineEvents();
-    calendarFormOpen=false;calendarEditingId=null;renderHomeWidgets();renderCalendarApp();showToast("已從行事曆移除");
+    calendarFormOpen=false;calendarEditingId=null;renderHomeWidgets();renderCalendarApp();scheduleLineDailyNote();showToast("已從行事曆移除");
   }
   function checkCalendarTodayReminder(){
     const today=lineTimelineToday(),events=lineTimelineEventsForDate(today).filter(item=>item.source==="manual");
@@ -1780,7 +1784,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   }
   function lineNoteSettingsPage(){
     const settings=normalizeLineNoteSettings(lineStore.noteSettings);
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">每日小紙條</span></div><div class="line-note-settings-page"><p class="line-note-settings-intro">讓怪獸偶爾把生活裡的小事寫給妳。可能是練團時發生的趣事、路上突然想到妳的瞬間，或一點想念；有時是文字，有時是語音，不會每天制式報到。</p><form class="line-note-settings-form" id="lineNoteSettingsForm"><label class="line-note-settings-toggle" for="lineNotesEnabled"><span><strong>允許怪獸傳小紙條</strong><small>關閉後就不會收到主動分享</small></span><input id="lineNotesEnabled" type="checkbox" '+(settings.enabled?'checked':'')+'></label><div class="line-note-settings-heading"><strong>傳送頻率</strong><small>設定最短間隔，實際時間會有隨機變化</small></div><label class="line-note-settings-frequency-wrap">小紙條頻率<select id="lineNoteFrequency" class="line-note-settings-frequency"><option value="24" '+(settings.frequencyHours===24?'selected':'')+'>大約每天一次（最多）</option><option value="48" '+(settings.frequencyHours===48?'selected':'')+'>每兩天左右一次</option><option value="72" '+(settings.frequencyHours===72?'selected':'')+'>每三天左右一次</option></select></label><p class="line-note-settings-note">至少有 3 則妳發出的訊息和 3 則怪獸回覆後，才會開始安排小紙條。首次約 45–90 分鐘內隨機出現；之後依照設定的間隔隨機安排。會沿用勿擾時間，只在模擬器網頁開啟且目前可見時送達；關閉網頁或切到背景時不支援系統推播。</p><button class="line-note-settings-save" type="submit">儲存設定</button><button class="line-note-settings-test" type="button" data-line-note-test>立即測試小紙條</button></form></div>';
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">每日小紙條</span></div><div class="line-note-settings-page"><p class="line-note-settings-intro">讓怪獸偶爾把生活裡的小事寫給妳，也會記得你們共同時間軸上的重要日子。</p><form class="line-note-settings-form" id="lineNoteSettingsForm"><label class="line-note-settings-toggle" for="lineNotesEnabled"><span><strong>允許怪獸傳小紙條</strong><small>關閉後就不會收到主動分享</small></span><input id="lineNotesEnabled" type="checkbox" '+(settings.enabled?'checked':'')+'></label><label class="line-note-settings-toggle" for="lineAnniversaryRemindersEnabled"><span><strong>紀念日前一天提醒我</strong><small>前一天上午 10 點左右，怪獸會在 LINE 主動提起</small></span><input id="lineAnniversaryRemindersEnabled" type="checkbox" '+(settings.anniversaryReminderEnabled?'checked':'')+'></label><div class="line-note-settings-heading"><strong>傳送頻率</strong><small>設定日常小紙條的最短間隔，實際時間會有隨機變化</small></div><label class="line-note-settings-frequency-wrap">小紙條頻率<select id="lineNoteFrequency" class="line-note-settings-frequency"><option value="24" '+(settings.frequencyHours===24?'selected':'')+'>大約每天一次（最多）</option><option value="48" '+(settings.frequencyHours===48?'selected':'')+'>每兩天左右一次</option><option value="72" '+(settings.frequencyHours===72?'selected':'')+'>每三天左右一次</option></select></label><p class="line-note-settings-note">至少有 3 則妳發出的訊息和 3 則怪獸回覆後，才會開始安排小紙條。首次約 45–90 分鐘內隨機出現；之後依照設定的間隔隨機安排。會沿用勿擾時間，只在模擬器網頁開啟且目前可見時送達；關閉網頁或切到背景時不支援系統推播。</p><button class="line-note-settings-save" type="submit">儲存設定</button><button class="line-note-settings-test" type="button" data-line-note-test>立即測試小紙條</button></form></div>';
   }
   function openLineNoteSettings(){
     if(lineActiveCharacterId!=="monster"){showToast("每日小紙條目前只適用於怪獸");return}
@@ -1791,8 +1795,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function saveLineNoteSettings(){
     const previous=normalizeLineNoteSettings(lineStore.noteSettings);
     const enabled=!!$("#lineNotesEnabled")?.checked;
+    const anniversaryReminderEnabled=!!$("#lineAnniversaryRemindersEnabled")?.checked;
     const frequencyHours=Number($("#lineNoteFrequency")?.value||48);
-    const next=normalizeLineNoteSettings({...previous,enabled,frequencyHours});
+    const next=normalizeLineNoteSettings({...previous,enabled,anniversaryReminderEnabled,frequencyHours});
     if(!enabled){
       next.nextNoteAt=0;
     }else if(!previous.enabled){
@@ -1843,7 +1848,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       lineTimelineEvents.push({id:"timeline-"+now+"-"+Math.random().toString(36).slice(2,7),date,type,title,detail,source:"manual",sourceId:"",repeatYearly,createdAt:now,updatedAt:now});
     }
     if(!saveLineTimelineEvents())return;
-    lineTimelineEditingId=null;lineTimelineFormOpen=false;renderHomeWidgets();renderLine();showToast("這一天已收藏進你們的時間軸 ♡");
+    lineTimelineEditingId=null;lineTimelineFormOpen=false;renderHomeWidgets();renderLine();scheduleLineDailyNote();showToast("這一天已收藏進你們的時間軸 ♡");
   }
   function editLineTimelineEvent(id){
     const item=lineTimelineEvents.find(event=>event.id===id&&event.source==="manual");
@@ -1856,7 +1861,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(!window.confirm("確定要從共同紀念日刪除「"+item.title+"」嗎？"))return;
     lineTimelineEvents=lineTimelineEvents.filter(event=>event.id!==id);saveLineTimelineEvents();
     if(lineTimelineEditingId===id){lineTimelineEditingId=null;lineTimelineFormOpen=false}
-    renderLine();showToast("這段回憶已從時間軸移除");
+    renderLine();scheduleLineDailyNote();showToast("這段回憶已從時間軸移除");
   }
   function saveLineMemory(){
     const category=$("#lineMemoryCategory")?.value||"profile";
@@ -1961,7 +1966,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       bubbleContent=lineEscape(message.content);
     }
     const metaLabel=mine?(message.deliveryStatus==="failed"?"未送達　":"已讀　"):"";
-    const noteLabel=message.dailyNote?'<span class="line-daily-note-label">怪獸的小紙條</span>':"";
+    const noteLabel=message.anniversaryReminder?'<span class="line-daily-note-label anniversary-reminder-label">明日有約 · 共同紀念日</span>':message.dailyNote?'<span class="line-daily-note-label">怪獸的小紙條</span>':"";
     const stack='<div class="line-message-stack">'+noteLabel+'<div class="line-message-bubble'+bubbleClass+'">'+bubbleContent+'</div><span class="line-message-meta">'+metaLabel+meta+'</span></div>';
     return '<div class="line-message-row '+(mine?"mine":"theirs")+(message.dailyNote?" daily-note":"")+'">'+(mine?stack+avatar:avatar+stack)+'</div>';
   }
@@ -2401,6 +2406,15 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     showLineIncomingCall();
   }
 
+  function lineAnniversaryReminderEventsForTomorrow(now){
+    const tomorrow=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
+    const occurrenceDate=phoneCalendarDateKey(tomorrow);
+    const settings=normalizeLineNoteSettings(lineStore.noteSettings);
+    const sent=new Set(settings.sentAnniversaryReminders);
+    return lineTimelineEventsForDate(occurrenceDate)
+      .filter(event=>event.source==="manual"&&!sent.has(event.id+":"+occurrenceDate))
+      .map(event=>({...event,occurrenceDate}));
+  }
   function scheduleLineDailyNote(){
     clearTimeout(lineNoteTimer);
     lineNoteTimer=null;
@@ -2417,6 +2431,19 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(userTurns<3||assistantTurns<3){lineNoteTimer=setTimeout(scheduleLineDailyNote,30*60*1000);return}
     const now=new Date();
     if(lineIsInDoNotDisturb(now)){lineNoteTimer=setTimeout(scheduleLineDailyNote,lineDoNotDisturbEndDelay(now));return}
+    const anniversaryEvents=settings.anniversaryReminderEnabled?lineAnniversaryReminderEventsForTomorrow(now):[];
+    if(anniversaryEvents.length){
+      const reminderTime=new Date(now.getFullYear(),now.getMonth(),now.getDate(),10,0,0,0).getTime();
+      const reminderWait=reminderTime-Date.now();
+      if(reminderWait>0){lineNoteTimer=setTimeout(scheduleLineDailyNote,Math.min(reminderWait,2147480000));return}
+      if(document.visibilityState!=="visible"){lineNoteTimer=setTimeout(scheduleLineDailyNote,5*60*1000);return}
+      if(lineSending||lineCallSending||document.activeElement?.matches("input,textarea,select")){
+        lineNoteTimer=setTimeout(scheduleLineDailyNote,10*60*1000);
+        return;
+      }
+      sendLineDailyNote(false,anniversaryEvents);
+      return;
+    }
     if(settings.nextNoteAt<=0){
       settings.nextNoteAt=Date.now()+45*60*1000+Math.floor(Math.random()*45*60*1000);
       lineStore.noteSettings=settings;
@@ -2431,11 +2458,13 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     }
     sendLineDailyNote(false);
   }
-  async function sendLineDailyNote(isTest){
+  async function sendLineDailyNote(isTest,anniversaryEvents){
+    const isAnniversaryReminder=!isTest&&Array.isArray(anniversaryEvents)&&anniversaryEvents.length>0;
     if(lineNoteSending){showToast("怪獸正在準備另一張小紙條，等一下喔");return}
     if(lineCallActive||lineIncomingCallActive||phoneCallMode){showToast("通話結束後再收小紙條吧");return}
     if(!lineHistoryLoaded)await hydrateLineHistories();
-    if(!isTest&&!normalizeLineNoteSettings(lineStore.noteSettings).enabled)return;
+    const currentNoteSettings=normalizeLineNoteSettings(lineStore.noteSettings);
+    if(!isTest&&(!currentNoteSettings.enabled||(isAnniversaryReminder&&!currentNoteSettings.anniversaryReminderEnabled)))return;
     const monsterChat=lineStore.chats.monster;
     if(!monsterChat){showToast("怪獸的聊天記錄還沒準備好");return}
     if(!isTest){
@@ -2447,9 +2476,12 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     clearTimeout(lineNoteTimer);
     lineNoteTimer=null;
     if(isTest)showToast("怪獸正在寫小紙條…");
-    const notePrompt="（請以溫尚翊／怪獸本人、正在和女朋友交往的口吻，主動傳來一張很短的日常小紙條。這不是客服問候，也不是正式信件。請從你們最近的聊天、共同記憶、五月天團員、練團或你今天生活裡，自然挑一件具體的小事分享；也可以只是突然想到她、想跟她講一句話。不要每次都問「今天過得怎麼樣」，不要制式早安晚安，不要提到系統、排程、測試或「每日小紙條」功能。像平常 LINE 一樣，繁體中文、台灣男生自然口語，短短 1–3 句，有生活感，不要動作旁白，不要一次問很多問題，也不要重複最近已經說過的內容。只傳這一則訊息。）";
+    const eventSummary=isAnniversaryReminder?anniversaryEvents.map(event=>lineTimelineTypeLabel(event.type)+"「"+event.title+"」"+(event.detail?"（備註："+event.detail+"）":"")).join("；"):"";
+    const notePrompt=isAnniversaryReminder
+      ?"（今天是"+lineTimelineToday()+"，明天是"+anniversaryEvents[0].occurrenceDate+"。妳和溫尚翊／怪獸正在交往。你們共同時間軸裡，明天有這些重要安排："+eventSummary+"。請你像男朋友平常傳 LINE 一樣，自然地提起明天這件事，可以有一點期待、嘴硬的關心或輕鬆的玩笑，讓她感覺是你自己記得，而不是系統通知。不要逐條照念備註，不要提到提醒功能、排程或系統。繁體中文、台灣男生自然口語，短短 1–2 句，符合溫尚翊平常嘴硬但溫柔、愛鬥嘴的個性，不要寫動作旁白，不要一次問很多問題，只傳這一則訊息。）"
+      :"（請以溫尚翊／怪獸本人、正在和女朋友交往的口吻，主動傳來一張很短的日常小紙條。這不是客服問候，也不是正式信件。請從你們最近的聊天、共同記憶、五月天團員、練團或你今天生活裡，自然挑一件具體的小事分享；也可以只是突然想到她、想跟她講一句話。不要每次都問「今天過得怎麼樣」，不要制式早安晚安，不要提到系統、排程、測試或「每日小紙條」功能。像平常 LINE 一樣，繁體中文、台灣男生自然口語，短短 1–3 句，有生活感，不要動作旁白，不要一次問很多問題，也不要重複最近已經說過的內容。只傳這一則訊息。）";
     const history=buildLineApiHistory(monsterChat.messages).concat([{role:"user",content:notePrompt}]);
-    const allowVoice=Math.random()<0.35;
+    const allowVoice=!isAnniversaryReminder&&Math.random()<0.35;
     try{
       const response=await fetch(LINE_API_URL,{
         method:"POST",
@@ -2466,7 +2498,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       if(!response.ok)throw new Error(data.error||"怪獸這次沒有把小紙條送過來");
       const replyText=String(data.reply||"").trim();
       if(!replyText)throw new Error("怪獸這次沒有寫下內容，稍後再試試看");
-      if(!isTest&&!normalizeLineNoteSettings(lineStore.noteSettings).enabled){
+      const latestNoteSettings=normalizeLineNoteSettings(lineStore.noteSettings);
+      if(!isTest&&(!latestNoteSettings.enabled||(isAnniversaryReminder&&!latestNoteSettings.anniversaryReminderEnabled))){
         lineNoteSending=false;
         scheduleLineDailyNote();
         return;
@@ -2481,13 +2514,14 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
           role:"assistant",
           type:"voice",
           dailyNote:true,
+          anniversaryReminder:isAnniversaryReminder,
           content:String(item.text||replyText).trim(),
           audioBase64:item.audioBase64,
           audioMime:item.audioMime==="audio/wav"?"audio/wav":"audio/mpeg",
           time:now
         });
       }else{
-        monsterChat.messages.push({role:"assistant",dailyNote:true,content:replyText,time:now});
+        monsterChat.messages.push({role:"assistant",dailyNote:true,anniversaryReminder:isAnniversaryReminder,content:replyText,time:now});
       }
       lineStore.chats.monster=monsterChat;
       if(lineActiveCharacterId==="monster")lineState=monsterChat;
@@ -2504,6 +2538,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       if(!isTest){
         settings.lastNoteAt=now;
         settings.nextNoteAt=now+settings.frequencyHours*60*60*1000+Math.floor(Math.random()*4*60*60*1000);
+        if(isAnniversaryReminder){
+          const sentKeys=anniversaryEvents.map(event=>event.id+":"+event.occurrenceDate);
+          settings.sentAnniversaryReminders=Array.from(new Set(settings.sentAnniversaryReminders.concat(sentKeys))).slice(-100);
+        }
         lineStore.noteSettings=settings;
         saveLineMetadata();
       }else if(settings.nextNoteAt<=now){
@@ -2513,7 +2551,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       }
       lineNoteSending=false;
       if(activeApp==="line")renderLine();
-      showToast(isTest?"收到怪獸的測試小紙條 ♡":"怪獸傳來一張小紙條 ♡");
+      showToast(isTest?"收到怪獸的測試小紙條 ♡":isAnniversaryReminder?"怪獸提前跟妳約好了 ♡":"怪獸傳來一張小紙條 ♡");
       scheduleLineDailyNote();
     }catch(error){
       lineNoteSending=false;
