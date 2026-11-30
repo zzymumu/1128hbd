@@ -1405,7 +1405,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function lineTimelineMemoryForPrompt(){
     const events=normalizeLineTimelineEvents(lineTimelineEvents).slice().sort((a,b)=>a.date.localeCompare(b.date)).slice(-8);
     if(!events.length)return [];
-    const summary=events.map(item=>item.date+" "+item.title+(item.detail?"（"+item.detail+"）":"")).join("；").slice(0,280);
+    const summary=events.map(item=>item.date+" "+item.title+(item.repeatYearly?"（每年提醒）":"")+(item.detail?"（"+item.detail+"）":"")).join("；").slice(0,280);
     return [{category:"shared",text:"共同紀念日與回憶時間軸："+summary}];
   }
   function normalizeLineCallSettings(raw){
