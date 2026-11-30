@@ -1237,7 +1237,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     return now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate());
   }
   function lineTimelineValidDate(value){
-    if(typeof value!=="string"||!/^\\d{4}-\\d{2}-\\d{2}$/.test(value))return false;
+    if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
     const [year,month,day]=value.split("-").map(Number),date=new Date(year,month-1,day);
     return date.getFullYear()===year&&date.getMonth()===month-1&&date.getDate()===day;
   }
@@ -1252,8 +1252,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         return {
           id:typeof item.id==="string"&&item.id?item.id:"timeline-"+index+"-"+String(item.createdAt||Date.now()),
           date:lineTimelineValidDate(item.date)?item.date:lineTimelineToday(),
-          type,title:item.title.replace(/[\\u0000-\\u001f]/g," ").trim().slice(0,60),
-          detail:typeof item.detail==="string"?item.detail.replace(/[\\u0000-\\u001f]/g," ").trim().slice(0,240):"",
+          type,title:item.title.replace(/[\u0000-\u001f]/g," ").trim().slice(0,60),
+          detail:typeof item.detail==="string"?item.detail.replace(/[\u0000-\u001f]/g," ").trim().slice(0,240):"",
           source,sourceId:typeof item.sourceId==="string"?item.sourceId.slice(0,140):"",
           createdAt:Number.isFinite(Number(item.createdAt))?Number(item.createdAt):Date.now(),
           updatedAt:Number.isFinite(Number(item.updatedAt))?Number(item.updatedAt):Date.now()
@@ -3255,13 +3255,13 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       if(!existing.artist&&artist)existing.artist=artist;
       existing.monsterReply=reply.replace(/\s+/g," ").trim().slice(0,220);existing.updatedAt=Date.now();
       saveLinePlaylistSongs();saveLinePlaylistMemory(existing,reply);
-      upsertLineTimelineAutoEvent({source:"song",sourceId:existing.id,title:"怪獸推薦了《"+existing.title+"》"+(existing.artist?"—"+existing.artist:""),detail:reply.replace(/\\s+/g," ").slice(0,200)});
+      upsertLineTimelineAutoEvent({source:"song",sourceId:existing.id,title:"怪獸推薦了《"+existing.title+"》"+(existing.artist?"—"+existing.artist:""),detail:reply.replace(/\s+/g," ").slice(0,200)});
       return existing;
     }
     const note=reply.split(/\n+/).filter(line=>!line.includes("《"+title+"》")).join(" ").replace(/\s+/g," ").trim().slice(0,180);
     const song={id:"song-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),title,artist,link:"",provider:"other",note:note||"怪獸特地挑給妳的歌",sharedBy:"monster",createdAt:Date.now(),updatedAt:Date.now(),sharedWithMonster:false,sharedAt:0,monsterReply:reply.replace(/\s+/g," ").trim().slice(0,220),memoryId:""};
     linePlaylistSongs.push(song);saveLinePlaylistSongs();saveLinePlaylistMemory(song,reply);
-    upsertLineTimelineAutoEvent({source:"song",sourceId:song.id,title:"怪獸推薦了《"+song.title+"》"+(song.artist?"—"+song.artist:""),detail:reply.replace(/\\s+/g," ").slice(0,200)});
+    upsertLineTimelineAutoEvent({source:"song",sourceId:song.id,title:"怪獸推薦了《"+song.title+"》"+(song.artist?"—"+song.artist:""),detail:reply.replace(/\s+/g," ").slice(0,200)});
     return song;
   }
   function lineNormalizeMusicSearchText(value){
