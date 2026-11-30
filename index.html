@@ -3283,6 +3283,7 @@ function linePageHtml(){
     session.stopRequested=true;
     if(session.timer){clearTimeout(session.timer);session.timer=null}
     if(session.recognitionRestartTimer){clearTimeout(session.recognitionRestartTimer);session.recognitionRestartTimer=null}
+    if(session.recognitionPrimeTimer||session.recognitionPrimeFallbackTimer){try{window.speechSynthesis?.cancel()}catch(_){}}
     if(session.recognitionPrimeTimer){clearTimeout(session.recognitionPrimeTimer);session.recognitionPrimeTimer=null}
     if(session.recognitionPrimeFallbackTimer){clearTimeout(session.recognitionPrimeFallbackTimer);session.recognitionPrimeFallbackTimer=null}
     // Let one-shot SpeechRecognition finish naturally where possible; stopping it manually can poison later iOS Safari sessions.
