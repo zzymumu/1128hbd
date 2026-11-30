@@ -418,9 +418,9 @@ export default {
           "請把歌曲資料自然地放進一句話，並且只出現一次這個辨識格式：《歌名》—歌手。這是系統用來製作歌曲卡片的資料，不要向玩家解釋格式或卡片功能。",
           "不要編造自己的近期生活經歷來合理化推薦，例如聲稱最近在練團室、排練空檔、某次演出或開車時反覆聽過；除非這些細節已在目前聊天中明確提及。可以自然地說「我想到一首……」或「我會想推……」。",
           "不要為了湊訊息數量硬加第二個話題，不要用「下次戴妳／帶妳的時候放給妳聽」等不自然句型，也不要連續反問。說完就停，讓她接話。"
-        ].join("\\n")
+        ].join("\n")
       : "";
-    const systemPrompt = characterId === "monster" ? baseSystemPrompt + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + (songRecommendationPrompt ? "\\n\\n" + songRecommendationPrompt : "") : baseSystemPrompt;
+    const systemPrompt = characterId === "monster" ? baseSystemPrompt + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : baseSystemPrompt;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 100) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
