@@ -916,12 +916,17 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const todayKey=phoneCalendarDateKey(now),todayUtc=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
     const candidates=[];
     readTimelineEventsForPhone().forEach(event=>{
+      if(event.source!=="manual")return;
       let target;
       if(event.repeatYearly===true){
         const month=Number(event.date.slice(5,7))-1,day=Number(event.date.slice(8,10));
-        target=new Date(now.getFullYear(),month,day);
-        if(target.getMonth()!==month||target.getDate()!==day)return;
-        if(phoneCalendarDateKey(target)<todayKey)target=new Date(now.getFullYear()+1,month,day);
+        let targetYear=now.getFullYear();
+        while(targetYear<=now.getFullYear()+8){
+          const candidate=new Date(targetYear,month,day);
+          if(candidate.getMonth()===month&&candidate.getDate()===day&&phoneCalendarDateKey(candidate)>=todayKey){target=candidate;break}
+          targetYear++;
+        }
+        if(!target)return;
       }else{
         const [year,month,day]=event.date.split("-").map(Number);
         target=new Date(year,month-1,day);
@@ -1739,7 +1744,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     calendarFormOpen=false;calendarEditingId=null;renderHomeWidgets();renderCalendarApp();showToast("已從行事曆移除");
   }
   function checkCalendarTodayReminder(){
-    const today=lineTimelineToday(),events=lineTimelineEventsForDate(today);
+    const today=lineTimelineToday(),events=lineTimelineEventsForDate(today).filter(item=>item.source==="manual");
     if(!events.length)return;
     const key="1128hbd_calendar_reminder_seen_"+today;
     try{if(localStorage.getItem(key)==="1")return;localStorage.setItem(key,"1")}catch(_){}
