@@ -1949,7 +1949,14 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   }
   function normalizeLineVoomPost(item){
     if(!item||typeof item!=="object"||typeof item.id!=="string")return null;
-    const images=(Array.isArray(item.images)?item.images:[]).filter(image=>image&&image.blob&&typeof image.blob.size==="number").slice(0,6).map(image=>({blob:image.blob,type:String(image.type||image.blob.type||"image/jpeg").slice(0,40)}));
+    const images=(Array.isArray(item.images)?item.images:[]).slice(0,6).map(image=>{
+      if(!image||typeof image!=="object")return null;
+      const type=String(image.type||(image.blob&&image.blob.type)||"image/jpeg").slice(0,40);
+      if(image.blob&&typeof image.blob.size==="number")return {blob:image.blob,type};
+      const data=image.data;
+      if(data instanceof ArrayBuffer||ArrayBuffer.isView(data))return {blob:new Blob([data],{type}),type};
+      return null;
+    }).filter(Boolean);
     const comments=(Array.isArray(item.comments)?item.comments:[]).filter(comment=>comment&&typeof comment.text==="string").slice(-80).map((comment,index)=>({
       id:typeof comment.id==="string"?comment.id:"comment-"+index+"-"+String(comment.time||Date.now()),
       author:comment.author==="monster"?"monster":"you",
@@ -1979,7 +1986,27 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       request.onerror=()=>reject(request.error||new Error("無法讀取 VOOM 動態"));
     });
   }
+  function lineVoomBlobToArrayBuffer(blob){
+    return new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result);
+      reader.onerror=()=>reject(reader.error||new Error("照片讀取失敗"));
+      reader.onabort=()=>reject(new Error("照片讀取已中止"));
+      reader.readAsArrayBuffer(blob);
+    });
+  }
   async function writeLineVoomPost(post){
+    const normalized=normalizeLineVoomPost(post);
+    if(!normalized)throw new Error("動態內容格式不正確，請重新發布");
+    // iOS Safari can fail while structured-cloning Blob objects into IndexedDB.
+    // Store photo bytes as ArrayBuffer and rebuild Blob objects when loading.
+    const stored={
+      ...normalized,
+      images:await Promise.all(normalized.images.map(async image=>({
+        data:await lineVoomBlobToArrayBuffer(image.blob),
+        type:image.type
+      })))
+    };
     const db=await openLineVoomDB();
     return new Promise((resolve,reject)=>{
       let tx;
@@ -1988,7 +2015,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         tx.oncomplete=resolve;
         tx.onerror=()=>reject(tx.error||new Error("VOOM 動態儲存失敗"));
         tx.onabort=()=>reject(tx.error||new Error("VOOM 動態儲存中止"));
-        tx.objectStore("posts").put(normalizeLineVoomPost(post));
+        const request=tx.objectStore("posts").put(stored);
+        request.onerror=()=>reject(request.error||tx.error||new Error("VOOM 動態儲存失敗"));
       }catch(error){reject(error)}
     });
   }
@@ -2133,7 +2161,11 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     }catch(error){
       lineVoomPosting=false;
       renderLine();
-      showToast(error.message||"動態發布失敗，請再試一次");
+      const name=error&&error.name?String(error.name):"";
+      const message=name==="QuotaExceededError"?"手機可用的網站儲存空間不足，請先清出空間再發布":
+        name==="DataCloneError"?"照片格式暫時無法儲存，請重新選取照片再試":
+        error&&error.message?error.message:"動態發布失敗，請再試一次";
+      showToast(message);
     }
   }
   async function toggleLineVoomLike(id){
