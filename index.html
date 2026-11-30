@@ -1795,7 +1795,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       if(context.state==="suspended"){
         const resumePromise=context.resume();
         try{
-          const silentBuffer=context.createBuffer(1,1,context.sampleRate);
+          const silentBuffer=context.createBuffer(1,Math.max(1,Math.floor(context.sampleRate*0.12)),context.sampleRate);
           const silentSource=context.createBufferSource();
           silentSource.buffer=silentBuffer;
           silentSource.connect(context.destination);
