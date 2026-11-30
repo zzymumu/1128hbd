@@ -4209,6 +4209,10 @@ function linePageHtml(){
     if(message.type==="sticker")return (message.content||("她傳了一張貼圖："+(message.stickerLabel||"貼圖")))+suffix;
     if(message.type==="voice"){
       const transcript=String(message.content||"（沒有可用逐字稿）").slice(0,1200);
+      const leakedScaffold=/(?:她傳來一則語音訊息|語音逐字稿|請依照逐字稿自然回應|不要假裝聽到逐字稿以外的內容)/.test(transcript);
+      if(message.role==="assistant"&&leakedScaffold){
+        return "（你先前有一則語音訊息因系統錯誤包含了內部提示文字；那不是你對她說的內容，請忽略，不要重複。）"+suffix;
+      }
       return message.role==="assistant"
         ?"（你先前傳給她的語音內容：「"+transcript+"」）"+suffix
         :"（她先前傳給你的語音內容：「"+transcript+"」）"+suffix;
