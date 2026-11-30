@@ -1165,13 +1165,94 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function lineProfilePage(){
     return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">我的個人資料</span></div><div class="line-profile-page"><div class="line-profile-hero"><div class="line-profile-large">'+(lineStore.avatar?'<img src="'+lineStore.avatar+'" alt="我的頭像">':'＋')+'</div><button class="line-profile-edit" data-line-action="pick-avatar">設定／更換大頭貼</button><div class="line-profile-caption">頭像只會儲存在這台裝置的瀏覽器</div></div><div class="line-profile-settings"><div class="line-profile-setting">顯示名稱 <span>我的個人資料</span></div><div class="line-profile-setting">個人狀態 <span>設定狀態訊息</span></div></div><input id="lineAvatarInput" type="file" accept="image/*" hidden></div>';
   }
+  function lineMemoryCategoryLabel(category){
+    return LINE_MEMORY_CATEGORIES.find(item=>item.id===category)?.label||"共同記憶";
+  }
+  function lineMemoryDate(value){
+    if(!value)return "";
+    return new Intl.DateTimeFormat("zh-TW",{year:"numeric",month:"numeric",day:"numeric"}).format(new Date(value));
+  }
+  function lineMemoriesPage(){
+    const memories=normalizeLineMemories(lineStore.memories);
+    const editing=memories.find(item=>item.id===lineMemoryEditingId)||null;
+    const options=LINE_MEMORY_CATEGORIES.map(item=>'<option value="'+item.id+'" '+((editing?.category||"profile")===item.id?"selected":"")+'>'+item.label+'</option>').join("");
+    const cards=memories.slice().sort((a,b)=>(b.updatedAt||b.createdAt)-(a.updatedAt||a.createdAt)).map(item=>
+      '<article class="line-memory-card"><div class="line-memory-card-top"><span class="line-memory-category">'+lineMemoryCategoryLabel(item.category)+'</span><span class="line-memory-date">'+lineMemoryDate(item.updatedAt||item.createdAt)+'</span></div><div class="line-memory-text">'+lineEscape(item.text)+'</div><div class="line-memory-card-actions"><button type="button" data-line-memory-action="edit" data-memory-id="'+lineEscape(item.id)+'">編輯</button><button type="button" data-line-memory-action="delete" data-memory-id="'+lineEscape(item.id)+'">刪除</button></div></article>'
+    ).join("");
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">共同記憶</span></div><div class="line-memory-page"><div class="line-memory-intro"><strong>怪獸記得的事</strong><p>把妳的喜好、重要約定和你們一起經歷的事情留在這裡。聊天、照片和 LINE 語音電話都會參考這些記憶。</p></div><form class="line-memory-form" id="lineMemoryForm"><div class="line-memory-form-title">'+(editing?"編輯這條記憶":"新增一條記憶")+'</div><label class="line-memory-label" for="lineMemoryCategory">記憶分類</label><select class="line-memory-select" id="lineMemoryCategory">'+options+'</select><label class="line-memory-label" for="lineMemoryText">記憶內容</label><textarea class="line-memory-textarea" id="lineMemoryText" maxlength="280" placeholder="例如：我不喜歡香菜；我們約好下次一起去看海">'+(editing?lineEscape(editing.text):"")+'</textarea><div class="line-memory-form-actions"><button class="line-memory-save" type="submit">'+(editing?"儲存修改":"加入共同記憶")+'</button>'+(editing?'<button class="line-memory-cancel" type="button" data-line-memory-action="cancel">取消</button>':"")+'</div><div class="line-memory-note">記憶只保存在這台裝置的瀏覽器。妳也可以在聊天中直接說「記住：……」，怪獸就會把那件事加入記憶。</div></form><div class="line-memory-list-title"><span>已保存的記憶</span><span class="line-memory-count">'+memories.length+' / 40</span></div>'+(cards||'<div class="line-memory-empty">這裡還沒有共同記憶。<br>可以先新增一條，或在聊天時告訴怪獸「記住：……」</div>')+'</div>';
+  }
+  function openLineMemories(){
+    if(lineActiveCharacterId!=="monster"){showToast("共同記憶目前只適用於怪獸");return}
+    lineMemoryPreviousView=lineView;
+    lineMemoryEditingId=null;
+    lineView="memories";
+    renderLine();
+  }
+  function saveLineMemory(){
+    const category=$("#lineMemoryCategory")?.value||"profile";
+    const text=String($("#lineMemoryText")?.value||"").trim().slice(0,280);
+    if(!text){showToast("先寫下想讓怪獸記住的事喔");return}
+    if(!LINE_MEMORY_CATEGORIES.some(item=>item.id===category)){showToast("請選擇有效的記憶分類");return}
+    const now=Date.now();
+    const memories=normalizeLineMemories(lineStore.memories);
+    if(lineMemoryEditingId){
+      const index=memories.findIndex(item=>item.id===lineMemoryEditingId);
+      if(index>=0)memories[index]={...memories[index],category,text,updatedAt:now};
+      else memories.push({id:"memory-"+now+"-"+Math.random().toString(36).slice(2,7),category,text,createdAt:now,updatedAt:now});
+    }else{
+      if(memories.some(item=>item.text.toLocaleLowerCase()===text.toLocaleLowerCase())){showToast("這條記憶已經保存過了");return}
+      if(memories.length>=40){showToast("共同記憶已達 40 條上限，請先整理舊記憶");return}
+      memories.push({id:"memory-"+now+"-"+Math.random().toString(36).slice(2,7),category,text,createdAt:now,updatedAt:now});
+    }
+    lineStore.memories=normalizeLineMemories(memories);
+    lineMemoryEditingId=null;
+    saveLineMetadata();
+    renderLine();
+    showToast("共同記憶已保存");
+  }
+  function editLineMemory(id){
+    const item=normalizeLineMemories(lineStore.memories).find(memory=>memory.id===id);
+    if(!item)return;
+    lineMemoryEditingId=id;
+    renderLine();
+    $("#lineMemoryText")?.focus();
+  }
+  function deleteLineMemory(id){
+    const item=normalizeLineMemories(lineStore.memories).find(memory=>memory.id===id);
+    if(!item)return;
+    if(!window.confirm("確定刪除這條共同記憶嗎？"))return;
+    lineStore.memories=normalizeLineMemories(lineStore.memories).filter(memory=>memory.id!==id);
+    if(lineMemoryEditingId===id)lineMemoryEditingId=null;
+    saveLineMetadata();
+    renderLine();
+    showToast("這條記憶已刪除");
+  }
+  function captureExplicitMemoryFromText(value){
+    const text=String(value||"").trim();
+    const match=text.match(/^(?:請)?(?:你(?:幫我)?(?:記住|記一下)|幫我記住|記住|記一下)\s*[：:，,、]?\s*(.{2,280})$/u);
+    if(!match)return false;
+    const memoryText=match[1].trim();
+    if(!memoryText)return false;
+    const lower=memoryText.toLocaleLowerCase();
+    let category="profile";
+    if(/交往|戀人|男朋友|女朋友|關係|紀念日/.test(memoryText))category="relationship";
+    else if(/喜歡|不喜歡|討厭|習慣|偏好|愛吃|不吃|最愛/.test(memoryText))category="preference";
+    else if(/我們|一起|上次|第一次|約好|那天/.test(memoryText))category="shared";
+    const memories=normalizeLineMemories(lineStore.memories);
+    if(memories.some(item=>item.text.toLocaleLowerCase()===lower))return false;
+    if(memories.length>=40)return false;
+    const now=Date.now();
+    memories.push({id:"memory-"+now+"-"+Math.random().toString(36).slice(2,7),category,text:memoryText,createdAt:now,updatedAt:now});
+    lineStore.memories=normalizeLineMemories(memories);
+    return true;
+  }
   function lineFriendProfilePage(){
     const character=getLineCharacter(lineActiveCharacterId);
     const avatar=character.avatar
       ? '<div class="line-profile-large"><img src="'+lineEscape(character.avatar)+'" alt="'+lineEscape(character.name)+'"></div>'
       : '<div class="line-profile-large line-character-avatar-placeholder" style="background:'+character.color+'">'+lineEscape(character.initial)+'</div>';
     const caption=character.id==="masa"?"你們是很好的朋友":"LINE 名稱："+character.name;
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero">'+avatar+'<div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div><div class="line-profile-caption">'+lineEscape(caption)+'</div></div><form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變對方的角色身份或聊天記憶。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero">'+avatar+'<div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div><div class="line-profile-caption">'+lineEscape(caption)+'</div></div>'+(character.id==="monster"?'<button class="line-memory-open" type="button" data-line-action="open-memories"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同記憶</strong><small>妳們之間重要的事 · '+normalizeLineMemories(lineStore.memories).length+' 條</small></span><span class="line-memory-open-arrow">›</span></button>':"")+'<form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變對方的角色身份或聊天記憶。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
   }
   function lineMessageTime(value){
     return new Intl.DateTimeFormat("zh-TW",{hour:"numeric",minute:"2-digit",hourCycle:"h23"}).format(new Date(value||Date.now()));
@@ -1211,6 +1292,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function linePageHtml(){
     if(lineView==="profile")return lineProfilePage();
     if(lineView==="friend-profile")return lineFriendProfilePage();
+    if(lineView==="memories")return lineMemoriesPage();
     if(lineView==="chat")return lineChatPage();
     if(activeLineTab==="home")return lineHomePage();
     if(activeLineTab==="chat")return lineChatListPage();
@@ -1297,6 +1379,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     showToast(lineState.remark?"備註名稱已更新":"已恢復原本名稱");
   }
   function backLinePage(){
+    if(lineView==="memories"){lineMemoryEditingId=null;lineView=lineMemoryPreviousView||"friend-profile";renderLine();return}
     if(lineView==="friend-profile"){lineView=lineFriendProfilePreviousView||"chat";renderLine();return}
     lineView="tabs";lineStickerPanelOpen=false;linePhotoPickerOpen=false;activeLineTab=linePreviousTab;renderLine();
   }
