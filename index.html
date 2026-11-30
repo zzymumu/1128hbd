@@ -422,6 +422,41 @@ button{border:0;cursor:pointer}
 .line-call-hangup:active{transform:scale(.94)}
 @media(max-height:700px){.line-call-person{margin-top:25px}.line-call-avatar{width:84px;height:84px}.line-call-name{font-size:23px;margin-top:12px}.line-call-wave{margin-top:16px}.line-call-bottom{padding-top:12px;gap:9px}.line-call-hangup{width:52px;height:52px}}
 
+/* LINE shared memory manager */
+.line-memory-page{flex:1;min-height:0;overflow:auto;background:#f6f7f8;padding:16px 15px 28px}
+.line-memory-intro{padding:17px 16px;border-radius:15px;background:linear-gradient(135deg,#fff,#f1f8f3);border:1px solid #e8f0eb;margin-bottom:14px}
+.line-memory-intro strong{display:block;font-size:15px;color:#26342b}
+.line-memory-intro p{margin:7px 0 0;color:#77827a;font-size:12px;line-height:1.6}
+.line-memory-form{padding:15px;background:#fff;border:1px solid #edf0f1;border-radius:14px;box-shadow:0 2px 8px #20232908}
+.line-memory-form-title{font-size:14px;font-weight:700;color:#28302b;margin-bottom:12px}
+.line-memory-label{display:block;margin:10px 0 6px;font-size:12px;color:#657069;font-weight:650}
+.line-memory-select,.line-memory-textarea{width:100%;border:1px solid #e0e5e2;border-radius:9px;background:#fbfcfb;color:#26302a;font-size:13px;outline:none}
+.line-memory-select{height:40px;padding:0 10px}
+.line-memory-textarea{min-height:78px;resize:vertical;padding:10px 11px;line-height:1.55}
+.line-memory-select:focus,.line-memory-textarea:focus{border-color:#06c755;box-shadow:0 0 0 2px #06c75516}
+.line-memory-form-actions{display:flex;gap:8px;margin-top:12px}
+.line-memory-save,.line-memory-cancel{height:40px;flex:1;border-radius:9px;font-size:13px;font-weight:650}
+.line-memory-save{background:#06c755;color:#fff}
+.line-memory-cancel{background:#f0f2f3;color:#59616a}
+.line-memory-note{margin-top:9px;color:#969da3;font-size:10px;line-height:1.55}
+.line-memory-list-title{display:flex;align-items:center;justify-content:space-between;margin:19px 3px 9px;font-size:13px;font-weight:700;color:#4c5550}
+.line-memory-count{font-size:11px;color:#969da3;font-weight:500}
+.line-memory-card{padding:13px 14px;margin-bottom:8px;border-radius:12px;background:#fff;border:1px solid #edf0f1}
+.line-memory-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.line-memory-category{padding:4px 8px;border-radius:12px;background:#edf8f0;color:#27834a;font-size:10px;font-weight:650}
+.line-memory-date{font-size:10px;color:#a0a6ab}
+.line-memory-text{margin-top:9px;color:#333b36;font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.line-memory-card-actions{display:flex;justify-content:flex-end;gap:14px;margin-top:10px}
+.line-memory-card-actions button{padding:3px 0;background:transparent;color:#718078;font-size:11px}
+.line-memory-card-actions button:last-child{color:#d46d6d}
+.line-memory-empty{padding:22px 14px;border-radius:12px;background:#fff;border:1px dashed #dfe5e1;text-align:center;color:#9aa29c;font-size:12px;line-height:1.65}
+.line-memory-open{display:flex;align-items:center;gap:11px;width:calc(100% - 36px);margin:12px 18px 0;padding:13px 14px;border-radius:12px;background:#f0f8f2;color:#2c6540;text-align:left}
+.line-memory-open-icon{width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:#dff3e5;display:grid;place-items:center;font-size:17px}
+.line-memory-open-copy{flex:1;min-width:0}
+.line-memory-open-copy strong{display:block;font-size:13px}
+.line-memory-open-copy small{display:block;margin-top:4px;color:#7d9283;font-size:10px}
+.line-memory-open-arrow{font-size:20px;color:#83a18c}
+
 /* Hide native scrollbars while preserving touch, wheel and trackpad scrolling */
 html,body,*{scrollbar-width:none;-ms-overflow-style:none}
 html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:none;width:0;height:0;background:transparent}
@@ -906,9 +941,11 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     {id:"monster",name:"溫尚翊",nickname:"怪獸",avatar:LINE_AVATAR_URL,initial:"怪",color:"#d9c3aa"},
     {id:"masa",name:"瑪莎",nickname:"瑪莎",avatar:"/1128hbd/assets/avatars/masa.png.jpg",initial:"莎",color:"#d9d4b5"}
   ];
+  const LINE_MEMORY_CATEGORIES=[{id:"profile",label:"個人資訊"},{id:"relationship",label:"戀愛關係"},{id:"preference",label:"喜好與習慣"},{id:"shared",label:"共同經歷"}];
   let lineView="tabs",linePreviousTab="home",lineFriendProfilePreviousView="chat",lineSending=false,linePendingMessage=null;
   let lineCallActive=false,lineCallSending=false,lineCallStartedAt=0,lineCallTimer=null,lineCallDraft="",lineCallStatus="通話中",lineCallLastReply="",lineCallAudioData=null,lineCallAudio=null,lineCallAudioPlaying=false;
   let lineActiveCharacterId="monster",lineHistoryDbPromise=null,lineHistoryLoaded=false,lineHistoryLoading=null,lineHistoryFallback=false,lineScrollPositions={},lineForceScrollBottom=false;
+  let lineMemoryPreviousView="friend-profile",lineMemoryEditingId=null;
   function splitAssistantReply(value){
     return String(value??"").replace(/\r\n?/g,"\n").split(/\n+/).map(part=>part.trim()).filter(Boolean);
   }
@@ -918,6 +955,20 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   }
   function safeReadLineStorage(key){
     try{return JSON.parse(localStorage.getItem(key)||"{}")}catch(_){return {}}
+  }
+  function normalizeLineMemories(raw){
+    if(!Array.isArray(raw))return [];
+    const validCategories=new Set(LINE_MEMORY_CATEGORIES.map(item=>item.id));
+    return raw.filter(item=>item&&typeof item==="object"&&validCategories.has(item.category)&&typeof item.text==="string")
+      .slice(-40)
+      .map((item,index)=>({
+        id:typeof item.id==="string"&&item.id?item.id:"memory-"+index+"-"+String(item.createdAt||Date.now()),
+        category:item.category,
+        text:item.text.replace(/[\u0000-\u001f]/g," ").trim().slice(0,280),
+        createdAt:Number.isFinite(Number(item.createdAt))?Number(item.createdAt):Date.now(),
+        updatedAt:Number.isFinite(Number(item.updatedAt))?Number(item.updatedAt):Date.now()
+      }))
+      .filter(item=>item.text);
   }
   function loadLineStore(){
     const saved=safeReadLineStorage(LINE_STORAGE_KEY);
@@ -938,7 +989,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     return {
       avatar:typeof saved.avatar==="string"?saved.avatar:typeof legacy.avatar==="string"?legacy.avatar:"",
       activeCharacterId:LINE_CHARACTERS.some(character=>character.id===active)?active:"monster",
-      chats:chats
+      chats:chats,
+      memories:normalizeLineMemories(saved.memories)
     };
   }
   let lineStore=loadLineStore();
@@ -992,7 +1044,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       if(lineHistoryFallback)chats[character.id].messages=state.messages||[];
     });
     try{
-      localStorage.setItem(LINE_STORAGE_KEY,JSON.stringify({avatar:lineStore.avatar||"",activeCharacterId:lineActiveCharacterId,chats:chats}));
+      localStorage.setItem(LINE_STORAGE_KEY,JSON.stringify({avatar:lineStore.avatar||"",activeCharacterId:lineActiveCharacterId,chats:chats,memories:normalizeLineMemories(lineStore.memories)}));
       return true;
     }catch(error){showToast("LINE 設定儲存空間不足");return false}
   }
