@@ -225,7 +225,7 @@ function sanitizeMemories(raw) {
     .slice(0, 40)
     .map(item => ({
       category: item.category,
-      text: item.text.replace(/[\\u0000-\\u001f]/g, " ").trim().slice(0, 280)
+      text: item.text.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 280)
     }))
     .filter(item => item.text);
 }
@@ -242,7 +242,7 @@ function buildMemoryPrompt(memories) {
     "- 共同經歷只可依照記憶中明確記載的內容提及，不可自行補出日期、地點、對話或其他未記載細節。",
     "- 若玩家最新訊息更正或更新某項資料，以最新說法為準；不確定時自然詢問，不要硬猜。",
     ...entries
-  ].join("\\n");
+  ].join("\n");
 }
 
 function latestUserText(messages) {
