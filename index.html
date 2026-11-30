@@ -974,12 +974,17 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   .screen{border-radius:calc(var(--phone-frame-radius) - 8px)}
 }
 
+
+/* iPhone hardware detail and native home-screen typography */
+.side-button.right{left:auto;right:-2px;height:88px;top:236px;background:linear-gradient(90deg,#17191d,#747982,#111)}
+.app-label{font-size:12px;font-weight:400;line-height:15px}
+
 </style>
 </head>
 <body>
 <div class="stage">
   <div class="device" aria-label="1128 birthday phone">
-    <span class="side-button one"></span><span class="side-button two"></span><span class="side-button three"></span>
+    <span class="side-button one"></span><span class="side-button two"></span><span class="side-button three"></span><span class="side-button right"></span>
     <main class="screen" id="screen">
       <div class="wallpaper"></div><div class="grain"></div>
       <div class="status" id="status">
