@@ -572,6 +572,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
 .line-call-settings-frequency{display:block;margin-top:7px}
 .line-call-settings-note{margin:13px 1px 0;color:#9a9fa6;font-size:11px;line-height:1.6}
 .line-call-settings-save{width:100%;height:43px;margin-top:17px;border-radius:11px;background:#06c755;color:#fff;font-size:14px;font-weight:650}
+.line-call-settings-test{width:100%;height:40px;margin-top:9px;border:1px solid #e4e7eb;border-radius:11px;background:#fff;color:#59616b;font-size:13px;font-weight:600}
 
 </style>
 </head>
@@ -976,7 +977,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   const LINE_MEMORY_CATEGORIES=[{id:"profile",label:"個人資訊"},{id:"relationship",label:"戀愛關係"},{id:"preference",label:"喜好與習慣"},{id:"shared",label:"共同經歷"}];
   let lineView="tabs",linePreviousTab="home",lineFriendProfilePreviousView="chat",lineSending=false,linePendingMessage=null;
   let lineCallActive=false,lineCallSending=false,lineCallStartedAt=0,lineCallTimer=null,lineCallDraft="",lineCallStatus="通話中",lineCallLastReply="",lineCallAudioData=null,lineCallAudio=null,lineCallAudioPlaying=false;
-  let lineIncomingCallActive=false,lineIncomingCallTimer=null,lineIncomingCallRingTimer=null;
+  let lineIncomingCallActive=false,lineIncomingCallTimer=null,lineIncomingCallRingTimer=null,lineIncomingCallTestMode=false;
   let lineActiveCharacterId="monster",lineHistoryDbPromise=null,lineHistoryLoaded=false,lineHistoryLoading=null,lineHistoryFallback=false,lineScrollPositions={},lineForceScrollBottom=false;
   let lineMemoryPreviousView="friend-profile",lineMemoryEditingId=null,lineCallSettingsPreviousView="friend-profile";
   function splitAssistantReply(value){
@@ -1232,7 +1233,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   }
   function lineCallSettingsPage(){
     const settings=normalizeLineCallSettings(lineStore.callSettings);
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">主動來電設定</span></div><div class="line-call-settings-page"><p class="line-call-settings-intro">讓怪獸偶爾主動打電話給妳。接聽後會直接進入 LINE 語音通話，妳打字，他用妳設定的自訂音色回答。</p><form class="line-call-settings-form" id="lineCallSettingsForm"><label class="line-call-settings-toggle" for="lineIncomingEnabled"><span><strong>允許怪獸主動來電</strong><small>關閉後，他就不會主動打來</small></span><input id="lineIncomingEnabled" type="checkbox" '+(settings.enabled?'checked':'')+'></label><div class="line-call-settings-heading"><strong>勿擾時間</strong><small>這段時間不會收到主動來電</small></div><div class="line-call-settings-times"><label>開始時間<input id="lineDndStart" type="time" value="'+lineEscape(settings.dndStart)+'"></label><label>結束時間<input id="lineDndEnd" type="time" value="'+lineEscape(settings.dndEnd)+'"></label></div><label class="line-call-settings-frequency-wrap">來電頻率<select id="lineCallFrequency" class="line-call-settings-frequency"><option value="24" '+(settings.frequencyHours===24?'selected':'')+'>每天最多一次</option><option value="48" '+(settings.frequencyHours===48?'selected':'')+'>每兩天左右一次</option><option value="72" '+(settings.frequencyHours===72?'selected':'')+'>每三天左右一次</option></select></label><p class="line-call-settings-note">至少有 3 則妳發出的訊息和 3 則怪獸回覆後，才會開始安排來電；首次約 20–45 分鐘內隨機出現。來電只會在手機模擬器網頁開啟且目前可見時出現，關閉網頁或切到背景時不支援系統推播。妳也可以隨時拒接。</p><button class="line-call-settings-save" type="submit">儲存設定</button></form></div>';
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">主動來電設定</span></div><div class="line-call-settings-page"><p class="line-call-settings-intro">讓怪獸偶爾主動打電話給妳。接聽後會直接進入 LINE 語音通話，妳打字，他用妳設定的自訂音色回答。</p><form class="line-call-settings-form" id="lineCallSettingsForm"><label class="line-call-settings-toggle" for="lineIncomingEnabled"><span><strong>允許怪獸主動來電</strong><small>關閉後，他就不會主動打來</small></span><input id="lineIncomingEnabled" type="checkbox" '+(settings.enabled?'checked':'')+'></label><div class="line-call-settings-heading"><strong>勿擾時間</strong><small>這段時間不會收到主動來電</small></div><div class="line-call-settings-times"><label>開始時間<input id="lineDndStart" type="time" value="'+lineEscape(settings.dndStart)+'"></label><label>結束時間<input id="lineDndEnd" type="time" value="'+lineEscape(settings.dndEnd)+'"></label></div><label class="line-call-settings-frequency-wrap">來電頻率<select id="lineCallFrequency" class="line-call-settings-frequency"><option value="24" '+(settings.frequencyHours===24?'selected':'')+'>每天最多一次</option><option value="48" '+(settings.frequencyHours===48?'selected':'')+'>每兩天左右一次</option><option value="72" '+(settings.frequencyHours===72?'selected':'')+'>每三天左右一次</option></select></label><p class="line-call-settings-note">至少有 3 則妳發出的訊息和 3 則怪獸回覆後，才會開始安排來電；首次約 20–45 分鐘內隨機出現。來電只會在手機模擬器網頁開啟且目前可見時出現，關閉網頁或切到背景時不支援系統推播。妳也可以隨時拒接。</p><button class="line-call-settings-save" type="submit">儲存設定</button><button class="line-call-settings-test" type="button" data-line-call-test>立即測試來電</button></form></div>';
   }
   function openLineCallSettings(){
     if(lineActiveCharacterId!=="monster"){showToast("主動來電目前只適用於怪獸");return}
@@ -1612,8 +1613,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const state=lineStore.chats[characterId]||{remark:""};
     return String(state.remark||"").trim()||character.name;
   }
-  function showLineIncomingCall(){
+  function showLineIncomingCall(testMode){
     if(lineIncomingCallActive||!phoneScreen)return;
+    lineIncomingCallTestMode=!!testMode;
     lineIncomingCallActive=true;
     phoneScreen.insertAdjacentHTML("beforeend",lineIncomingCallHtml());
     hapticFeedback(24);
@@ -1626,14 +1628,18 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     clearTimeout(lineIncomingCallRingTimer);
     lineIncomingCallRingTimer=null;
     phoneScreen?.querySelector(".line-incoming-call")?.remove();
-    const settings=normalizeLineCallSettings(lineStore.callSettings);
-    const now=Date.now();
-    settings.lastIncomingAt=now;
-    settings.nextIncomingAt=now+settings.frequencyHours*60*60*1000+Math.floor(Math.random()*6*60*60*1000);
-    lineStore.callSettings=settings;
-    saveLineMetadata();
-    if(outcome==="declined")showToast("妳拒接了怪獸的來電");
-    if(outcome==="missed")showToast("怪獸的來電未接聽");
+    const isTest=lineIncomingCallTestMode;
+    lineIncomingCallTestMode=false;
+    if(!isTest){
+      const settings=normalizeLineCallSettings(lineStore.callSettings);
+      const now=Date.now();
+      settings.lastIncomingAt=now;
+      settings.nextIncomingAt=now+settings.frequencyHours*60*60*1000+Math.floor(Math.random()*6*60*60*1000);
+      lineStore.callSettings=settings;
+      saveLineMetadata();
+    }
+    if(outcome==="declined")showToast(isTest?"測試來電已拒接":"妳拒接了怪獸的來電");
+    if(outcome==="missed")showToast(isTest?"測試來電已結束":"怪獸的來電未接聽");
     scheduleLineIncomingCall();
   }
   async function acceptLineIncomingCall(){
@@ -2532,6 +2538,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(activeApp==="line"){
       const memoryAction=e.target.closest("[data-line-memory-action]");
       if(memoryAction){const action=memoryAction.dataset.lineMemoryAction;if(action==="edit"){editLineMemory(memoryAction.dataset.memoryId);return;}if(action==="delete"){deleteLineMemory(memoryAction.dataset.memoryId);return;}if(action==="cancel"){lineMemoryEditingId=null;renderLine();return;}}
+      const testIncomingCall=e.target.closest("[data-line-call-test]");
+      if(testIncomingCall){if(lineCallActive||phoneCallMode){showToast("目前有通話進行中，暫時不能測試");return;}showLineIncomingCall(true);return;}
       const callAction=e.target.closest("[data-line-call-action]");
       if(callAction){const action=callAction.dataset.lineCallAction;if(action==="hangup"){endLineVoiceCall();return;}if(action==="replay"){replayLineCallVoice();return;}}
       if(!lineHistoryLoaded)return;
