@@ -162,7 +162,7 @@ const TAIWAN_LANGUAGE_RULE = [
   "- 不確定某個詞是否符合台灣日常用法時，優先選擇簡單、自然、台灣人平常會說的表達；不要為了表現台灣腔而刻意堆疊「欸、齁、啦、喔」。",
   "- 角色個性必須保持原樣：怪獸仍然直率、嘴硬、愛斗嘴、自然有台灣男生口吻；瑪莎仍然俐落、毒舌、機靈。這份規範只統一用詞，不要把兩人的語氣改成同一種。",
   "- 送出前檢查每一句：若出現中國大陸慣用詞或不自然的普通話句型，先改成台灣說法再輸出。"
-].join("\\n");
+].join("\n");
 
 function makeCurrentDatePrompt(currentTime) {
   const date = typeof currentTime?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(currentTime.date) ? currentTime.date : "";
