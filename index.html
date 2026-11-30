@@ -177,12 +177,51 @@ button{border:0;cursor:pointer}
 .wallpaper-file-picker{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .wallpaper-file-picker input{position:absolute;inset:0;width:100%;height:100%;opacity:0;display:block;margin:0;padding:0;cursor:pointer;font-size:100px}
 .wallpaper-settings-footnote{font-size:11px;color:#9298a1;line-height:1.65;margin:13px 4px 0}
-.calendar-head{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 8px}
-.calendar-head strong{font-size:24px}
-.calendar-grid{padding:8px 14px;display:grid;grid-template-columns:repeat(7,1fr);gap:8px 0;text-align:center}
+.calendar-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px 8px}
+.calendar-head strong{font-size:23px}
+.calendar-head button{width:34px;height:34px;border-radius:50%;background:#fff;color:#087cff;font-size:23px;display:grid;place-items:center}
+.calendar-grid{padding:8px 14px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px 0;text-align:center}
 .calendar-grid span{height:35px;display:grid;place-items:center;font-size:14px;color:#333}
 .calendar-grid .weekday{height:24px;color:#8b9099;font-size:11px}
 .calendar-grid .today{background:#e84b54;color:#fff;border-radius:50%;width:31px;height:31px;justify-self:center}
+.calendar-grid .event-day:not(.today)::after{content:"";position:absolute;bottom:1px;width:4px;height:4px;border-radius:50%;background:#e88b79}
+.calendar-app{height:100%;min-height:100%;background:#f7f7f9;padding-bottom:20px}
+.calendar-top-actions{display:flex;align-items:center;justify-content:space-between;padding:3px 18px 9px}
+.calendar-top-actions button{background:transparent;color:#087cff;font-size:13px;padding:6px 2px}
+.calendar-grid .calendar-day{position:relative;height:39px;min-width:0;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#333;font-size:13px}
+.calendar-grid .calendar-day-number{width:29px;height:29px;display:grid;place-items:center;border-radius:50%;font-size:13px}
+.calendar-grid .calendar-day.today .calendar-day-number{background:#e84b54;color:#fff}
+.calendar-grid .calendar-day.selected:not(.today) .calendar-day-number{background:#e8edf7;color:#1f2937;font-weight:750}
+.calendar-grid .calendar-day.event-day .calendar-day-dot{width:4px;height:4px;border-radius:50%;background:#e88b79;position:absolute;bottom:0}
+.calendar-grid .calendar-day.today.event-day .calendar-day-dot{background:#fff}
+.calendar-agenda{margin:7px 15px 0;padding:15px 14px 16px;background:#fff;border-radius:15px;min-height:150px;box-shadow:0 1px 5px #00000008}
+.calendar-agenda-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.calendar-agenda-heading strong{font-size:15px;color:#25272b}
+.calendar-agenda-heading span{font-size:10px;color:#969ba2}
+.calendar-event-card{padding:11px 11px;margin-top:8px;border-radius:11px;background:#fbf7f5;border-left:3px solid #d99b86}
+.calendar-event-top{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#9b8276;font-size:10px}
+.calendar-event-title{display:block;margin-top:6px;color:#34302e;font-size:13px;line-height:1.45;font-weight:700}
+.calendar-event-detail{margin-top:5px;color:#77716d;font-size:11px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.calendar-event-actions{display:flex;justify-content:flex-end;gap:13px;margin-top:8px}
+.calendar-event-actions button{padding:2px 0;background:transparent;color:#8a7770;font-size:10px}
+.calendar-event-actions button:last-child{color:#c27b72}
+.calendar-empty{padding:15px 6px;color:#a0a5ac;text-align:center;font-size:12px;line-height:1.65}
+.calendar-event-form{margin:12px 15px 0;padding:14px;background:#fff;border:1px solid #eee8e3;border-radius:14px;box-shadow:0 2px 8px #30251f08}
+.calendar-event-form-title{font-size:14px;font-weight:750;color:#39322e;margin-bottom:8px}
+.calendar-event-label{display:block;margin:10px 0 6px;color:#77706b;font-size:11px;font-weight:650}
+.calendar-event-input,.calendar-event-select,.calendar-event-textarea{width:100%;border:1px solid #e7e1dc;border-radius:9px;background:#fcfbfa;color:#33302d;font-size:13px;outline:none}
+.calendar-event-input,.calendar-event-select{height:40px;padding:0 10px}
+.calendar-event-textarea{min-height:64px;padding:9px 10px;resize:vertical;line-height:1.5}
+.calendar-event-repeat{display:flex;align-items:center;gap:8px;margin-top:12px;color:#68615c;font-size:11px}
+.calendar-event-repeat input{width:16px;height:16px;accent-color:#a66f5d}
+.calendar-event-form-actions{display:flex;gap:8px;margin-top:12px}
+.calendar-event-form-actions button{height:39px;flex:1;border-radius:9px;font-size:12px;font-weight:700}
+.calendar-event-save{background:#9a6655;color:#fff}
+.calendar-event-cancel{background:#f3f0ed;color:#716a65}
+.home-calendar-next{display:block;min-width:0;height:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#a06f60;font-size:9px;line-height:15px;text-align:left;padding-left:2px;font-weight:650}
+.home-calendar-days span.event-day:not(.today)::after{content:"";position:absolute;bottom:0;width:3px;height:3px;border-radius:50%;background:#df927f}
+.home-calendar-days span.event-day{position:relative}
+.home-calendar-days span.today.event-day::after{content:"";position:absolute;bottom:-2px;width:3px;height:3px;border-radius:50%;background:#fff}
 .photo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px}
 .photo-tile{aspect-ratio:1;background:linear-gradient(135deg,#e8bca4,#687b9b);position:relative;overflow:hidden}
 .photo-tile:nth-child(3n){background:linear-gradient(140deg,#d7d9d2,#7c8b80)}
@@ -481,6 +520,8 @@ button{border:0;cursor:pointer}
 .line-timeline-type{padding:3px 7px;border-radius:9px;background:#f8eee9;color:#9a6655;font-weight:700}
 .line-timeline-entry-title{display:block;margin-top:9px;color:#39322e;font-size:14px;line-height:1.45;font-weight:750;overflow-wrap:anywhere}
 .line-timeline-entry-detail{margin-top:6px;color:#77716d;font-size:11px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.line-timeline-repeat{display:flex;align-items:center;gap:8px;margin:11px 0 3px;color:#68615c;font-size:11px}
+.line-timeline-repeat input{width:16px;height:16px;accent-color:#a66f5d}
 .line-timeline-entry-actions{display:flex;justify-content:flex-end;gap:14px;margin-top:9px}
 .line-timeline-entry-actions button{padding:3px 0;background:transparent;color:#8a7770;font-size:10px}
 .line-timeline-entry-actions button:last-child{color:#c27b72}
@@ -838,15 +879,60 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       detail:isBirthday?"記得跟他說生日快樂，再給他一個大大的親親 ♡":(daysUntil===1?"明天就是阿翊生日，記得準備驚喜 ♡": "距離 11 月 28 日還有 "+daysUntil+" 天，記得準備驚喜 ♡")
     };
   }
+  function readTimelineEventsForPhone(){
+    try{
+      const raw=localStorage.getItem("1128hbd_shared_timeline_v1");
+      const parsed=raw?JSON.parse(raw):{};
+      return Array.isArray(parsed.events)?parsed.events.filter(item=>item&&typeof item.title==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(String(item.date||""))):[];
+    }catch(_){return []}
+  }
+  function phoneCalendarDateKey(date){
+    const pad=value=>String(value).padStart(2,"0");
+    return date.getFullYear()+"-"+pad(date.getMonth()+1)+"-"+pad(date.getDate());
+  }
+  function phoneTimelineEventMatchesDate(event,dateKey){
+    if(event.date===dateKey)return true;
+    return event.repeatYearly===true&&typeof event.date==="string"&&event.date.slice(5)===dateKey.slice(5);
+  }
+  function phoneTimelineEventsForDate(dateKey){
+    return readTimelineEventsForPhone().filter(event=>phoneTimelineEventMatchesDate(event,dateKey));
+  }
+  function findNextTimelineEventForPhone(now){
+    const todayKey=phoneCalendarDateKey(now),todayUtc=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
+    const candidates=[];
+    readTimelineEventsForPhone().forEach(event=>{
+      let target;
+      if(event.repeatYearly===true){
+        const month=Number(event.date.slice(5,7))-1,day=Number(event.date.slice(8,10));
+        target=new Date(now.getFullYear(),month,day);
+        if(target.getMonth()!==month||target.getDate()!==day)return;
+        if(phoneCalendarDateKey(target)<todayKey)target=new Date(now.getFullYear()+1,month,day);
+      }else{
+        const [year,month,day]=event.date.split("-").map(Number);
+        target=new Date(year,month-1,day);
+        if(target.getFullYear()!==year||target.getMonth()!==month-1||target.getDate()!==day||phoneCalendarDateKey(target)<todayKey)return;
+      }
+      const days=Math.round((Date.UTC(target.getFullYear(),target.getMonth(),target.getDate())-todayUtc)/86400000);
+      candidates.push({event,date:target,days});
+    });
+    candidates.sort((a,b)=>a.days-b.days);
+    return candidates[0]||null;
+  }
   function buildMonthCells(now,cellClass){
     const year=now.getFullYear(),month=now.getMonth();
     const firstWeekday=new Date(year,month,1).getDay();
     const daysInMonth=new Date(year,month+1,0).getDate();
+    const eventDays=new Set();
+    readTimelineEventsForPhone().forEach(event=>{
+      const [eventYear,eventMonth,eventDay]=event.date.split("-").map(Number);
+      if(eventYear===year&&eventMonth-1===month)eventDays.add(eventDay);
+      else if(event.repeatYearly===true&&eventMonth-1===month)eventDays.add(eventDay);
+    });
     return Array.from({length:42},(_,index)=>{
       const day=index-firstWeekday+1;
       if(day<1||day>daysInMonth)return '<span class="'+cellClass+' empty"></span>';
-      const today=day===now.getDate();
-      return '<span class="'+cellClass+(today?' today':'')+'">'+day+'</span>';
+      const today=day===now.getDate(),hasEvent=eventDays.has(day);
+      return '<span class="'+cellClass+(today?' today':'')+(hasEvent?' event-day':'')+'">'+day+'</span>';
     }).join("");
   }
   function renderHomeWidgets(){
@@ -856,6 +942,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const weekday=new Intl.DateTimeFormat("zh-TW",{weekday:"long"}).format(now);
     const year=now.getFullYear(),month=now.getMonth()+1;
     const weekdays=["日","一","二","三","四","五","六"].map(day=>'<span>'+day+'</span>').join("");
+    const nextEvent=findNextTimelineEventForPhone(now);
+    const nextLabel=nextEvent?(nextEvent.days===0?"今天":"還有 "+nextEvent.days+" 天")+" · "+nextEvent.event.title:"把重要日子收藏進共同紀念日 ♡";
     host.innerHTML=
       '<button class="home-widget home-note-widget" data-home-widget="notes" aria-label="開啟備忘錄：'+birthday.title+'">'+
         '<span class="home-note-icon" aria-hidden="true"></span>'+
@@ -864,7 +952,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       '</button>'+
       '<button class="home-widget home-calendar-widget" data-home-widget="calendar" aria-label="開啟行事曆">'+
         '<span class="home-calendar-left"><span class="home-calendar-weekday">'+weekday+'</span><strong class="home-calendar-date">'+now.getDate()+'</strong></span>'+
-        '<span class="home-calendar-right"><span class="home-calendar-month">'+year+'年 '+month+'月</span><span class="home-calendar-weekdays">'+weekdays+'</span><span class="home-calendar-days">'+buildMonthCells(now,"")+'</span></span>'+
+        '<span class="home-calendar-right"><span class="home-calendar-month">'+year+'年 '+month+'月</span><span class="home-calendar-weekdays">'+weekdays+'</span><span class="home-calendar-days">'+buildMonthCells(now,"")+'</span><span class="home-calendar-next">♡ '+lineEscape(nextLabel)+'</span></span>'+
       '</button>';
   }
 
@@ -1255,6 +1343,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
           type,title:item.title.replace(/[\u0000-\u001f]/g," ").trim().slice(0,60),
           detail:typeof item.detail==="string"?item.detail.replace(/[\u0000-\u001f]/g," ").trim().slice(0,240):"",
           source,sourceId:typeof item.sourceId==="string"?item.sourceId.slice(0,140):"",
+          repeatYearly:item.repeatYearly===true,
           createdAt:Number.isFinite(Number(item.createdAt))?Number(item.createdAt):Date.now(),
           updatedAt:Number.isFinite(Number(item.updatedAt))?Number(item.updatedAt):Date.now()
         };
@@ -1266,6 +1355,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   }
   let lineTimelineEvents=loadLineTimelineEvents();
   let lineTimelinePreviousView="friend-profile",lineTimelineFormOpen=false,lineTimelineEditingId=null;
+  let calendarViewDate=new Date(new Date().getFullYear(),new Date().getMonth(),1),calendarSelectedDate=lineTimelineToday(),calendarFormOpen=false,calendarEditingId=null;
   function saveLineTimelineEvents(){
     lineTimelineEvents=normalizeLineTimelineEvents(lineTimelineEvents);
     try{localStorage.setItem(LINE_TIMELINE_STORAGE_KEY,JSON.stringify({events:lineTimelineEvents,updatedAt:Date.now()}));return true}
@@ -1288,13 +1378,14 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const now=Date.now(),date=lineTimelineToday();
     const item={
       id,date,type:event.source,title:String(event.title||"共同回憶").slice(0,60),
-      detail:String(event.detail||"").slice(0,240),source:event.source,sourceId:event.sourceId,
+      detail:String(event.detail||"").slice(0,240),source:event.source,sourceId:event.sourceId,repeatYearly:false,
       createdAt:now,updatedAt:now
     };
     const index=lineTimelineEvents.findIndex(entry=>entry.id===id);
     if(index>=0)lineTimelineEvents[index]={...lineTimelineEvents[index],...item,createdAt:lineTimelineEvents[index].createdAt};
     else lineTimelineEvents.push(item);
-    return saveLineTimelineEvents();
+    const saved=saveLineTimelineEvents();if(saved)renderHomeWidgets();
+    return saved;
   }
   function lineTimelineMemoryForPrompt(){
     const events=normalizeLineTimelineEvents(lineTimelineEvents).slice().sort((a,b)=>a.date.localeCompare(b.date)).slice(-8);
@@ -1553,14 +1644,92 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const events=normalizeLineTimelineEvents(lineTimelineEvents).slice().sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt-a.createdAt);
     const editing=lineTimelineEvents.find(item=>item.id===lineTimelineEditingId)||null;
     const form=lineTimelineFormOpen
-      ?'<form class="line-timeline-form" id="lineTimelineForm"><div class="line-timeline-form-title">'+(editing?"編輯這段回憶":"把這一天記下來")+'</div><label class="line-timeline-label" for="lineTimelineDate">日期</label><input class="line-timeline-input" id="lineTimelineDate" type="date" required value="'+lineEscape(editing?.date||lineTimelineToday())+'"><label class="line-timeline-label" for="lineTimelineType">這是怎樣的日子？</label><select class="line-timeline-select" id="lineTimelineType">'+LINE_TIMELINE_TYPES.filter(item=>["anniversary","first","trip","daily"].includes(item.id)).map(item=>'<option value="'+item.id+'" '+((editing?.type||"anniversary")===item.id?"selected":"")+'>'+item.label+'</option>').join("")+'</select><label class="line-timeline-label" for="lineTimelineTitle">替這一天取個名字</label><input class="line-timeline-input" id="lineTimelineTitle" maxlength="60" required value="'+lineEscape(editing?.title||"")+'" placeholder="例如：第一次一起去看海"><label class="line-timeline-label" for="lineTimelineDetail">想留下的細節（選填）</label><textarea class="line-timeline-textarea" id="lineTimelineDetail" maxlength="240" placeholder="那天發生了什麼？有沒有一句一直記得的話？">'+lineEscape(editing?.detail||"")+'</textarea><div class="line-timeline-form-actions"><button class="line-timeline-save" type="submit">'+(editing?"儲存修改":"收藏這一天")+'</button><button class="line-timeline-cancel" type="button" data-line-timeline-action="cancel">取消</button></div></form>'
+      ?'<form class="line-timeline-form" id="lineTimelineForm"><div class="line-timeline-form-title">'+(editing?"編輯這段回憶":"把這一天記下來")+'</div><label class="line-timeline-label" for="lineTimelineDate">日期</label><input class="line-timeline-input" id="lineTimelineDate" type="date" required value="'+lineEscape(editing?.date||lineTimelineToday())+'"><label class="line-timeline-label" for="lineTimelineType">這是怎樣的日子？</label><select class="line-timeline-select" id="lineTimelineType">'+LINE_TIMELINE_TYPES.filter(item=>["anniversary","first","trip","daily"].includes(item.id)).map(item=>'<option value="'+item.id+'" '+((editing?.type||"anniversary")===item.id?"selected":"")+'>'+item.label+'</option>').join("")+'</select><label class="line-timeline-repeat"><input id="lineTimelineRepeatYearly" type="checkbox" '+((editing?.repeatYearly??((editing?.type||"anniversary")==="anniversary"))?"checked":"")+'> 每年提醒這一天</label><label class="line-timeline-label" for="lineTimelineTitle">替這一天取個名字</label><input class="line-timeline-input" id="lineTimelineTitle" maxlength="60" required value="'+lineEscape(editing?.title||"")+'" placeholder="例如：第一次一起去看海"><label class="line-timeline-label" for="lineTimelineDetail">想留下的細節（選填）</label><textarea class="line-timeline-textarea" id="lineTimelineDetail" maxlength="240" placeholder="那天發生了什麼？有沒有一句一直記得的話？">'+lineEscape(editing?.detail||"")+'</textarea><div class="line-timeline-form-actions"><button class="line-timeline-save" type="submit">'+(editing?"儲存修改":"收藏這一天")+'</button><button class="line-timeline-cancel" type="button" data-line-timeline-action="cancel">取消</button></div></form>'
       :"";
     const cards=events.map(item=>{
       const manual=item.source==="manual";
       const typeLabel=manual?lineTimelineTypeLabel(item.type):item.source==="photo"?"共同相簿":"共同歌單";
-      return '<article class="line-timeline-entry"><span class="line-timeline-dot" aria-hidden="true">'+lineEscape(lineTimelineIcon(item.type))+'</span><div class="line-timeline-entry-meta"><span>'+lineEscape(lineTimelineDateLabel(item.date))+'</span><span class="line-timeline-type">'+lineEscape(typeLabel)+'</span></div><strong class="line-timeline-entry-title">'+lineEscape(item.title)+'</strong>'+(item.detail?'<div class="line-timeline-entry-detail">'+lineEscape(item.detail)+'</div>':"")+(manual?'<div class="line-timeline-entry-actions"><button type="button" data-line-timeline-action="edit" data-timeline-id="'+lineEscape(item.id)+'">編輯</button><button type="button" data-line-timeline-action="delete" data-timeline-id="'+lineEscape(item.id)+'">刪除</button></div>':"")+'</article>';
+      return '<article class="line-timeline-entry"><span class="line-timeline-dot" aria-hidden="true">'+lineEscape(lineTimelineIcon(item.type))+'</span><div class="line-timeline-entry-meta"><span>'+lineEscape(lineTimelineDateLabel(item.date))+'</span><span class="line-timeline-type">'+lineEscape(typeLabel)+(item.repeatYearly?" · 每年":"")+'</span></div><strong class="line-timeline-entry-title">'+lineEscape(item.title)+'</strong>'+(item.detail?'<div class="line-timeline-entry-detail">'+lineEscape(item.detail)+'</div>':"")+(manual?'<div class="line-timeline-entry-actions"><button type="button" data-line-timeline-action="edit" data-timeline-id="'+lineEscape(item.id)+'">編輯</button><button type="button" data-line-timeline-action="delete" data-timeline-id="'+lineEscape(item.id)+'">刪除</button></div>':"")+'</article>';
     }).join("");
     return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">共同紀念日</span><button data-line-action="add-timeline-event" aria-label="新增紀念日" style="font-size:24px;line-height:1">＋</button></div><div class="line-timeline-page"><div class="line-timeline-intro"><strong>有些日子，值得一直記得。</strong><p>把你們的重要紀念日、第一次和日常小事收在這裡。分享給怪獸的照片和歌曲，也會自動留下足跡。</p><div class="line-timeline-summary"><span>你們一起收藏的時光</span><span>'+events.length+' 件回憶</span></div></div>'+(!lineTimelineFormOpen?'<button class="line-timeline-add" type="button" data-line-action="add-timeline-event">＋ 記下一個重要日子</button>':"")+form+'<div class="line-timeline-list">'+(cards||'<div class="line-timeline-empty">時間軸還是空的。<br>先記下一個對你們有意義的日子吧 ♡</div>')+'</div><div class="line-timeline-footnote">手動新增的紀念日，以及你們分享過的照片和歌曲，都會保存在這台手機的瀏覽器裡。怪獸聊天時也會參考你親自記下的紀念日。</div></div>';
+  }
+  function calendarMonthLabel(date){
+    return date.getFullYear()+"年 "+(date.getMonth()+1)+"月";
+  }
+  function lineTimelineEventsForDate(dateKey){
+    return normalizeLineTimelineEvents(lineTimelineEvents).filter(event=>phoneTimelineEventMatchesDate(event,dateKey))
+      .sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  }
+  function calendarMonthCells(date){
+    const year=date.getFullYear(),month=date.getMonth(),firstWeekday=new Date(year,month,1).getDay(),daysInMonth=new Date(year,month+1,0).getDate();
+    return Array.from({length:42},(_,index)=>{
+      const day=index-firstWeekday+1;
+      if(day<1||day>daysInMonth)return '<span class="calendar-day empty"></span>';
+      const key=phoneCalendarDateKey(new Date(year,month,day)),today=key===lineTimelineToday(),selected=key===calendarSelectedDate;
+      const events=lineTimelineEventsForDate(key);
+      return '<button type="button" class="calendar-day'+(today?' today':'')+(selected?' selected':'')+(events.length?' event-day':'')+'" data-calendar-day="'+key+'" aria-label="'+key+(events.length?'，'+events.length+'件回憶':'')+'"><span class="calendar-day-number">'+day+'</span>'+(events.length?'<i class="calendar-day-dot" aria-hidden="true"></i>':'')+'</button>';
+    }).join("");
+  }
+  function calendarEventForm(){
+    const editing=lineTimelineEvents.find(item=>item.id===calendarEditingId)||null;
+    const options=LINE_TIMELINE_TYPES.filter(item=>["anniversary","first","trip","daily"].includes(item.id)).map(item=>'<option value="'+item.id+'" '+((editing?.type||"anniversary")===item.id?"selected":"")+'>'+item.label+'</option>').join("");
+    return '<form class="calendar-event-form" id="calendarEventForm"><div class="calendar-event-form-title">'+(editing?"編輯這個日子":"新增一個重要日子")+'</div><label class="calendar-event-label" for="calendarEventDate">日期</label><input class="calendar-event-input" id="calendarEventDate" type="date" required value="'+lineEscape(editing?.date||calendarSelectedDate)+'"><label class="calendar-event-label" for="calendarEventType">分類</label><select class="calendar-event-select" id="calendarEventType">'+options+'</select><label class="calendar-event-repeat"><input id="calendarEventRepeatYearly" type="checkbox" '+((editing?.repeatYearly??((editing?.type||"anniversary")==="anniversary"))?"checked":"")+'> 每年提醒這一天</label><label class="calendar-event-label" for="calendarEventTitle">事件名稱</label><input class="calendar-event-input" id="calendarEventTitle" maxlength="60" required value="'+lineEscape(editing?.title||"")+'" placeholder="例如：第一次一起看演唱會"><label class="calendar-event-label" for="calendarEventDetail">備註（選填）</label><textarea class="calendar-event-textarea" id="calendarEventDetail" maxlength="240" placeholder="想留給未來的自己的一句話">'+lineEscape(editing?.detail||"")+'</textarea><div class="calendar-event-form-actions"><button class="calendar-event-save" type="submit">'+(editing?"儲存修改":"加入行事曆")+'</button><button class="calendar-event-cancel" type="button" data-calendar-action="cancel">取消</button></div></form>';
+  }
+  function renderCalendarApp(){
+    if(!lineTimelineValidDate(calendarSelectedDate))calendarSelectedDate=lineTimelineToday();
+    const selectedEvents=lineTimelineEventsForDate(calendarSelectedDate);
+    const cards=selectedEvents.map(item=>{
+      const manual=item.source==="manual";
+      const label=manual?lineTimelineTypeLabel(item.type):item.source==="photo"?"共同相簿":"共同歌單";
+      return '<article class="calendar-event-card"><div class="calendar-event-top"><span>'+lineEscape(label)+(item.repeatYearly?" · 每年":"")+'</span><span>'+lineEscape(item.source==="manual"?"共同紀念日":item.source==="photo"?"LINE 照片":"LINE 歌曲")+'</span></div><strong class="calendar-event-title">'+lineEscape(item.title)+'</strong>'+(item.detail?'<div class="calendar-event-detail">'+lineEscape(item.detail)+'</div>':"")+(manual?'<div class="calendar-event-actions"><button type="button" data-calendar-event-action="edit" data-event-id="'+lineEscape(item.id)+'">編輯</button><button type="button" data-calendar-event-action="delete" data-event-id="'+lineEscape(item.id)+'">刪除</button></div>':"")+'</article>';
+    }).join("");
+    const body='<div class="calendar-app"><div class="calendar-head"><button type="button" data-calendar-action="prev-month" aria-label="上一個月">‹</button><strong>'+calendarMonthLabel(calendarViewDate)+'</strong><button type="button" data-calendar-action="next-month" aria-label="下一個月">›</button></div><div class="calendar-top-actions"><button type="button" data-calendar-action="today">今天</button><button type="button" data-calendar-action="add">＋ 新增紀念日</button></div><div class="calendar-grid">'+["日","一","二","三","四","五","六"].map(x=>'<span class="weekday">'+x+'</span>').join("")+calendarMonthCells(calendarViewDate)+'</div>'+(calendarFormOpen?calendarEventForm():"")+'<section class="calendar-agenda"><div class="calendar-agenda-heading"><strong>'+lineEscape(lineTimelineDateLabel(calendarSelectedDate))+'</strong><span>'+selectedEvents.length+' 件安排</span></div>'+(cards||'<div class="calendar-empty">這一天還沒有安排。<br>想記下什麼重要的小事嗎？ ♡</div>')+'</section></div>';
+    appWindow.innerHTML=appShell("行事曆",body,'<button class="nav-action" data-calendar-action="add">新增</button>');
+    checkCalendarTodayReminder();
+  }
+  function shiftCalendarMonth(amount){
+    calendarViewDate=new Date(calendarViewDate.getFullYear(),calendarViewDate.getMonth()+amount,1);
+    calendarSelectedDate=phoneCalendarDateKey(calendarViewDate);
+    calendarFormOpen=false;calendarEditingId=null;renderCalendarApp();
+  }
+  function saveCalendarEvent(){
+    const date=String($("#calendarEventDate")?.value||"").trim(),type=String($("#calendarEventType")?.value||"anniversary");
+    const title=String($("#calendarEventTitle")?.value||"").trim().slice(0,60),detail=String($("#calendarEventDetail")?.value||"").trim().slice(0,240);
+    const repeatYearly=type==="anniversary"&&!!$("#calendarEventRepeatYearly")?.checked;
+    if(!lineTimelineValidDate(date)){showToast("請選擇正確的日期");return}
+    if(!["anniversary","first","trip","daily"].includes(type)){showToast("請選擇事件分類");return}
+    if(!title){showToast("先替這一天取個名字吧");return}
+    const now=Date.now();
+    if(calendarEditingId){
+      const index=lineTimelineEvents.findIndex(item=>item.id===calendarEditingId&&item.source==="manual");
+      if(index<0){showToast("找不到這個日子，請重新新增");calendarEditingId=null;return}
+      lineTimelineEvents[index]={...lineTimelineEvents[index],date,type,title,detail,repeatYearly,updatedAt:now};
+    }else{
+      if(lineTimelineEvents.length>=100){showToast("共同時間軸最多收藏 100 件回憶");return}
+      if(lineTimelineEvents.some(item=>item.source==="manual"&&item.date===date&&item.title.toLowerCase()===title.toLowerCase())){showToast("這一天已經記錄過囉");return}
+      lineTimelineEvents.push({id:"timeline-"+now+"-"+Math.random().toString(36).slice(2,7),date,type,title,detail,source:"manual",sourceId:"",repeatYearly,createdAt:now,updatedAt:now});
+    }
+    if(!saveLineTimelineEvents())return;
+    calendarSelectedDate=date;calendarViewDate=new Date(Number(date.slice(0,4)),Number(date.slice(5,7))-1,1);
+    calendarFormOpen=false;calendarEditingId=null;renderHomeWidgets();renderCalendarApp();showToast("已加入你們的共同紀念日 ♡");
+  }
+  function editCalendarEvent(id){
+    const item=lineTimelineEvents.find(event=>event.id===id&&event.source==="manual");if(!item)return;
+    calendarEditingId=id;calendarFormOpen=true;renderCalendarApp();
+  }
+  function deleteCalendarEvent(id){
+    const item=lineTimelineEvents.find(event=>event.id===id&&event.source==="manual");if(!item)return;
+    if(!window.confirm("確定要刪除「"+item.title+"」嗎？"))return;
+    lineTimelineEvents=lineTimelineEvents.filter(event=>event.id!==id);saveLineTimelineEvents();
+    calendarFormOpen=false;calendarEditingId=null;renderHomeWidgets();renderCalendarApp();showToast("已從行事曆移除");
+  }
+  function checkCalendarTodayReminder(){
+    const today=lineTimelineToday(),events=lineTimelineEventsForDate(today);
+    if(!events.length)return;
+    const key="1128hbd_calendar_reminder_seen_"+today;
+    try{if(localStorage.getItem(key)==="1")return;localStorage.setItem(key,"1")}catch(_){}
+    const titles=events.slice(0,2).map(item=>item.title).join("、");
+    showToast(events.length===1?"今天有重要日子："+titles+" ♡":"今天有 "+events.length+" 件值得記住的事 ♡");
   }
   function lineCallSettingsPage(){
     const settings=normalizeLineCallSettings(lineStore.callSettings);
@@ -1639,6 +1808,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const type=String($("#lineTimelineType")?.value||"anniversary");
     const title=String($("#lineTimelineTitle")?.value||"").trim().slice(0,60);
     const detail=String($("#lineTimelineDetail")?.value||"").trim().slice(0,240);
+    const repeatYearly=type==="anniversary"&&!!$("#lineTimelineRepeatYearly")?.checked;
     if(!lineTimelineValidDate(date)){showToast("請選擇正確的日期");return}
     if(!LINE_TIMELINE_TYPES.some(item=>["anniversary","first","trip","daily"].includes(item.id)&&item.id===type)){showToast("請選擇回憶分類");return}
     if(!title){showToast("先替這一天取個名字吧");return}
@@ -1646,14 +1816,14 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(lineTimelineEditingId){
       const index=lineTimelineEvents.findIndex(item=>item.id===lineTimelineEditingId);
       if(index<0){showToast("找不到這段回憶，請重新新增");lineTimelineEditingId=null;return}
-      lineTimelineEvents[index]={...lineTimelineEvents[index],date,type,title,detail,updatedAt:now};
+      lineTimelineEvents[index]={...lineTimelineEvents[index],date,type,title,detail,repeatYearly,updatedAt:now};
     }else{
       if(lineTimelineEvents.length>=100){showToast("時間軸最多收藏 100 件回憶，先整理一下吧");return}
       if(lineTimelineEvents.some(item=>item.source==="manual"&&item.date===date&&item.title.toLocaleLowerCase()===title.toLocaleLowerCase())){showToast("這一天已經記錄過囉");return}
-      lineTimelineEvents.push({id:"timeline-"+now+"-"+Math.random().toString(36).slice(2,7),date,type,title,detail,source:"manual",sourceId:"",createdAt:now,updatedAt:now});
+      lineTimelineEvents.push({id:"timeline-"+now+"-"+Math.random().toString(36).slice(2,7),date,type,title,detail,source:"manual",sourceId:"",repeatYearly,createdAt:now,updatedAt:now});
     }
     if(!saveLineTimelineEvents())return;
-    lineTimelineEditingId=null;lineTimelineFormOpen=false;renderLine();showToast("這一天已收藏進你們的時間軸 ♡");
+    lineTimelineEditingId=null;lineTimelineFormOpen=false;renderHomeWidgets();renderLine();showToast("這一天已收藏進你們的時間軸 ♡");
   }
   function editLineTimelineEvent(id){
     const item=lineTimelineEvents.find(event=>event.id===id&&event.source==="manual");
@@ -3489,11 +3659,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       $("#wallpaperRow").addEventListener("click",renderWallpaperSettings);
       return;
     }
-    if(id==="calendar"){
-      const now=new Date(),year=now.getFullYear(),month=now.getMonth()+1;
-      const body='<div class="calendar-head"><strong>'+year+'年 '+month+'月</strong><span style="color:#087cff">今天</span></div><div class="calendar-grid">'+["日","一","二","三","四","五","六"].map(x=>'<span class="weekday">'+x+'</span>').join("")+buildMonthCells(now,"calendar-day")+'</div><div style="padding:20px;color:#9298a1;font-size:13px">今天沒有行程</div>';
-      appWindow.innerHTML=appShell("行事曆",body);return;
-    }
+    if(id==="calendar"){renderCalendarApp();return;}
     if(id==="photos"){renderPhotos();return;}
     if(id==="camera"){
       appWindow.innerHTML='<div class="app-status-spacer" style="background:#111"></div><div class="camera-preview"><div class="camera-lens"></div></div><div class="camera-controls"><span style="color:#fff">◉</span><button class="shutter" aria-label="拍照"></button><span style="color:#fff">↻</span></div><div class="app-homebar" style="background:#111"><div style="width:135px;height:5px;border-radius:8px;background:#fff"></div></div>';return;
@@ -3570,6 +3736,21 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
           return;
         }
       }
+    }
+    if(activeApp==="calendar"){
+      const action=e.target.closest("[data-calendar-action]");
+      if(action){
+        const name=action.dataset.calendarAction;
+        if(name==="prev-month"){shiftCalendarMonth(-1);return}
+        if(name==="next-month"){shiftCalendarMonth(1);return}
+        if(name==="today"){calendarViewDate=new Date(new Date().getFullYear(),new Date().getMonth(),1);calendarSelectedDate=lineTimelineToday();calendarFormOpen=false;calendarEditingId=null;renderCalendarApp();return}
+        if(name==="add"){calendarEditingId=null;calendarFormOpen=true;renderCalendarApp();return}
+        if(name==="cancel"){calendarFormOpen=false;calendarEditingId=null;renderCalendarApp();return}
+      }
+      const eventAction=e.target.closest("[data-calendar-event-action]");
+      if(eventAction){if(eventAction.dataset.calendarEventAction==="edit"){editCalendarEvent(eventAction.dataset.eventId);return}if(eventAction.dataset.calendarEventAction==="delete"){deleteCalendarEvent(eventAction.dataset.eventId);return}}
+      const day=e.target.closest("[data-calendar-day]");
+      if(day){calendarSelectedDate=day.dataset.calendarDay;calendarFormOpen=false;calendarEditingId=null;renderCalendarApp();return}
     }
     if(activeApp==="photos"){
       const photoAction=e.target.closest("[data-photo-action]");
@@ -3670,6 +3851,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(e.target&&e.target.id==="lineCallComposer"){e.preventDefault();sendLineCallMessage();return}
     if(e.target&&e.target.id==="lineMemoryForm"){e.preventDefault();saveLineMemory();return}
     if(e.target&&e.target.id==="lineTimelineForm"){e.preventDefault();saveLineTimelineEvent();return}
+    if(e.target&&e.target.id==="calendarEventForm"){e.preventDefault();saveCalendarEvent();return}
     if(e.target&&e.target.id==="lineCallSettingsForm"){e.preventDefault();saveLineCallSettings();return}
     if(e.target&&e.target.id==="lineNoteSettingsForm"){e.preventDefault();saveLineNoteSettings();return}
     if(e.target&&e.target.id==="lineComposer"){e.preventDefault();sendLineMessage();return}
