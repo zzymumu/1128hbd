@@ -1410,10 +1410,14 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     return saved;
   }
   function lineTimelineMemoryForPrompt(){
-    const events=normalizeLineTimelineEvents(lineTimelineEvents).slice().sort((a,b)=>a.date.localeCompare(b.date)).slice(-8);
-    if(!events.length)return [];
-    const summary=events.map(item=>item.date+" "+item.title+(item.repeatYearly?"（每年提醒）":"")+(item.detail?"（"+item.detail+"）":"")).join("；").slice(0,280);
-    return [{category:"shared",text:"共同紀念日與回憶時間軸："+summary}];
+    const events=normalizeLineTimelineEvents(lineTimelineEvents).slice().sort((a,b)=>a.date.localeCompare(b.date));
+    return events.map(item=>({
+      category:"shared",
+      text:("共同時間軸｜"+item.date+"｜"+lineTimelineTypeLabel(item.type)+"｜"+item.title+(item.repeatYearly?"（每年提醒）":"")+(item.detail?"｜"+item.detail:"")).slice(0,280)
+    }));
+  }
+  function lineMonsterMemoriesForPrompt(){
+    return normalizeLineMemories(lineStore.memories).concat(lineTimelineMemoryForPrompt());
   }
   function normalizeLineCallSettings(raw){
     const value=raw&&typeof raw==="object"?raw:{};
@@ -2138,7 +2142,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       if(memoryCaptured)showToast("怪獸已把這件事記進共同記憶");
       linePendingMessage=null;
       if(activeApp==="line")renderLine();
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:lineActiveCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memory:lineActiveCharacterId==="monster"?normalizeLineMemories(lineStore.memories).concat(lineTimelineMemoryForPrompt()):[],proactiveVoiceEligible:lineActiveCharacterId==="monster"&&lineCanSendProactiveVoice(),requestSongRecommendation:lineActiveCharacterId==="monster"&&payload.requestSongRecommendation===true})});
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:lineActiveCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memories:lineActiveCharacterId==="monster"?lineMonsterMemoriesForPrompt():[],proactiveVoiceEligible:lineActiveCharacterId==="monster"&&lineCanSendProactiveVoice(),requestSongRecommendation:lineActiveCharacterId==="monster"&&payload.requestSongRecommendation===true})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("對方還沒有回覆，請再試一次");
@@ -2264,7 +2268,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
           characterId:"monster",
           messages:messages,
           currentTime:getLineDeviceDateTime(),
-          memory:normalizeLineMemories(lineStore.memories),
+          memories:lineMonsterMemoriesForPrompt(),
           proactiveVoiceEligible:false,
           voiceReplyMode:true
         })
@@ -2504,7 +2508,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
           characterId:"monster",
           messages:history,
           currentTime:getLineDeviceDateTime(),
-          memory:normalizeLineMemories(lineStore.memories),
+          memories:lineMonsterMemoriesForPrompt(),
           proactiveVoiceEligible:allowVoice
         })
       });
@@ -2698,7 +2702,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     renderLineCallLayer();
     await saveLineState();
     try{
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:"monster",messages:messages,currentTime:getLineDeviceDateTime(),memory:normalizeLineMemories(lineStore.memories),proactiveVoiceEligible:false,voiceReplyMode:true})});
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:"monster",messages:messages,currentTime:getLineDeviceDateTime(),memories:lineMonsterMemoriesForPrompt(),proactiveVoiceEligible:false,voiceReplyMode:true})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"怪獸暫時沒有接到訊息，等一下再試試看");
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("怪獸還沒有回覆，請再試一次");
