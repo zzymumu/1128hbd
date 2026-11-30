@@ -3188,11 +3188,6 @@ function linePageHtml(){
     await sendLinePayload({type:"voice",content:content,audioBase64:audioBase64,audioMime:audioMime});
   }
   function appShell(title,body,actions){
-
-    if(!sticker)return;
-    await sendLinePayload({type:"sticker",content:"（妳傳了一張貼圖："+sticker.label+"）",stickerEmoji:sticker.emoji,stickerLabel:sticker.label});
-  }
-  function appShell(title,body,actions){
     return '<div class="app-status-spacer"></div><div class="app-nav"><h2>'+title+'</h2><div>'+(actions||'')+'</div></div><div class="app-content">'+body+'</div><div class="app-homebar"></div>';
   }
   const WALLPAPER_DB_NAME="1128hbd-phone-wallpapers";
