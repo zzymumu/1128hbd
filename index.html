@@ -3212,7 +3212,9 @@ function linePageHtml(){
     session.stopRequested=true;
     if(session.timer){clearTimeout(session.timer);session.timer=null}
     if(session.recognitionRestartTimer){clearTimeout(session.recognitionRestartTimer);session.recognitionRestartTimer=null}
-    // Keep speech recognition alive until MediaRecorder stops; Safari may deliver its final transcript on recognition.onend.
+    if(session.recognitionPrimeTimer){clearTimeout(session.recognitionPrimeTimer);session.recognitionPrimeTimer=null}
+    if(session.recognitionPrimeFallbackTimer){clearTimeout(session.recognitionPrimeFallbackTimer);session.recognitionPrimeFallbackTimer=null}
+    // Let one-shot SpeechRecognition finish naturally where possible; stopping it manually can poison later iOS Safari sessions.
     const recorder=session.recorder;
     if(recorder&&recorder.state!=="inactive"){
       try{recorder.stop()}catch(error){
@@ -3223,8 +3225,49 @@ function linePageHtml(){
       setTimeout(()=>{if(!session.finished)finishLineVoiceRecording(recorder,session)},250);
     }
   }
+  function primeLineVoiceRecognition(session,RecognitionCtor){
+    if(!session||!RecognitionCtor||session.stopRequested||session.finished||session.recorder?.state!=="recording")return false;
+    if(session.recognitionPrimeTimer)clearTimeout(session.recognitionPrimeTimer);
+    if(session.recognitionPrimeFallbackTimer)clearTimeout(session.recognitionPrimeFallbackTimer);
+    const beginRecognition=()=>{
+      if(session.recognitionPrimeTimer){clearTimeout(session.recognitionPrimeTimer);session.recognitionPrimeTimer=null}
+      if(session.recognitionPrimeFallbackTimer){clearTimeout(session.recognitionPrimeFallbackTimer);session.recognitionPrimeFallbackTimer=null}
+      if(session.stopRequested||session.finished||session.recorder?.state!=="recording")return;
+      startLineVoiceRecognition(session,RecognitionCtor);
+    };
+    const synthesis=window.speechSynthesis;
+    if(!synthesis||typeof window.SpeechSynthesisUtterance!=="function"){
+      session.recognitionPrimeTimer=setTimeout(beginRecognition,650);
+      return true;
+    }
+    try{
+      synthesis.cancel();
+      const utterance=new SpeechSynthesisUtterance("嗯");
+      utterance.lang="zh-TW";
+      utterance.rate=1.15;
+      utterance.pitch=1;
+      utterance.volume=0.015;
+      let started=false;
+      const afterPrime=()=>{
+        if(started)return;
+        started=true;
+        session.recognitionPrimeTimer=setTimeout(beginRecognition,280);
+      };
+      utterance.onend=afterPrime;
+      utterance.onerror=afterPrime;
+      session.recognitionPrimeFallbackTimer=setTimeout(()=>{
+        try{synthesis.cancel()}catch(_){}
+        afterPrime();
+      },2200);
+      synthesis.speak(utterance);
+    }catch(error){
+      console.warn("LINE speech recognition audio-session prime failed:",error);
+      session.recognitionPrimeTimer=setTimeout(beginRecognition,700);
+    }
+    return true;
+  }
   function scheduleLineVoiceRecognitionRestart(session,RecognitionCtor,delay){
-    if(!session||!RecognitionCtor||session.stopRequested||session.finished||session.recorder?.state!=="recording"||session.recognitionRestartCount>=12)return false;
+    if(!session||!RecognitionCtor||session.stopRequested||session.finished||session.recorder?.state!=="recording"||session.recognitionRestartCount>=24)return false;
     if(session.recognitionRestartTimer)clearTimeout(session.recognitionRestartTimer);
     session.recognitionRestartTimer=setTimeout(()=>{
       session.recognitionRestartTimer=null;
@@ -3233,12 +3276,11 @@ function linePageHtml(){
       const previous=session.recognition;
       if(previous){
         previous.onresult=null;previous.onerror=null;previous.onend=null;previous.onstart=null;
-        try{previous.abort()}catch(_){}
       }
       if(session.recognition===previous)session.recognition=null;
       if(lineVoiceSpeechRecognition===previous)lineVoiceSpeechRecognition=null;
-      startLineVoiceRecognition(session,RecognitionCtor);
-    },Math.max(250,Number(delay)||450));
+      primeLineVoiceRecognition(session,RecognitionCtor);
+    },Math.max(250,Number(delay)||350));
     return true;
   }
   function startLineVoiceRecognition(session,RecognitionCtor){
@@ -3248,7 +3290,7 @@ function linePageHtml(){
       recognition=new RecognitionCtor();
       session.recognition=recognition;
       recognition.lang="zh-TW";
-      recognition.continuous=true;
+      recognition.continuous=false;
       recognition.interimResults=true;
       recognition.onstart=()=>{
         if(session.recognition!==recognition)return;
@@ -3367,6 +3409,10 @@ function linePageHtml(){
         pcmSignalDetected:false,
         transcript:"",
         recognition:null,
+        recognitionPrimeTimer:null,
+        recognitionPrimeFallbackTimer:null,
+        recognitionEndWaitTimer:null,
+        recognitionEndAbortTimer:null,
         recognitionCommittedText:"",
         recognitionFinalText:"",
         recognitionInterimText:"",
@@ -3400,14 +3446,16 @@ function linePageHtml(){
       lineVoiceStarting=false;
       lineVoiceRecording=true;
       lineStickerPanelOpen=false;
-      if(SpeechRecognition)startLineVoiceRecognition(session,SpeechRecognition);
+      if(SpeechRecognition)primeLineVoiceRecognition(session,SpeechRecognition);
       renderLine();
-      showToast(session.recognition?"開始錄音，最多 45 秒":session.recognitionRestartTimer?"語音辨識正在重新連線，請正常說話":"開始錄音，結束後請補上語音內容文字");
+      showToast(SpeechRecognition?"開始錄音，正在準備語音辨識…":"開始錄音，結束後請補上語音內容文字");
       session.timer=setTimeout(()=>stopLineVoiceRecording(session),45000);
     }catch(error){
       if(session){
         session.finished=true;
         if(session.recognitionRestartTimer)clearTimeout(session.recognitionRestartTimer);
+        if(session.recognitionPrimeTimer)clearTimeout(session.recognitionPrimeTimer);
+        if(session.recognitionPrimeFallbackTimer)clearTimeout(session.recognitionPrimeFallbackTimer);
         if(session.recognition){
           const recognition=session.recognition;
           recognition.onresult=null;recognition.onerror=null;recognition.onend=null;recognition.onstart=null;
@@ -3436,6 +3484,8 @@ function linePageHtml(){
     session.finished=true;
     if(session.timer){clearTimeout(session.timer);session.timer=null}
     if(session.recognitionRestartTimer){clearTimeout(session.recognitionRestartTimer);session.recognitionRestartTimer=null}
+    if(session.recognitionPrimeTimer){clearTimeout(session.recognitionPrimeTimer);session.recognitionPrimeTimer=null}
+    if(session.recognitionPrimeFallbackTimer){clearTimeout(session.recognitionPrimeFallbackTimer);session.recognitionPrimeFallbackTimer=null}
     const recognition=session.recognition;
     if(recognition){
       if(!session.recognitionEnded){
@@ -3444,16 +3494,21 @@ function linePageHtml(){
           const finishWait=()=>{
             if(settled)return;
             settled=true;
+            if(session.recognitionEndWaitTimer){clearTimeout(session.recognitionEndWaitTimer);session.recognitionEndWaitTimer=null}
+            if(session.recognitionEndAbortTimer){clearTimeout(session.recognitionEndAbortTimer);session.recognitionEndAbortTimer=null}
             session.recognitionResolveEnd=null;
             resolve();
           };
           session.recognitionResolveEnd=finishWait;
-          try{recognition.stop()}catch(_){finishWait()}
-          setTimeout(()=>{
+          session.recognitionEndWaitTimer=setTimeout(()=>{
             if(settled)return;
-            try{recognition.abort()}catch(_){}
-            setTimeout(finishWait,250);
-          },3000);
+            try{recognition.stop()}catch(_){finishWait();return}
+            session.recognitionEndAbortTimer=setTimeout(()=>{
+              if(settled)return;
+              try{recognition.abort()}catch(_){}
+              finishWait();
+            },1400);
+          },3500);
         });
       }
       recognition.onresult=null;
