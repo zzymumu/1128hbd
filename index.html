@@ -846,8 +846,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
 .line-custom-sticker-empty{padding:10px 2px 1px;color:#9aa1a8;font-size:10px;text-align:center}
 .line-custom-sticker-bubble{display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px!important;background:transparent!important;box-shadow:none!important}
 .line-custom-sticker-image{display:block;max-width:150px;max-height:150px;object-fit:contain}
-.line-chat-mic{font-size:19px!important;color:#7d858d!important}
-.line-chat-mic.recording{width:34px!important;height:34px!important;flex-basis:34px!important;border-radius:50%;background:#ffeded!important;color:#e43c3c!important;font-size:15px!important;animation:lineVoicePulse 1s ease-in-out infinite}
+.line-chat-mic{display:inline-flex!important;align-items:center;justify-content:center;font-size:0!important;color:#7d858d!important}
+.line-chat-mic svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.line-chat-mic.recording{width:34px!important;height:34px!important;flex-basis:34px!important;border-radius:50%;background:#ffeded!important;color:#e43c3c!important;font-size:0!important;animation:lineVoicePulse 1s ease-in-out infinite}
+.line-chat-mic.recording svg{width:14px;height:14px;fill:currentColor;stroke:none}
 @keyframes lineVoicePulse{0%,100%{box-shadow:0 0 0 0 #e43c3c22}50%{box-shadow:0 0 0 6px #e43c3c00}}
 .line-voice-preview-overlay{position:absolute;inset:48px 0 28px;z-index:45;display:flex;align-items:flex-end;justify-content:center;padding:12px;background:#0007}
 .line-voice-preview-card{width:100%;padding:18px 16px 16px;border-radius:18px 18px 12px 12px;background:#fff;box-shadow:0 8px 28px #0002}
