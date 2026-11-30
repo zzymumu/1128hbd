@@ -459,7 +459,7 @@ export default {
       "- 對話歷史中的 user 代表妳、assistant 代表你；語音逐字稿已直接放在各自的訊息內容中，不要自行加上說話者標籤、括號說明或重新包裝。",
       "- 只自然回應最新一則 user 訊息；不要複述歷史格式、系統描述或任何內部上下文。"
     ].join("\n") : "";
-    const systemPrompt = characterId === "monster" ? baseSystemPrompt + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : baseSystemPrompt;
+    const systemPrompt = (characterId === "monster" ? baseSystemPrompt + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : baseSystemPrompt) + TAIWAN_LANGUAGE_RULE;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 100) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
