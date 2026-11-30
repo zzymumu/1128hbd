@@ -1087,15 +1087,15 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     try{return JSON.parse(localStorage.getItem(key)||"{}")}catch(_){return {}}
   }
   const LINE_MUSIC_PROVIDERS={
-    auto:"自動識別",netease:"网易云音乐",qqmusic:"QQ音乐",kugou:"酷狗音乐",kuwo:"酷我音乐",
-    qishui:"汽水音乐",migu:"咪咕音乐",applemusic:"Apple Music",spotify:"Spotify",
-    youtubemusic:"YouTube Music",youtube:"YouTube",other:"其他音乐链接"
+    auto:"自動識別",netease:"網易雲音樂",qqmusic:"QQ音樂",kugou:"酷狗音樂",kuwo:"酷我音樂",
+    qishui:"汽水音樂",migu:"咪咕音樂",applemusic:"Apple Music",spotify:"Spotify",
+    youtubemusic:"YouTube Music",youtube:"YouTube",other:"其他音樂連結"
   };
   function lineExtractMusicUrl(value){
     const raw=String(value||"").trim();if(!raw)return "";
     const match=raw.match(/https?:\/\/[^\s<>"'，。！？、]+/i);
     let candidate=(match?match[0]:raw).replace(/[)\]}>.,!?，。！？、]+$/g,"");
-    if(!/^https?:\/\//i.test(candidate)&&/^(?:music\.163\.com|y\.music\.163\.com|163cn\.tv|y\.qq\.com|i\.y\.qq\.com|c6\.y\.qq\.com|kugou\.com|www\.kugou\.com|m\.kugou\.com|kuwo\.cn|www\.kuwo\.cn|music\.apple\.com|open\.spotify\.com|spotify\.link|music\.youtube\.com|youtube\.com|youtu\.be|qishui\.douyin\.com|music\.migu\.cn|migu\.cn)(?:\/|$)/i.test(candidate))candidate="https://"+candidate;
+    if(!/^https?:\/\//i.test(candidate)&&/^(?:music\.163\.com|y\.music\.163\.com|163cn\.tv|y\.qq\.com|i\.y\.qq\.com|c\.y\.qq\.com|c6\.y\.qq\.com|kugou\.com|www\.kugou\.com|m\.kugou\.com|kuwo\.cn|www\.kuwo\.cn|music\.apple\.com|open\.spotify\.com|spotify\.link|music\.youtube\.com|youtube\.com|youtu\.be|qishui\.douyin\.com|music\.migu\.cn|migu\.cn)(?:\/|$)/i.test(candidate))candidate="https://"+candidate;
     return lineSafeSongUrl(candidate);
   }
   function lineMusicProviderFromUrl(value){
@@ -1103,7 +1103,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     try{
       const host=new URL(safe).hostname.toLowerCase().replace(/^www\./,"");
       if(["music.163.com","y.music.163.com","163cn.tv"].includes(host))return "netease";
-      if(["y.qq.com","i.y.qq.com","i2.y.qq.com","c6.y.qq.com"].includes(host))return "qqmusic";
+      if(["y.qq.com","i.y.qq.com","i2.y.qq.com","c.y.qq.com","c6.y.qq.com"].includes(host))return "qqmusic";
       if(host==="kugou.com"||host.endsWith(".kugou.com"))return "kugou";
       if(host==="kuwo.cn"||host.endsWith(".kuwo.cn"))return "kuwo";
       if(host==="qishui.douyin.com"||host.endsWith(".qishui.douyin.com"))return "qishui";
@@ -2962,9 +2962,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function lineSharedPlaylistPage(){
     const songs=linePlaylistSongs.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
     const editing=linePlaylistEditingId?linePlaylistSongs.find(song=>song.id===linePlaylistEditingId):null;
-    const selectedProvider=editing?.provider||lineMusicProviderFromUrl(editing?.link||"")||"auto";
+    const selectedProvider=editing?.provider||(editing?.link?lineMusicProviderFromUrl(editing.link):"auto");
     const providerOptions=Object.entries(LINE_MUSIC_PROVIDERS).map(([id,label])=>'<option value="'+id+'"'+(selectedProvider===id?" selected":"")+'>'+label+'</option>').join("");
-    const form=linePlaylistFormOpen?'<form class="line-playlist-form" id="linePlaylistForm"><div class="line-playlist-form-title">'+(editing?"編輯這首歌":"收藏一首新歌")+'</div><label class="line-playlist-label" for="linePlaylistTitle">歌名 *</label><input class="line-playlist-input" id="linePlaylistTitle" maxlength="80" required value="'+lineEscape(editing?.title||"")+'" placeholder="例如：倔強"><label class="line-playlist-label" for="linePlaylistArtist">歌手／樂團</label><input class="line-playlist-input" id="linePlaylistArtist" maxlength="80" value="'+lineEscape(editing?.artist||"")+'" placeholder="例如：五月天"><label class="line-playlist-label" for="linePlaylistProvider">音樂平台</label><select class="line-playlist-input" id="linePlaylistProvider">'+providerOptions+'</select><label class="line-playlist-label" for="linePlaylistLink">歌曲分享連結／分享文字（選填）</label><input class="line-playlist-input" id="linePlaylistLink" type="text" inputmode="url" autocomplete="off" maxlength="1000" value="'+lineEscape(editing?.link||"")+'" placeholder="貼上音樂 App 的複製連結或整段分享文字"><small class="line-playlist-link-hint">网易云、QQ、酷狗、酷我、汽水、咪咕、Apple Music、Spotify、YouTube Music 都支援自動識別</small><label class="line-playlist-label" for="linePlaylistNote">想和他分享的話（選填）</label><textarea class="line-playlist-textarea" id="linePlaylistNote" maxlength="220" placeholder="這首歌讓妳想到什麼？">'+lineEscape(editing?.note||"")+'</textarea><div class="line-playlist-form-actions"><button type="submit">'+(editing?"保存修改":"加入共同歌單")+'</button><button type="button" data-line-action="cancel-playlist-form">取消</button></div></form>':"";
+    const form=linePlaylistFormOpen?'<form class="line-playlist-form" id="linePlaylistForm"><div class="line-playlist-form-title">'+(editing?"編輯這首歌":"收藏一首新歌")+'</div><label class="line-playlist-label" for="linePlaylistTitle">歌名 *</label><input class="line-playlist-input" id="linePlaylistTitle" maxlength="80" required value="'+lineEscape(editing?.title||"")+'" placeholder="例如：倔強"><label class="line-playlist-label" for="linePlaylistArtist">歌手／樂團</label><input class="line-playlist-input" id="linePlaylistArtist" maxlength="80" value="'+lineEscape(editing?.artist||"")+'" placeholder="例如：五月天"><label class="line-playlist-label" for="linePlaylistProvider">音樂平台</label><select class="line-playlist-input" id="linePlaylistProvider">'+providerOptions+'</select><label class="line-playlist-label" for="linePlaylistLink">歌曲分享連結／分享文字（選填）</label><input class="line-playlist-input" id="linePlaylistLink" type="text" inputmode="url" autocomplete="off" maxlength="1000" value="'+lineEscape(editing?.link||"")+'" placeholder="貼上音樂 App 的複製連結或整段分享文字"><small class="line-playlist-link-hint">網易雲、QQ、酷狗、酷我、汽水、咪咕、Apple Music、Spotify、YouTube Music 都支援自動識別</small><label class="line-playlist-label" for="linePlaylistNote">想和他分享的話（選填）</label><textarea class="line-playlist-textarea" id="linePlaylistNote" maxlength="220" placeholder="這首歌讓妳想到什麼？">'+lineEscape(editing?.note||"")+'</textarea><div class="line-playlist-form-actions"><button type="submit">'+(editing?"保存修改":"加入共同歌單")+'</button><button type="button" data-line-action="cancel-playlist-form">取消</button></div></form>':"";
     const cards=songs.map(song=>{
       const byLabel=song.sharedBy==="monster"?"怪獸分享給妳":song.sharedBy==="both"?"你們都分享過":"妳收藏的歌";
       const status=song.sharedBy==="monster"?"怪獸推薦 ♡":song.sharedBy==="both"?"你們的共同喜好 ♡":song.sharedWithMonster?"已分享給怪獸 ♡":"尚未分享";
@@ -2978,7 +2978,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       return '<article class="line-playlist-song"><div class="line-playlist-art" aria-hidden="true">♫</div><div class="line-playlist-song-copy"><div class="line-playlist-song-title">'+lineEscape(song.title)+'</div><div class="line-playlist-song-artist">'+lineEscape(song.artist||"歌手尚未填寫")+'</div><div class="line-playlist-song-meta">'+byLabel+' · '+lineEscape(providerLabel)+' · '+status+'</div>'+note+reply+link+'<div class="line-playlist-song-actions">'+share+ask+externalShare+'<button data-line-action="edit-playlist-song" data-song-id="'+lineEscape(song.id)+'">編輯</button><button class="danger" data-line-action="delete-playlist-song" data-song-id="'+lineEscape(song.id)+'">刪除</button></div></div></article>';
     }).join("");
     const empty='<div class="line-playlist-empty"><div class="line-playlist-empty-icon">♫</div><strong>你們的歌單還是空的</strong><p>先放進一首最近常聽的歌吧。也可以請怪獸推薦一首，看看他會想到什麼</p><button data-line-action="add-playlist-song">收藏第一首歌</button></div>';
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">共同歌單</span><button data-line-action="add-playlist-song" aria-label="新增歌曲" style="font-size:24px;line-height:1">＋</button></div><div class="line-shared-playlist-page"><div class="line-shared-playlist-intro"><strong>有些歌，聽到就會想到對方</strong><p>把妳喜歡的歌分享給怪獸，也可以讓他挑一首歌推薦給妳。支援网易云、QQ、酷狗、酷我、汽水、咪咕、Apple Music、Spotify、YouTube Music 等平台。貼上原始分享連結即可自動識別；點歌曲可嘗試跳轉已安裝的音樂 App</p><div class="line-shared-playlist-actions"><button data-line-action="add-playlist-song">＋ 收藏一首歌</button><button data-line-action="request-song-recommendation">請怪獸推薦 ♡</button></div></div>'+form+'<div class="line-playlist-list-title"><span>你們收藏的歌曲</span><small>'+songs.length+' / 100 首</small></div>'+(cards||empty)+'</div>';
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">共同歌單</span><button data-line-action="add-playlist-song" aria-label="新增歌曲" style="font-size:24px;line-height:1">＋</button></div><div class="line-shared-playlist-page"><div class="line-shared-playlist-intro"><strong>有些歌，聽到就會想到對方</strong><p>把妳喜歡的歌分享給怪獸，也可以讓他挑一首歌推薦給妳。支援網易雲、QQ、酷狗、酷我、汽水、咪咕、Apple Music、Spotify、YouTube Music 等平台。貼上原始分享連結即可自動識別；點歌曲可嘗試跳轉已安裝的音樂 App</p><div class="line-shared-playlist-actions"><button data-line-action="add-playlist-song">＋ 收藏一首歌</button><button data-line-action="request-song-recommendation">請怪獸推薦 ♡</button></div></div>'+form+'<div class="line-playlist-list-title"><span>你們收藏的歌曲</span><small>'+songs.length+' / 100 首</small></div>'+(cards||empty)+'</div>';
   }
   function saveLinePlaylistSong(){
     const title=String($("#linePlaylistTitle")?.value||"").trim().slice(0,80);
