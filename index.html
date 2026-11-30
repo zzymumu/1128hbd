@@ -1094,7 +1094,20 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     return String(value??"").replace(/\r\n?/g,"\n").split(/\n+/).map(part=>part.trim()).filter(Boolean);
   }
   function normalizeLineMessages(raw){
-    return (Array.isArray(raw)?raw:[]).filter(message=>message&&["user","assistant"].includes(message.role)&&typeof message.content==="string"&&(message.type!=="image"||typeof message.imageData==="string"))
+    const migrated=(Array.isArray(raw)?raw:[]).map(message=>{
+      if(!message||typeof message.content!=="string")return message;
+      if(message.role==="user"&&message.content.startsWith("怪獸，來交換歌單嘛！")){
+        return {...message,content:"欸，最近有沒有哪首歌想推薦給我？",requestSongRecommendation:true};
+      }
+      if(message.role==="assistant"){
+        const content=message.content
+          .replace("最近其實練團室空檔很常聽《愛人錯過》—告五人","我想到一首《愛人錯過》—告五人，妳有聽過嗎？")
+          .replace("下次戴妳的時候放給妳聽","下次我們一起聽啊");
+        if(content!==message.content)return {...message,content};
+      }
+      return message;
+    });
+    return migrated.filter(message=>message&&["user","assistant"].includes(message.role)&&typeof message.content==="string"&&(message.type!=="image"||typeof message.imageData==="string"))
       .flatMap(message=>message.role==="assistant"&&message.type!=="voice"&&message.type!=="music"?splitAssistantReply(message.content).map(content=>({...message,content})): [{...message}]);
   }
   function safeReadLineStorage(key){
@@ -1767,7 +1780,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       if(memoryCaptured)showToast("怪獸已把這件事記進共同記憶");
       linePendingMessage=null;
       if(activeApp==="line")renderLine();
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:lineActiveCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memory:lineActiveCharacterId==="monster"?normalizeLineMemories(lineStore.memories):[],proactiveVoiceEligible:lineActiveCharacterId==="monster"&&lineCanSendProactiveVoice()})});
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:lineActiveCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memory:lineActiveCharacterId==="monster"?normalizeLineMemories(lineStore.memories):[],proactiveVoiceEligible:lineActiveCharacterId==="monster"&&lineCanSendProactiveVoice(),requestSongRecommendation:lineActiveCharacterId==="monster"&&payload.requestSongRecommendation===true})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("對方還沒有回覆，請再試一次");
@@ -3204,7 +3217,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   async function requestMonsterSongRecommendation(){
     if(lineSending){showToast("等這則訊息送完再請怪獸推薦喔");return}
     openLineChat("monster");linePlaylistReturnOnBack=true;
-    const content="怪獸，來交換歌單嘛！你挑一首真實存在、最近想推薦給我的歌，跟我說說為什麼想到它。不要編造歌名或歌手，也不要貼歌詞。記得把歌名和歌手清楚寫成《歌名》—歌手，讓我收進我們的共同歌單喔。";
+    const content="欸，最近有沒有哪首歌想推薦給我？";
     await sendLinePayload({type:"text",content,requestSongRecommendation:true});
   }
   async function askMonsterAboutPlaylistSong(id){
