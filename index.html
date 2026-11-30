@@ -3093,7 +3093,8 @@ function linePageHtml(){
     if(!session||session.finished||session.stopRequested)return;
     session.stopRequested=true;
     if(session.timer){clearTimeout(session.timer);session.timer=null}
-    try{session.recognition?.stop()}catch(_){}
+    if(session.recognitionRestartTimer){clearTimeout(session.recognitionRestartTimer);session.recognitionRestartTimer=null}
+    // Keep speech recognition alive until MediaRecorder stops; Safari may deliver its final transcript on recognition.onend.
     const recorder=session.recorder;
     if(recorder&&recorder.state!=="inactive"){
       try{recorder.stop()}catch(error){
@@ -3124,6 +3125,14 @@ function linePageHtml(){
         chunks:[],
         transcript:"",
         recognition:null,
+        recognitionCommittedText:"",
+        recognitionFinalText:"",
+        recognitionInterimText:"",
+        recognitionRestartTimer:null,
+        recognitionRestartCount:0,
+        recognitionEnded:false,
+        recognitionResolveEnd:null,
+        recognitionError:"",
         timer:null,
         mimeType:recorder.mimeType||mimeType||"audio/mp4",
         stopRequested:false,
@@ -3142,18 +3151,67 @@ function linePageHtml(){
           recognition.lang="zh-TW";
           recognition.continuous=true;
           recognition.interimResults=true;
+          recognition.onstart=()=>{
+            session.recognitionEnded=false;
+            session.recognitionError="";
+          };
           recognition.onresult=event=>{
-            const finalParts=[];
-            for(let i=0;i<event.results.length;i++)if(event.results[i].isFinal)finalParts.push(event.results[i][0]?.transcript||"");
-            session.transcript=finalParts.join("").trim();
+            const finalParts=[],interimParts=[];
+            for(let i=0;i<event.results.length;i++){
+              const spoken=String(event.results[i]?.[0]?.transcript||"").trim();
+              if(!spoken)continue;
+              if(event.results[i].isFinal)finalParts.push(spoken);
+              else interimParts.push(spoken);
+            }
+            session.recognitionFinalText=finalParts.join("");
+            session.recognitionInterimText=interimParts.join("");
+            session.transcript=[
+              session.recognitionCommittedText,
+              session.recognitionFinalText||session.recognitionInterimText
+            ].filter(Boolean).join("").trim();
             if(lineVoiceSession===session)lineVoiceTranscript=session.transcript;
           };
-          recognition.onerror=()=>{};
+          recognition.onerror=event=>{
+            session.recognitionError=String(event?.error||"unknown");
+            console.warn("LINE voice speech recognition error:",session.recognitionError);
+          };
+          recognition.onend=()=>{
+            const completed=session.recognitionFinalText||session.recognitionInterimText;
+            if(completed)session.recognitionCommittedText=[session.recognitionCommittedText,completed].filter(Boolean).join("").trim();
+            session.recognitionFinalText="";
+            session.recognitionInterimText="";
+            session.transcript=session.recognitionCommittedText.trim();
+            if(lineVoiceSession===session)lineVoiceTranscript=session.transcript;
+            session.recognitionEnded=true;
+            if(session.stopRequested||session.finished){
+              if(session.recognitionResolveEnd)session.recognitionResolveEnd();
+              return;
+            }
+            const fatalErrors=["not-allowed","service-not-allowed","audio-capture","language-not-supported"];
+            if(fatalErrors.includes(session.recognitionError)||session.recognitionRestartCount>=4)return;
+            if(session.recorder?.state==="recording"){
+              if(session.recognitionRestartTimer)clearTimeout(session.recognitionRestartTimer);
+              session.recognitionRestartTimer=setTimeout(()=>{
+                session.recognitionRestartTimer=null;
+                if(session.stopRequested||session.finished||session.recorder?.state!=="recording"||!session.recognition)return;
+                try{
+                  session.recognitionRestartCount++;
+                  session.recognition.start();
+                }catch(error){
+                  session.recognitionEnded=true;
+                  session.recognitionError=String(error?.name||"restart-failed");
+                  console.warn("LINE voice speech recognition restart failed:",error);
+                }
+              },350);
+            }
+          };
           recognition.start();
+          session.recognitionEnded=false;
           lineVoiceSpeechRecognition=recognition;
         }catch(error){
           session.recognition=null;
           lineVoiceSpeechRecognition=null;
+          session.recognitionError=String(error?.name||"start-failed");
           console.warn("Speech recognition unavailable:",error);
         }
       }
@@ -3176,6 +3234,7 @@ function linePageHtml(){
     }catch(error){
       if(session){
         session.finished=true;
+        if(session.recognitionRestartTimer)clearTimeout(session.recognitionRestartTimer);
         try{session.recognition?.stop()}catch(_){}
       }
       if(stream)stream.getTracks().forEach(track=>track.stop());
@@ -3196,10 +3255,28 @@ function linePageHtml(){
     if(!session||session.finished)return;
     session.finished=true;
     if(session.timer){clearTimeout(session.timer);session.timer=null}
-    try{session.recognition?.stop()}catch(_){}
-    if(session.recognition){
-      session.recognition.onresult=null;
-      session.recognition=null;
+    if(session.recognitionRestartTimer){clearTimeout(session.recognitionRestartTimer);session.recognitionRestartTimer=null}
+    const recognition=session.recognition;
+    if(recognition){
+      if(!session.recognitionEnded){
+        await new Promise(resolve=>{
+          let settled=false;
+          const finishWait=()=>{
+            if(settled)return;
+            settled=true;
+            session.recognitionResolveEnd=null;
+            resolve();
+          };
+          session.recognitionResolveEnd=finishWait;
+          try{recognition.stop()}catch(_){finishWait()}
+          setTimeout(finishWait,1800);
+        });
+      }
+      recognition.onresult=null;
+      recognition.onerror=null;
+      recognition.onend=null;
+      recognition.onstart=null;
+      if(session.recognition===recognition)session.recognition=null;
     }
     if(session.stream)session.stream.getTracks().forEach(track=>track.stop());
     const chunks=Array.isArray(session.chunks)?session.chunks.slice():[];
@@ -3242,7 +3319,10 @@ function linePageHtml(){
       lineVoiceFinalizing=false;
       if(activeApp==="line"){
         renderLine();
-        appWindow.insertAdjacentHTML("beforeend",'<div class="line-voice-preview-overlay" id="lineVoicePreview"><div class="line-voice-preview-card"><h3>傳送語音訊息</h3><audio controls src="'+pendingLineVoiceUrl+'"></audio><label for="lineVoiceCaption">語音內容</label><textarea id="lineVoiceCaption" maxlength="1200" placeholder="請補上一句語音內容，怪獸才能理解妳說了什麼">'+lineEscape(transcript)+'</textarea><p>語音會保存在聊天記錄中；怪獸會根據逐字稿回覆。若瀏覽器沒有語音辨識功能，可以在這裡手動補上內容。</p><div class="line-voice-preview-actions"><button type="button" data-line-action="cancel-send-voice">取消</button><button type="button" data-line-action="confirm-send-voice">傳送語音</button></div></div></div>');
+        const transcriptHint=transcript
+          ?"語音已辨識完成，妳可以檢查逐字稿後傳送。"
+          :"錄音檔已保存，但瀏覽器這次沒有回傳逐字稿；可以再試一次，或手動補上內容。";
+        appWindow.insertAdjacentHTML("beforeend",'<div class="line-voice-preview-overlay" id="lineVoicePreview"><div class="line-voice-preview-card"><h3>傳送語音訊息</h3><audio controls src="'+pendingLineVoiceUrl+'"></audio><label for="lineVoiceCaption">語音內容</label><textarea id="lineVoiceCaption" maxlength="1200" placeholder="請補上一句語音內容，怪獸才能理解妳說了什麼">'+lineEscape(transcript)+'</textarea><p>'+transcriptHint+' 語音會保存在聊天記錄中；怪獸會根據逐字稿回覆。</p><div class="line-voice-preview-actions"><button type="button" data-line-action="cancel-send-voice">取消</button><button type="button" data-line-action="confirm-send-voice">傳送語音</button></div></div></div>');
       }else{
         showToast("語音已錄好，返回 LINE 即可繼續傳送");
       }
