@@ -725,6 +725,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
 .line-daily-note-label:before{content:"";width:5px;height:5px;border-radius:50%;background:#d5ad70}
 .line-daily-note-label.anniversary-reminder-label{color:#b47c6c}
 .line-daily-note-label.anniversary-reminder-label:before{background:#d28b78}
+.line-daily-note-label.topic-follow-up-label{color:#778b9b}
+.line-daily-note-label.topic-follow-up-label:before{background:#91a9bb}
 .line-message-row.daily-note .line-message-bubble{background:#fff9ed;border:1px solid #f0e5ca;color:#514635}
 .line-message-row.daily-note .line-voice-bubble{background:#fff9ed}
 .line-note-settings-page{padding:17px 16px 25px}
@@ -1587,6 +1589,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     return {
       enabled:value.enabled!==false,
       anniversaryReminderEnabled:value.anniversaryReminderEnabled!==false,
+      topicFollowUpEnabled:value.topicFollowUpEnabled!==false,
       sentAnniversaryReminders:Array.isArray(value.sentAnniversaryReminders)?value.sentAnniversaryReminders.filter(item=>typeof item==="string"&&item.length<=180).slice(-100):[],
       frequencyHours:[24,48,72].includes(frequency)?frequency:48,
       lastNoteAt:Number.isFinite(Number(value.lastNoteAt))?Number(value.lastNoteAt):0,
@@ -1939,7 +1942,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   }
   function lineNoteSettingsPage(){
     const settings=normalizeLineNoteSettings(lineStore.noteSettings);
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">每日小紙條</span></div><div class="line-note-settings-page"><p class="line-note-settings-intro">讓怪獸偶爾把生活裡的小事寫給妳，也會記得你們共同時間軸上的重要日子。訊息會參考他當下的生活狀態；如果正在忙，會等到空檔再傳，不會和主動來電連著打擾妳。</p><form class="line-note-settings-form" id="lineNoteSettingsForm"><label class="line-note-settings-toggle" for="lineNotesEnabled"><span><strong>允許怪獸傳小紙條</strong><small>關閉後就不會收到主動分享</small></span><input id="lineNotesEnabled" type="checkbox" '+(settings.enabled?'checked':'')+'></label><label class="line-note-settings-toggle" for="lineAnniversaryRemindersEnabled"><span><strong>紀念日前一天提醒我</strong><small>妳手動收藏的紀念日或行程，前一天上午 10 點左右由怪獸在 LINE 提起</small></span><input id="lineAnniversaryRemindersEnabled" type="checkbox" '+(settings.anniversaryReminderEnabled?'checked':'')+'></label><div class="line-note-settings-heading"><strong>傳送頻率</strong><small>設定日常小紙條的最短間隔，實際時間會有隨機變化</small></div><label class="line-note-settings-frequency-wrap">小紙條頻率<select id="lineNoteFrequency" class="line-note-settings-frequency"><option value="24" '+(settings.frequencyHours===24?'selected':'')+'>大約每天一次（最多）</option><option value="48" '+(settings.frequencyHours===48?'selected':'')+'>每兩天左右一次</option><option value="72" '+(settings.frequencyHours===72?'selected':'')+'>每三天左右一次</option></select></label><p class="line-note-settings-note">至少有 3 則妳發出的訊息和 3 則怪獸回覆後，才會開始安排小紙條。首次約 45–90 分鐘內隨機出現；之後依照設定的間隔隨機安排。若剛好在工作或練團，會等到行程告一段落；主動來電與小紙條至少間隔 30 分鐘。沿用 23:00–08:00 勿擾時間，只在模擬器網頁開啟且目前可見時送達；關閉網頁或切到背景時不支援系統推播。</p><button class="line-note-settings-save" type="submit">儲存設定</button><button class="line-note-settings-test" type="button" data-line-note-test>立即測試小紙條</button></form></div>';
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">每日小紙條</span></div><div class="line-note-settings-page"><p class="line-note-settings-intro">讓怪獸偶爾把生活裡的小事寫給妳，也會記得你們共同時間軸上的重要日子。訊息會參考他當下的生活狀態；如果正在忙，會等到空檔再傳，不會和主動來電連著打擾妳。</p><form class="line-note-settings-form" id="lineNoteSettingsForm"><label class="line-note-settings-toggle" for="lineNotesEnabled"><span><strong>允許怪獸傳小紙條</strong><small>關閉後就不會收到主動分享</small></span><input id="lineNotesEnabled" type="checkbox" '+(settings.enabled?'checked':'')+'></label><label class="line-note-settings-toggle" for="lineAnniversaryRemindersEnabled"><span><strong>紀念日前一天提醒我</strong><small>妳手動收藏的紀念日或行程，前一天上午 10 點左右由怪獸在 LINE 提起</small></span><input id="lineAnniversaryRemindersEnabled" type="checkbox" '+(settings.anniversaryReminderEnabled?'checked':'')+'></label><label class="line-note-settings-toggle" for="lineTopicFollowUpEnabled"><span><strong>接續上次沒聊完的話題</strong><small>有真正還沒聊完的事時，怪獸會自然接著問；沒有就照常分享日常，不會硬找話題</small></span><input id="lineTopicFollowUpEnabled" type="checkbox" '+(settings.topicFollowUpEnabled?'checked':'')+'></label><div class="line-note-settings-heading"><strong>傳送頻率</strong><small>設定日常小紙條的最短間隔，實際時間會有隨機變化</small></div><label class="line-note-settings-frequency-wrap">小紙條頻率<select id="lineNoteFrequency" class="line-note-settings-frequency"><option value="24" '+(settings.frequencyHours===24?'selected':'')+'>大約每天一次（最多）</option><option value="48" '+(settings.frequencyHours===48?'selected':'')+'>每兩天左右一次</option><option value="72" '+(settings.frequencyHours===72?'selected':'')+'>每三天左右一次</option></select></label><p class="line-note-settings-note">至少有 3 則妳發出的訊息和 3 則怪獸回覆後，才會開始安排小紙條。首次約 45–90 分鐘內隨機出現；之後依照設定的間隔隨機安排。若剛好在工作或練團，會等到行程告一段落；主動來電與小紙條至少間隔 30 分鐘。沿用 23:00–08:00 勿擾時間，只在模擬器網頁開啟且目前可見時送達；關閉網頁或切到背景時不支援系統推播。</p><button class="line-note-settings-save" type="submit">儲存設定</button><button class="line-note-settings-test" type="button" data-line-note-test>立即測試小紙條</button></form></div>';
   }
   function openLineNoteSettings(){
     if(lineActiveCharacterId!=="monster"){showToast("每日小紙條目前只適用於怪獸");return}
@@ -1951,8 +1954,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const previous=normalizeLineNoteSettings(lineStore.noteSettings);
     const enabled=!!$("#lineNotesEnabled")?.checked;
     const anniversaryReminderEnabled=!!$("#lineAnniversaryRemindersEnabled")?.checked;
+    const topicFollowUpEnabled=!!$("#lineTopicFollowUpEnabled")?.checked;
     const frequencyHours=Number($("#lineNoteFrequency")?.value||48);
-    const next=normalizeLineNoteSettings({...previous,enabled,anniversaryReminderEnabled,frequencyHours});
+    const next=normalizeLineNoteSettings({...previous,enabled,anniversaryReminderEnabled,topicFollowUpEnabled,frequencyHours});
     if(!enabled){
       next.nextNoteAt=0;
     }else if(!previous.enabled){
@@ -2122,7 +2126,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       bubbleContent=lineEscape(message.content);
     }
     const metaLabel=mine?(message.deliveryStatus==="failed"?"未送達　":"已讀　"):"";
-    const noteLabel=message.anniversaryReminder?'<span class="line-daily-note-label anniversary-reminder-label">明日有約 · 共同紀念日</span>':message.dailyNote?'<span class="line-daily-note-label">怪獸的小紙條</span>':"";
+    const noteLabel=message.anniversaryReminder?'<span class="line-daily-note-label anniversary-reminder-label">明日有約 · 共同紀念日</span>':message.topicFollowUp?'<span class="line-daily-note-label topic-follow-up-label">接著上次的話題</span>':message.dailyNote?'<span class="line-daily-note-label">怪獸的小紙條</span>':"";
     const stack='<div class="line-message-stack">'+noteLabel+'<div class="line-message-bubble'+bubbleClass+'">'+bubbleContent+'</div><span class="line-message-meta">'+metaLabel+meta+'</span></div>';
     return '<div class="line-message-row '+(mine?"mine":"theirs")+(message.dailyNote?" daily-note":"")+'">'+(mine?stack+avatar:avatar+stack)+'</div>';
   }
@@ -2668,9 +2672,16 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const currentLifeStatus=lineMonsterCurrentStatus(new Date());
     const currentLifeMoment=lineMonsterDailyMoment(new Date());
     const lifeShareContext="（今天的生活背景：目前是「"+currentLifeStatus.title+"」，情況是「"+currentLifeStatus.detail+"」；今天也有一件小事：「"+currentLifeMoment.title+"」。這些只是可選的聊天素材，請挑一件最自然、最像你本人會想分享的事，不要把資料逐條念給她聽。）";
+    const lastUserMessage=monsterChat.messages.slice().reverse().find(message=>message.role==="user"&&message.deliveryStatus!=="failed");
+    const lastUserAt=Number(lastUserMessage?.time);
+    const idleHours=Number.isFinite(lastUserAt)&&lastUserAt>0?Math.max(0,(Date.now()-lastUserAt)/3600000):0;
+    const canFollowUpTopic=!isAnniversaryReminder&&currentNoteSettings.topicFollowUpEnabled&&idleHours>=8;
+    const topicFollowUpContext=canFollowUpTopic
+      ?"（【接續未完話題】距離她最後一次主動傳訊息約 "+Math.floor(idleHours)+" 小時。先回顧最近聊天，判斷有沒有一件她明確提過、但當時還沒得到結果或還沒決定的事，例如她說之後要去做某件事、正在等一個結果、還沒決定的計畫，或曾說想再跟你分享後續。只有確實存在這種未完話題，而且最近沒有被她解決、更新或由你問過，才自然接著那一件事聊。若決定續聊，請在回覆最前面單獨放上精確標記 [[TOPIC_FOLLOWUP]]，下一行才是要傳給她的訊息；標記是系統識別用，不會顯示也不會朗讀。若沒有明確未完話題，絕對不要輸出標記，改為分享一件自然的日常小事。不要挖很久以前的舊話題，不要硬把普通閒聊說成未完成，也不要一次問好幾件事。）"
+      :"";
     const notePrompt=isAnniversaryReminder
       ?"（今天是"+lineTimelineToday()+"，明天是"+anniversaryEvents[0].occurrenceDate+"。妳和溫尚翊／怪獸正在交往。你們共同時間軸裡，明天有這些重要安排："+eventSummary+"。請你像男朋友平常傳 LINE 一樣，自然地提起明天這件事，可以有一點期待、嘴硬的關心或輕鬆的玩笑，讓她感覺是你自己記得，而不是系統通知。不要逐條照念備註，不要提到提醒功能、排程或系統。繁體中文、台灣男生自然口語，短短 1–2 句，符合溫尚翊平常嘴硬但溫柔、愛鬥嘴的個性，不要寫動作旁白，不要一次問很多問題，只傳這一則訊息。）"
-      :lifeShareContext+"（請以溫尚翊／怪獸本人、正在和女朋友交往的口吻，主動傳來一則很短、像平常 LINE 的訊息。這不是客服問候，也不是正式信件。可以分享剛結束的事情、團員間一個小插曲、正在聽的音樂、手邊正在做的小事，或只是突然想到她。不要每次都問「今天過得怎麼樣」，不要制式早安晚安，不要提到系統、排程、測試或「每日小紙條」功能。繁體中文、台灣男生自然口語，短短 1–3 句，有生活感，嘴硬但會疼女朋友；不要動作旁白、不要一次問很多問題，也不要重複最近已經說過的內容。只傳這一則訊息。）";
+      :topicFollowUpContext+lifeShareContext+"（請以溫尚翊／怪獸本人、正在和女朋友交往的口吻，主動傳來一則很短、像平常 LINE 的訊息。若上面的【接續未完話題】判斷有合適的話題，就只自然接著那件事聊，不要同時分享無關的日常；若沒有，就分享剛結束的事情、團員間一個小插曲、正在聽的音樂、手邊正在做的小事，或只是突然想到她。這不是客服問候，也不是正式信件。不要每次都問「今天過得怎麼樣」，不要制式早安晚安，不要提到系統、排程、測試或「每日小紙條」功能。繁體中文、台灣男生自然口語，短短 1–2 句，有生活感，嘴硬但會疼女朋友；不要動作旁白、不要一次問很多問題，也不要重複最近已經說過的內容。只傳這一則訊息。）";
     const history=buildLineApiHistory(monsterChat.messages).concat([{role:"user",content:notePrompt}]);
     const allowVoice=!isAnniversaryReminder&&Math.random()<0.35;
     try{
@@ -2696,6 +2707,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         return;
       }
       const now=Date.now();
+      const topicFollowUp=!isAnniversaryReminder&&data.topicFollowUp===true;
       const voiceMessages=Array.isArray(data.voiceMessages)
         ?data.voiceMessages.slice(0,1).filter(item=>item&&typeof item.audioBase64==="string"&&/^[A-Za-z0-9+/=]+$/.test(item.audioBase64))
         :[];
@@ -2706,13 +2718,14 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
           type:"voice",
           dailyNote:true,
           anniversaryReminder:isAnniversaryReminder,
+          topicFollowUp:topicFollowUp,
           content:String(item.text||replyText).trim(),
           audioBase64:item.audioBase64,
           audioMime:item.audioMime==="audio/wav"?"audio/wav":"audio/mpeg",
           time:now
         });
       }else{
-        monsterChat.messages.push({role:"assistant",dailyNote:true,anniversaryReminder:isAnniversaryReminder,content:replyText,time:now});
+        monsterChat.messages.push({role:"assistant",dailyNote:true,anniversaryReminder:isAnniversaryReminder,topicFollowUp:topicFollowUp,content:replyText,time:now});
       }
       lineStore.chats.monster=monsterChat;
       if(lineActiveCharacterId==="monster")lineState=monsterChat;
