@@ -476,7 +476,7 @@ button{border:0;cursor:pointer}
 .line-timeline-list{position:relative;padding-left:27px}
 .line-timeline-list::before{content:"";position:absolute;left:10px;top:7px;bottom:14px;width:1px;background:#e4d7d0}
 .line-timeline-entry{position:relative;margin:0 0 12px;padding:13px 13px 12px;border:1px solid #eee9e5;border-radius:13px;background:#fff;box-shadow:0 2px 7px #30251f06}
-.line-timeline-dot{position:absolute;left:-23px;top:17px;width:15px;height:15px;border:3px solid #f7f7f5;border-radius:50%;background:#c28c77;box-shadow:0 0 0 1px #e2cfc5;color:transparent}
+.line-timeline-dot{position:absolute;left:-24px;top:15px;width:17px;height:17px;display:grid;place-items:center;border:3px solid #f7f7f5;border-radius:50%;background:#c28c77;box-shadow:0 0 0 1px #e2cfc5;color:#fff;font-size:8px;line-height:1}
 .line-timeline-entry-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#9a8b83;font-size:10px}
 .line-timeline-type{padding:3px 7px;border-radius:9px;background:#f8eee9;color:#9a6655;font-weight:700}
 .line-timeline-entry-title{display:block;margin-top:9px;color:#39322e;font-size:14px;line-height:1.45;font-weight:750;overflow-wrap:anywhere}
@@ -1300,7 +1300,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const events=normalizeLineTimelineEvents(lineTimelineEvents).slice().sort((a,b)=>a.date.localeCompare(b.date)).slice(-8);
     if(!events.length)return [];
     const summary=events.map(item=>item.date+" "+item.title+(item.detail?"（"+item.detail+"）":"")).join("；").slice(0,280);
-    return [{category:"shared",text:"玩家親自記錄的共同紀念日與回憶："+summary}];
+    return [{category:"shared",text:"共同紀念日與回憶時間軸："+summary}];
   }
   function normalizeLineCallSettings(raw){
     const value=raw&&typeof raw==="object"?raw:{};
@@ -1558,9 +1558,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const cards=events.map(item=>{
       const manual=item.source==="manual";
       const typeLabel=manual?lineTimelineTypeLabel(item.type):item.source==="photo"?"共同相簿":"共同歌單";
-      return '<article class="line-timeline-entry"><span class="line-timeline-dot" aria-hidden="true"></span><div class="line-timeline-entry-meta"><span>'+lineEscape(lineTimelineDateLabel(item.date))+'</span><span class="line-timeline-type">'+lineEscape(typeLabel)+'</span></div><strong class="line-timeline-entry-title">'+lineEscape(item.title)+'</strong>'+(item.detail?'<div class="line-timeline-entry-detail">'+lineEscape(item.detail)+'</div>':"")+(manual?'<div class="line-timeline-entry-actions"><button type="button" data-line-timeline-action="edit" data-timeline-id="'+lineEscape(item.id)+'">編輯</button><button type="button" data-line-timeline-action="delete" data-timeline-id="'+lineEscape(item.id)+'">刪除</button></div>':"")+'</article>';
+      return '<article class="line-timeline-entry"><span class="line-timeline-dot" aria-hidden="true">'+lineEscape(lineTimelineIcon(item.type))+'</span><div class="line-timeline-entry-meta"><span>'+lineEscape(lineTimelineDateLabel(item.date))+'</span><span class="line-timeline-type">'+lineEscape(typeLabel)+'</span></div><strong class="line-timeline-entry-title">'+lineEscape(item.title)+'</strong>'+(item.detail?'<div class="line-timeline-entry-detail">'+lineEscape(item.detail)+'</div>':"")+(manual?'<div class="line-timeline-entry-actions"><button type="button" data-line-timeline-action="edit" data-timeline-id="'+lineEscape(item.id)+'">編輯</button><button type="button" data-line-timeline-action="delete" data-timeline-id="'+lineEscape(item.id)+'">刪除</button></div>':"")+'</article>';
     }).join("");
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">共同紀念日</span><button data-line-action="add-timeline-event" aria-label="新增紀念日" style="font-size:24px;line-height:1">＋</button></div><div class="line-timeline-page"><div class="line-timeline-intro"><strong>有些日子，值得一直記得。</strong><p>把你們的重要紀念日、第一次和日常小事收在這裡。分享給怪獸的照片和歌曲，也會自動留下足跡。</p><div class="line-timeline-summary"><span>你們一起收藏的時光</span><span>'+events.length+' 件回憶</span></div></div>'+(!lineTimelineFormOpen?'<button class="line-timeline-add" type="button" data-line-action="add-timeline-event">＋ 記下一個重要日子</button>':"")+form+'<div class="line-timeline-list">'+(cards||'<div class="line-timeline-empty">時間軸還是空的。<br>先記下一個對你們有意義的日子吧 ♡</div>')+'</div><div class="line-timeline-footnote">手動新增的紀念日，以及你分享給怪獸的照片和歌曲，都會保存在這台手機的瀏覽器裡。怪獸聊天時也會參考你親自記下的紀念日。</div></div>';
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">共同紀念日</span><button data-line-action="add-timeline-event" aria-label="新增紀念日" style="font-size:24px;line-height:1">＋</button></div><div class="line-timeline-page"><div class="line-timeline-intro"><strong>有些日子，值得一直記得。</strong><p>把你們的重要紀念日、第一次和日常小事收在這裡。分享給怪獸的照片和歌曲，也會自動留下足跡。</p><div class="line-timeline-summary"><span>你們一起收藏的時光</span><span>'+events.length+' 件回憶</span></div></div>'+(!lineTimelineFormOpen?'<button class="line-timeline-add" type="button" data-line-action="add-timeline-event">＋ 記下一個重要日子</button>':"")+form+'<div class="line-timeline-list">'+(cards||'<div class="line-timeline-empty">時間軸還是空的。<br>先記下一個對你們有意義的日子吧 ♡</div>')+'</div><div class="line-timeline-footnote">手動新增的紀念日，以及你們分享過的照片和歌曲，都會保存在這台手機的瀏覽器裡。怪獸聊天時也會參考你親自記下的紀念日。</div></div>';
   }
   function lineCallSettingsPage(){
     const settings=normalizeLineCallSettings(lineStore.callSettings);
