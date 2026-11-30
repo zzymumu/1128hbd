@@ -2979,10 +2979,11 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const match=reply.match(/《([^》\n]{1,80})》[ \t]*(?:[—–-][ \t]*([^\n，,。；;]{1,80}))?/u);
     if(!match)return null;
     const title=match[1].trim(),artist=String(match[2]||"").trim().replace(/[。！？!?].*$/u,"").slice(0,80);
-    if(!title)return null;
-    const existing=linePlaylistSongs.find(song=>song.title.toLocaleLowerCase()===title.toLocaleLowerCase()&&song.artist.toLocaleLowerCase()===artist.toLocaleLowerCase());
+    if(!title||title==="歌名"||artist==="歌手")return null;
+    const existing=linePlaylistSongs.find(song=>song.title.toLocaleLowerCase()===title.toLocaleLowerCase()&&(!artist||!song.artist||song.artist.toLocaleLowerCase()===artist.toLocaleLowerCase()));
     if(existing){
       if(existing.sharedBy==="you")existing.sharedBy="both";
+      if(!existing.artist&&artist)existing.artist=artist;
       existing.monsterReply=reply.replace(/\s+/g," ").trim().slice(0,220);existing.updatedAt=Date.now();
       saveLinePlaylistSongs();saveLinePlaylistMemory(existing,reply);return existing;
     }
