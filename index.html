@@ -4207,7 +4207,12 @@ function linePageHtml(){
       ];
     }
     if(message.type==="sticker")return (message.content||("她傳了一張貼圖："+(message.stickerLabel||"貼圖")))+suffix;
-    if(message.type==="voice")return "她傳來一則語音訊息。語音逐字稿："+String(message.content||"（沒有可用逐字稿）")+"。請依照逐字稿自然回應，不要假裝聽到逐字稿以外的內容。"+suffix;
+    if(message.type==="voice"){
+      const transcript=String(message.content||"（沒有可用逐字稿）").slice(0,1200);
+      return message.role==="assistant"
+        ?"（你先前傳給她的語音內容：「"+transcript+"」）"+suffix
+        :"（她先前傳給你的語音內容：「"+transcript+"」）"+suffix;
+    }
     if(message.type==="music"){
       const fromAssistant=message.role==="assistant";
       return (fromAssistant?"你之前分享給她一張音樂卡片。":"她分享了一張音樂卡片給你。")+"歌曲：《"+String(message.title||"未命名歌曲").slice(0,80)+"》；歌手："+String(message.artist||"未提供").slice(0,80)+"；平台："+lineMusicProviderLabel(message.provider||"other")+"；專輯："+String(message.albumName||"未提供").slice(0,100)+"；連結："+lineExtractMusicUrl(message.link)+"；附言："+String(message.note||"沒有另外附註").slice(0,220)+"。請自然地延續這段音樂分享，不要把連結或這段描述原樣複述。"+suffix;
