@@ -2185,7 +2185,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(message.type==="sticker")return message.stickerLabel||"貼圖";
     if(message.type==="voice")return "語音："+String(message.content||"語音訊息");
     if(message.type==="music")return "歌曲："+String(message.title||"音樂分享");
-    return String(message.content||"訊息").replace(/\\s+/g," ").slice(0,100);
+    return String(message.content||"訊息").replace(/\s+/g," ").slice(0,100);
   }
   function lineMessageRow(message,index){
     const mine=message.role==="user";
@@ -3041,7 +3041,7 @@ function linePageHtml(){
       for(const file of selected){
         const blob=await compressPhotoFile(file,420,0.76);
         if(blob.size>1400000)throw new Error("貼圖壓縮後仍太大，請換一張較小的圖片");
-        const name=String(file.name||"自訂貼圖").replace(/\\.[^.]+$/,"").slice(0,24)||"自訂貼圖";
+        const name=String(file.name||"自訂貼圖").replace(/\.[^.]+$/,"").slice(0,24)||"自訂貼圖";
         await putPhotoRecord({id:"sticker_"+newPhotoId(),name:name,createdAt:Date.now(),type:blob.type||"image/webp",blob:blob,album:"sticker"});
       }
       lineCustomStickerRecords=await getCustomLineStickerRecords();
@@ -3082,18 +3082,27 @@ function linePageHtml(){
   }
   function stopLineVoiceRecording(){
     if(lineVoiceRecordTimer){clearTimeout(lineVoiceRecordTimer);lineVoiceRecordTimer=null}
-    try{lineVoiceSpeechRecognition?.stop()}catch(_){}
     const recorder=lineVoiceRecorder;
-    if(recorder&&recorder.state!=="inactive"){
-      try{recorder.stop()}catch(error){console.warn("Stop voice recording:",error)}
-    }else{
-      lineVoiceRecording=false;
-      if(lineVoiceStream)lineVoiceStream.getTracks().forEach(track=>track.stop());
-      lineVoiceStream=null;
-      lineVoiceRecorder=null;
-      lineVoiceSpeechRecognition=null;
-      if(activeApp==="line")renderLine();
-    }
+    let recorderStopped=false;
+    const stopRecorder=()=>{
+      if(recorderStopped)return;
+      recorderStopped=true;
+      if(recorder&&recorder.state!=="inactive"){
+        try{recorder.stop()}catch(error){console.warn("Stop voice recording:",error)}
+      }else{
+        lineVoiceRecording=false;
+        if(lineVoiceStream)lineVoiceStream.getTracks().forEach(track=>track.stop());
+        lineVoiceStream=null;
+        lineVoiceRecorder=null;
+        lineVoiceSpeechRecognition=null;
+        if(activeApp==="line")renderLine();
+      }
+    };
+    if(lineVoiceSpeechRecognition){
+      lineVoiceSpeechRecognition.onend=stopRecorder;
+      try{lineVoiceSpeechRecognition.stop()}catch(_){stopRecorder()}
+      setTimeout(stopRecorder,700);
+    }else stopRecorder();
   }
   async function startLineVoiceRecording(){
     if(lineVoiceRecording){stopLineVoiceRecording();return}
@@ -4103,13 +4112,13 @@ function linePageHtml(){
     if(message.role==="assistant"&&Array.isArray(message.reactions)&&message.reactions.length){
       parts.push("她對你這則訊息加上了表情反應："+message.reactions.join("、")+"。請自然留意她的反應，不要刻意解釋表情功能。");
     }
-    return parts.length?"\\n（"+parts.join(" ")+"）":"";
+    return parts.length?"\n（"+parts.join(" ")+"）":"";
   }
   function lineApiContent(message){
     const suffix=lineMessageContextSuffix(message);
     if(message.type==="image"&&message.imageData){
       const context=typeof message.imageContext==="string"&&message.imageContext.trim()?message.imageContext.trim():"她傳了一張圖片，請看圖自然回應。";
-      const text=(message.content?context+"\\n她補充說："+message.content:context)+suffix;
+      const text=(message.content?context+"\n她補充說："+message.content:context)+suffix;
       return [
         {type:"text",text:text},
         {type:"image_url",image_url:{url:message.imageData,detail:"low"}}
