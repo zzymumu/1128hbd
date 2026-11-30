@@ -592,7 +592,7 @@ export default {
       }
 
       const traditionalReply = convertToTraditionalTaiwan(finalText);
-      const shouldSendVoice = voiceReplyMode || explicitVoiceRequest || (proactiveVoiceEligible && proactiveVoiceRequested);
+      const shouldSendVoice = !voiceReplyTextMode && (voiceReplyMode || explicitVoiceRequest || (proactiveVoiceEligible && proactiveVoiceRequested));
       const voiceMessages = [];
       let voiceError = "";
       if (shouldSendVoice) {
