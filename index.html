@@ -2943,6 +2943,12 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   homeScreen.addEventListener("click",e=>{const widget=e.target.closest("[data-home-widget]");if(widget)launchApp(widget.dataset.homeWidget)});
   $("#dock").addEventListener("click",e=>{const b=e.target.closest("[data-app]");if(b)launchApp(b.dataset.app)});
   appWindow.addEventListener("click",e=>{
+    // Upload confirmation is rendered above either Photos or LINE, so handle it before app-specific routing.
+    const uploadAction=e.target.closest('[data-photo-action="confirm-upload"],[data-photo-action="cancel-upload"]');
+    if(uploadAction&&$("#photoUploadPreview")){
+      if(uploadAction.dataset.photoAction==="confirm-upload"){confirmPhotoUpload();return}
+      cancelPhotoUpload();return;
+    }
     if(activeApp==="phone"){
       const tab=e.target.closest("[data-phone-tab]");if(tab){phoneTab=tab.dataset.phoneTab;renderPhone();return;}
       const digit=e.target.closest("[data-phone-digit]");if(digit){phoneDialDigits+=digit.dataset.phoneDigit;renderPhone();return;}
