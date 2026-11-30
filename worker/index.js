@@ -542,7 +542,8 @@ export default {
 
       let finalText = text.trim();
       const proactiveVoiceRequested = characterId === "monster" && finalText.includes("[[VOICE_MESSAGE]]");
-      finalText = finalText.replace(/\[\[VOICE_MESSAGE\]\]/g, "").trim();
+      let topicFollowUpRequested = characterId === "monster" && finalText.includes("[[TOPIC_FOLLOWUP]]");
+      finalText = finalText.replace(/\[\[VOICE_MESSAGE\]\]/g, "").replace(/\[\[TOPIC_FOLLOWUP\]\]/g, "").trim();
       if (!voiceReplyMode && finalText.split(/\r?\n/).some(isStageDirectionLine)) {
         try {
           const repair = await fetch("https://api.deepseek.com/chat/completions", {
@@ -580,6 +581,7 @@ export default {
       finalText = removeStageDirectionLines(finalText);
       finalText = removeSelfNameVocatives(finalText, characterId);
       if (!finalText) {
+        topicFollowUpRequested = false;
         finalText = characterId === "masa" ? "蛤，妳真的很會欸。" : "妳真的很會欸。";
       }
 
@@ -612,6 +614,7 @@ export default {
         model: selectedModel,
         voiceMessages,
         voiceRequested: voiceReplyRequested,
+        topicFollowUp: topicFollowUpRequested,
         ...(voiceError ? { voiceError } : {})
       }, 200, origin);
     } catch {
