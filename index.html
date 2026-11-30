@@ -1329,9 +1329,13 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
           const stored=await readLineHistory(character.id);
           const legacyMessages=lineStore.chats[character.id].messages;
           if(stored&&Array.isArray(stored.messages)){
-            lineStore.chats[character.id].messages=normalizeLineMessages(stored.messages);
+            const normalized=normalizeLineMessages(stored.messages);
+            lineStore.chats[character.id].messages=normalized;
+            if(JSON.stringify(normalized)!==JSON.stringify(stored.messages))await writeLineHistory(character.id,normalized);
           }else if(legacyMessages.length){
-            await writeLineHistory(character.id,legacyMessages);
+            const normalized=normalizeLineMessages(legacyMessages);
+            lineStore.chats[character.id].messages=normalized;
+            await writeLineHistory(character.id,normalized);
           }
         }
         lineHistoryLoaded=true;
