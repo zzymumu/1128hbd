@@ -483,6 +483,7 @@ button{border:0;cursor:pointer}
 .line-playlist-input{height:41px;padding:0 11px}
 .line-playlist-textarea{min-height:66px;padding:10px 11px;resize:vertical;line-height:1.55}
 .line-playlist-input:focus,.line-playlist-textarea:focus{border-color:#06c755;box-shadow:0 0 0 2px #06c75516}
+.line-playlist-link-hint{display:block;margin-top:6px;color:#929ba3;font-size:10px;line-height:1.55}
 .line-playlist-form-actions{display:flex;gap:8px;margin-top:13px}
 .line-playlist-form-actions button{height:40px;flex:1;border-radius:9px;font-size:12px;font-weight:650}
 .line-playlist-form-actions button[type=submit]{background:#06c755;color:#fff}
@@ -1085,6 +1086,41 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function safeReadLineStorage(key){
     try{return JSON.parse(localStorage.getItem(key)||"{}")}catch(_){return {}}
   }
+  const LINE_MUSIC_PROVIDERS={
+    auto:"自動識別",netease:"网易云音乐",qqmusic:"QQ音乐",kugou:"酷狗音乐",kuwo:"酷我音乐",
+    qishui:"汽水音乐",migu:"咪咕音乐",applemusic:"Apple Music",spotify:"Spotify",
+    youtubemusic:"YouTube Music",youtube:"YouTube",other:"其他音乐链接"
+  };
+  function lineExtractMusicUrl(value){
+    const raw=String(value||"").trim();if(!raw)return "";
+    const match=raw.match(/https?:\/\/[^\s<>"'，。！？、]+/i);
+    let candidate=(match?match[0]:raw).replace(/[)\]}>.,!?，。！？、]+$/g,"");
+    if(!/^https?:\/\//i.test(candidate)&&/^(?:music\.163\.com|y\.music\.163\.com|163cn\.tv|y\.qq\.com|i\.y\.qq\.com|c6\.y\.qq\.com|kugou\.com|www\.kugou\.com|m\.kugou\.com|kuwo\.cn|www\.kuwo\.cn|music\.apple\.com|open\.spotify\.com|spotify\.link|music\.youtube\.com|youtube\.com|youtu\.be|qishui\.douyin\.com|music\.migu\.cn|migu\.cn)(?:\/|$)/i.test(candidate))candidate="https://"+candidate;
+    return lineSafeSongUrl(candidate);
+  }
+  function lineMusicProviderFromUrl(value){
+    const safe=lineExtractMusicUrl(value);if(!safe)return "other";
+    try{
+      const host=new URL(safe).hostname.toLowerCase().replace(/^www\./,"");
+      if(["music.163.com","y.music.163.com","163cn.tv"].includes(host))return "netease";
+      if(["y.qq.com","i.y.qq.com","i2.y.qq.com","c6.y.qq.com"].includes(host))return "qqmusic";
+      if(host==="kugou.com"||host.endsWith(".kugou.com"))return "kugou";
+      if(host==="kuwo.cn"||host.endsWith(".kuwo.cn"))return "kuwo";
+      if(host==="qishui.douyin.com"||host.endsWith(".qishui.douyin.com"))return "qishui";
+      if(host==="music.migu.cn"||host==="migu.cn"||host.endsWith(".migu.cn"))return "migu";
+      if(host==="music.apple.com")return "applemusic";
+      if(host==="open.spotify.com"||host==="spotify.link")return "spotify";
+      if(host==="music.youtube.com")return "youtubemusic";
+      if(host==="youtube.com"||host==="youtu.be"||host.endsWith(".youtube.com"))return "youtube";
+    }catch(_){}
+    return "other";
+  }
+  function lineMusicProviderLabel(provider){
+    return LINE_MUSIC_PROVIDERS[provider]||LINE_MUSIC_PROVIDERS.other;
+  }
+  function lineSongProvider(song){
+    return song&&LINE_MUSIC_PROVIDERS[song.provider]&&song.provider!=="auto"?song.provider:lineMusicProviderFromUrl(song?.link||"");
+  }
   function normalizeLinePlaylistSongs(raw){
     if(!Array.isArray(raw))return [];
     return raw.filter(item=>item&&typeof item==="object"&&typeof item.title==="string"&&item.title.trim())
@@ -1093,7 +1129,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         id:typeof item.id==="string"&&item.id?item.id:"song-"+index+"-"+String(item.createdAt||Date.now()),
         title:item.title.replace(/[\u0000-\u001f]/g," ").trim().slice(0,80),
         artist:typeof item.artist==="string"?item.artist.replace(/[\u0000-\u001f]/g," ").trim().slice(0,80):"",
-        link:lineSafeSongUrl(item.link),
+        link:lineExtractMusicUrl(item.link),
+        provider:LINE_MUSIC_PROVIDERS[item.provider]&&item.provider!=="auto"?item.provider:lineMusicProviderFromUrl(item.link||""),
         note:typeof item.note==="string"?item.note.replace(/[\u0000-\u001f]/g," ").trim().slice(0,220):"",
         sharedBy:["you","monster","both"].includes(item.sharedBy)?item.sharedBy:"you",
         createdAt:Number.isFinite(Number(item.createdAt))?Number(item.createdAt):Date.now(),
@@ -2925,40 +2962,45 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function lineSharedPlaylistPage(){
     const songs=linePlaylistSongs.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
     const editing=linePlaylistEditingId?linePlaylistSongs.find(song=>song.id===linePlaylistEditingId):null;
-    const form=linePlaylistFormOpen?'<form class="line-playlist-form" id="linePlaylistForm"><div class="line-playlist-form-title">'+(editing?"編輯這首歌":"收藏一首新歌")+'</div><label class="line-playlist-label" for="linePlaylistTitle">歌名 *</label><input class="line-playlist-input" id="linePlaylistTitle" maxlength="80" required value="'+lineEscape(editing?.title||"")+'" placeholder="例如：倔強"><label class="line-playlist-label" for="linePlaylistArtist">歌手／樂團</label><input class="line-playlist-input" id="linePlaylistArtist" maxlength="80" value="'+lineEscape(editing?.artist||"")+'" placeholder="例如：五月天"><label class="line-playlist-label" for="linePlaylistLink">歌曲連結（選填）</label><input class="line-playlist-input" id="linePlaylistLink" type="url" maxlength="500" value="'+lineEscape(editing?.link||"")+'" placeholder="貼上 YouTube、Spotify 或 Apple Music 連結"><label class="line-playlist-label" for="linePlaylistNote">想和他分享的話（選填）</label><textarea class="line-playlist-textarea" id="linePlaylistNote" maxlength="220" placeholder="這首歌讓妳想到什麼？">'+lineEscape(editing?.note||"")+'</textarea><div class="line-playlist-form-actions"><button type="submit">'+(editing?"保存修改":"加入共同歌單")+'</button><button type="button" data-line-action="cancel-playlist-form">取消</button></div></form>':"";
+    const selectedProvider=editing?.provider||lineMusicProviderFromUrl(editing?.link||"")||"auto";
+    const providerOptions=Object.entries(LINE_MUSIC_PROVIDERS).map(([id,label])=>'<option value="'+id+'"'+(selectedProvider===id?" selected":"")+'>'+label+'</option>').join("");
+    const form=linePlaylistFormOpen?'<form class="line-playlist-form" id="linePlaylistForm"><div class="line-playlist-form-title">'+(editing?"編輯這首歌":"收藏一首新歌")+'</div><label class="line-playlist-label" for="linePlaylistTitle">歌名 *</label><input class="line-playlist-input" id="linePlaylistTitle" maxlength="80" required value="'+lineEscape(editing?.title||"")+'" placeholder="例如：倔強"><label class="line-playlist-label" for="linePlaylistArtist">歌手／樂團</label><input class="line-playlist-input" id="linePlaylistArtist" maxlength="80" value="'+lineEscape(editing?.artist||"")+'" placeholder="例如：五月天"><label class="line-playlist-label" for="linePlaylistProvider">音樂平台</label><select class="line-playlist-input" id="linePlaylistProvider">'+providerOptions+'</select><label class="line-playlist-label" for="linePlaylistLink">歌曲分享連結／分享文字（選填）</label><input class="line-playlist-input" id="linePlaylistLink" type="text" inputmode="url" autocomplete="off" maxlength="1000" value="'+lineEscape(editing?.link||"")+'" placeholder="貼上音樂 App 的複製連結或整段分享文字"><small class="line-playlist-link-hint">网易云、QQ、酷狗、酷我、汽水、咪咕、Apple Music、Spotify、YouTube Music 都支援自動識別</small><label class="line-playlist-label" for="linePlaylistNote">想和他分享的話（選填）</label><textarea class="line-playlist-textarea" id="linePlaylistNote" maxlength="220" placeholder="這首歌讓妳想到什麼？">'+lineEscape(editing?.note||"")+'</textarea><div class="line-playlist-form-actions"><button type="submit">'+(editing?"保存修改":"加入共同歌單")+'</button><button type="button" data-line-action="cancel-playlist-form">取消</button></div></form>':"";
     const cards=songs.map(song=>{
       const byLabel=song.sharedBy==="monster"?"怪獸分享給妳":song.sharedBy==="both"?"你們都分享過":"妳收藏的歌";
       const status=song.sharedBy==="monster"?"怪獸推薦 ♡":song.sharedBy==="both"?"你們的共同喜好 ♡":song.sharedWithMonster?"已分享給怪獸 ♡":"尚未分享";
       const reply=song.monsterReply?'<div class="line-playlist-song-reply">怪獸：「'+lineEscape(song.monsterReply.slice(0,180))+'」</div>':"";
       const note=song.note?'<div class="line-playlist-song-note">'+lineEscape(song.note)+'</div>':"";
-      const url=lineSafeSongUrl(song.link);
-      const link=url?'<a class="line-playlist-song-link" href="'+lineEscape(url)+'" target="_blank" rel="noopener noreferrer">打開歌曲連結 ↗</a>':"";
+      const url=lineExtractMusicUrl(song.link),provider=lineSongProvider(song),providerLabel=lineMusicProviderLabel(provider);
+      const link=url?'<a class="line-playlist-song-link" href="'+lineEscape(url)+'" target="_blank" rel="noopener noreferrer">在'+lineEscape(providerLabel)+'打開歌曲 ↗</a>':"";
       const share=(song.sharedBy==="you"||song.sharedBy==="both")&&!song.sharedWithMonster?'<button class="primary" data-line-action="share-playlist-song" data-song-id="'+lineEscape(song.id)+'">分享給怪獸</button>':"";
       const ask=song.sharedBy==="monster"||song.sharedBy==="both"?'<button data-line-action="ask-about-playlist-song" data-song-id="'+lineEscape(song.id)+'">聊聊這首歌</button>':"";
-      return '<article class="line-playlist-song"><div class="line-playlist-art" aria-hidden="true">♫</div><div class="line-playlist-song-copy"><div class="line-playlist-song-title">'+lineEscape(song.title)+'</div><div class="line-playlist-song-artist">'+lineEscape(song.artist||"歌手尚未填寫")+'</div><div class="line-playlist-song-meta">'+byLabel+' · '+status+'</div>'+note+reply+link+'<div class="line-playlist-song-actions">'+share+ask+'<button data-line-action="edit-playlist-song" data-song-id="'+lineEscape(song.id)+'">編輯</button><button class="danger" data-line-action="delete-playlist-song" data-song-id="'+lineEscape(song.id)+'">刪除</button></div></div></article>';
+      const externalShare='<button data-line-action="share-playlist-song-externally" data-song-id="'+lineEscape(song.id)+'">系統分享</button>';
+      return '<article class="line-playlist-song"><div class="line-playlist-art" aria-hidden="true">♫</div><div class="line-playlist-song-copy"><div class="line-playlist-song-title">'+lineEscape(song.title)+'</div><div class="line-playlist-song-artist">'+lineEscape(song.artist||"歌手尚未填寫")+'</div><div class="line-playlist-song-meta">'+byLabel+' · '+lineEscape(providerLabel)+' · '+status+'</div>'+note+reply+link+'<div class="line-playlist-song-actions">'+share+ask+externalShare+'<button data-line-action="edit-playlist-song" data-song-id="'+lineEscape(song.id)+'">編輯</button><button class="danger" data-line-action="delete-playlist-song" data-song-id="'+lineEscape(song.id)+'">刪除</button></div></div></article>';
     }).join("");
     const empty='<div class="line-playlist-empty"><div class="line-playlist-empty-icon">♫</div><strong>你們的歌單還是空的</strong><p>先放進一首最近常聽的歌吧。也可以請怪獸推薦一首，看看他會想到什麼</p><button data-line-action="add-playlist-song">收藏第一首歌</button></div>';
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">共同歌單</span><button data-line-action="add-playlist-song" aria-label="新增歌曲" style="font-size:24px;line-height:1">＋</button></div><div class="line-shared-playlist-page"><div class="line-shared-playlist-intro"><strong>有些歌，聽到就會想到對方</strong><p>把妳喜歡的歌分享給怪獸，也可以讓他挑一首歌推薦給妳。每次分享時說過的話，都會成為你們共同記憶的一部分。歌單保存在這台手機，歌曲連結會另外開啟</p><div class="line-shared-playlist-actions"><button data-line-action="add-playlist-song">＋ 收藏一首歌</button><button data-line-action="request-song-recommendation">請怪獸推薦 ♡</button></div></div>'+form+'<div class="line-playlist-list-title"><span>你們收藏的歌曲</span><small>'+songs.length+' / 100 首</small></div>'+(cards||empty)+'</div>';
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">共同歌單</span><button data-line-action="add-playlist-song" aria-label="新增歌曲" style="font-size:24px;line-height:1">＋</button></div><div class="line-shared-playlist-page"><div class="line-shared-playlist-intro"><strong>有些歌，聽到就會想到對方</strong><p>把妳喜歡的歌分享給怪獸，也可以讓他挑一首歌推薦給妳。支援网易云、QQ、酷狗、酷我、汽水、咪咕、Apple Music、Spotify、YouTube Music 等平台。貼上原始分享連結即可自動識別；點歌曲可嘗試跳轉已安裝的音樂 App</p><div class="line-shared-playlist-actions"><button data-line-action="add-playlist-song">＋ 收藏一首歌</button><button data-line-action="request-song-recommendation">請怪獸推薦 ♡</button></div></div>'+form+'<div class="line-playlist-list-title"><span>你們收藏的歌曲</span><small>'+songs.length+' / 100 首</small></div>'+(cards||empty)+'</div>';
   }
   function saveLinePlaylistSong(){
     const title=String($("#linePlaylistTitle")?.value||"").trim().slice(0,80);
     const artist=String($("#linePlaylistArtist")?.value||"").trim().slice(0,80);
     const rawLink=String($("#linePlaylistLink")?.value||"").trim();
-    const link=lineSafeSongUrl(rawLink);
+    const link=lineExtractMusicUrl(rawLink);
+    const selectedProvider=String($("#linePlaylistProvider")?.value||"auto");
+    const provider=selectedProvider!=="auto"&&LINE_MUSIC_PROVIDERS[selectedProvider]?selectedProvider:lineMusicProviderFromUrl(link);
     const note=String($("#linePlaylistNote")?.value||"").trim().slice(0,220);
     if(!title){showToast("先填寫歌名喔");return}
-    if(rawLink&&!link){showToast("歌曲連結請使用 http 或 https 開頭的網址");return}
+    if(rawLink&&!link){showToast("沒有辨識到有效的歌曲分享連結，請貼上音樂 App 裡的「複製連結」");return}
     const now=Date.now();
     if(linePlaylistEditingId){
       const song=linePlaylistSongs.find(item=>item.id===linePlaylistEditingId);
       if(!song){linePlaylistEditingId=null;showToast("找不到這首歌，請重新新增");return}
-      song.title=title;song.artist=artist;song.link=link;song.note=note;song.updatedAt=now;
+      song.title=title;song.artist=artist;song.link=link;song.provider=provider;song.note=note;song.updatedAt=now;
       saveLinePlaylistSongs();
       if(song.memoryId)saveLinePlaylistMemory(song,song.monsterReply||"");
       showToast("歌曲資料已更新");
     }else{
       if(linePlaylistSongs.length>=100){showToast("共同歌單最多收藏 100 首，先整理一下吧");return}
-      linePlaylistSongs.push({id:"song-"+now+"-"+Math.random().toString(36).slice(2,8),title,artist,link,note,sharedBy:"you",createdAt:now,updatedAt:now,sharedWithMonster:false,sharedAt:0,monsterReply:"",memoryId:""});
+      linePlaylistSongs.push({id:"song-"+now+"-"+Math.random().toString(36).slice(2,8),title,artist,link,provider,note,sharedBy:"you",createdAt:now,updatedAt:now,sharedWithMonster:false,sharedAt:0,monsterReply:"",memoryId:""});
       if(!saveLinePlaylistSongs())return;
       showToast("已加入你們的共同歌單 ♡");
     }
@@ -2988,15 +3030,31 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       saveLinePlaylistSongs();saveLinePlaylistMemory(existing,reply);return existing;
     }
     const note=reply.split(/\n+/).filter(line=>!line.includes("《"+title+"》")).join(" ").replace(/\s+/g," ").trim().slice(0,180);
-    const song={id:"song-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),title,artist,link:"",note:note||"怪獸特地挑給妳的歌",sharedBy:"monster",createdAt:Date.now(),updatedAt:Date.now(),sharedWithMonster:false,sharedAt:0,monsterReply:reply.replace(/\s+/g," ").trim().slice(0,220),memoryId:""};
+    const song={id:"song-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),title,artist,link:"",provider:"other",note:note||"怪獸特地挑給妳的歌",sharedBy:"monster",createdAt:Date.now(),updatedAt:Date.now(),sharedWithMonster:false,sharedAt:0,monsterReply:reply.replace(/\s+/g," ").trim().slice(0,220),memoryId:""};
     linePlaylistSongs.push(song);saveLinePlaylistSongs();saveLinePlaylistMemory(song,reply);return song;
   }
   async function shareLinePlaylistSong(id){
     if(lineSending){showToast("等這則訊息送完再分享歌曲喔");return}
     const song=linePlaylistSongs.find(item=>item.id===id);if(!song||song.sharedWithMonster){showToast("這首歌已經分享過囉");return}
-    const content="怪獸！我想跟你分享一首歌：\n《"+song.title+"》"+(song.artist?"—"+song.artist:"")+"\n"+(song.note?"我分享時想到的是："+song.note:"你有空聽聽看，想知道你聽到這首歌會想到什麼。")+(song.link?"\n歌曲連結："+song.link:"");
+    const providerLabel=lineMusicProviderLabel(lineSongProvider(song));
+    const content="怪獸！我想跟你分享一首歌：\n《"+song.title+"》"+(song.artist?"—"+song.artist:"")+"\n"+(song.note?"我分享時想到的是："+song.note:"你有空聽聽看，想知道你聽到這首歌會想到什麼。")+(song.link?"\n我是在"+providerLabel+"聽到的，這是歌曲分享連結："+song.link:"");
     openLineChat("monster");linePlaylistReturnOnBack=true;
     await sendLinePayload({type:"text",content,sharedSongId:id});
+  }
+  async function shareLinePlaylistSongExternally(id){
+    const song=linePlaylistSongs.find(item=>item.id===id);if(!song)return;
+    const provider=lineMusicProviderLabel(lineSongProvider(song));
+    const text="《"+song.title+"》"+(song.artist?" — "+song.artist:"")+(song.note?"\n"+song.note:"")+"\n來源："+provider;
+    const data={title:song.title,text,url:lineExtractMusicUrl(song.link)||undefined};
+    if(typeof navigator!=="undefined"&&typeof navigator.share==="function"){
+      try{await navigator.share(data);return}catch(error){if(error&&error.name==="AbortError")return}
+    }
+    const copyText=[text,data.url].filter(Boolean).join("\n");
+    try{
+      if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(copyText);showToast("歌曲分享資訊已複製，可以貼到其他 App");return}
+      const field=document.createElement("textarea");field.value=copyText;field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();
+      const copied=document.execCommand("copy");field.remove();showToast(copied?"歌曲分享資訊已複製，可以貼到其他 App":"目前瀏覽器不支援系統分享，請複製歌曲連結");
+    }catch(_){showToast("系統分享暫時無法使用，請複製歌曲連結")}
   }
   async function requestMonsterSongRecommendation(){
     if(lineSending){showToast("等這則訊息送完再請怪獸推薦喔");return}
@@ -3236,6 +3294,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         if(name==="edit-playlist-song"){openLinePlaylistForm(action.dataset.songId);return}
         if(name==="delete-playlist-song"){deleteLinePlaylistSong(action.dataset.songId);return}
         if(name==="share-playlist-song"){shareLinePlaylistSong(action.dataset.songId);return}
+        if(name==="share-playlist-song-externally"){shareLinePlaylistSongExternally(action.dataset.songId);return}
         if(name==="request-song-recommendation"){requestMonsterSongRecommendation();return}
         if(name==="ask-about-playlist-song"){askMonsterAboutPlaylistSong(action.dataset.songId);return}
         if(name==="add-shared-photo"){$("#lineSharedAlbumInput")?.click();return}
