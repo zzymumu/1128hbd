@@ -409,7 +409,18 @@ export default {
     const proactiveVoiceEligible = characterId === "monster" && body.proactiveVoiceEligible === true && !explicitVoiceRequest;
     const baseSystemPrompt = characterId === "masa" ? MASA_CHARACTER_PROMPT : CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime);
     const memories = characterId === "monster" ? sanitizeMemories(body.memories) : [];
-    const systemPrompt = characterId === "monster" ? baseSystemPrompt + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) : baseSystemPrompt;
+    const songRecommendationPrompt = characterId === "monster" && body.requestSongRecommendation === true
+      ? [
+          "【本輪歌曲推薦任務】",
+          "玩家剛剛自然地問你最近有沒有歌想推薦。這是一次普通的情侶聊天，不是填寫推薦表，也不是執行任務；不要重述要求或解釋你正在推薦歌曲。",
+          "只推薦一首真實存在、你有把握歌名與歌手正確的歌曲。歌手名稱必須提供；不要猜歌名、歌手、專輯或歌詞。若不確定，就改選一首你確定存在的作品。",
+          "回覆控制在 1 至 2 則短 LINE 訊息、約 1 至 3 句。像平常跟女朋友聊天一樣自然，可以說為什麼想到這首，但不要寫成樂評、介紹文或宣傳文案。",
+          "請把歌曲資料自然地放進一句話，並且只出現一次這個辨識格式：《歌名》—歌手。這是系統用來製作歌曲卡片的資料，不要向玩家解釋格式或卡片功能。",
+          "不要編造自己的近期生活經歷來合理化推薦，例如聲稱最近在練團室、排練空檔、某次演出或開車時反覆聽過；除非這些細節已在目前聊天中明確提及。可以自然地說「我想到一首……」或「我會想推……」。",
+          "不要為了湊訊息數量硬加第二個話題，不要用「下次戴妳／帶妳的時候放給妳聽」等不自然句型，也不要連續反問。說完就停，讓她接話。"
+        ].join("\\n")
+      : "";
+    const systemPrompt = characterId === "monster" ? baseSystemPrompt + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + (songRecommendationPrompt ? "\\n\\n" + songRecommendationPrompt : "") : baseSystemPrompt;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 100) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
