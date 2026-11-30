@@ -3214,6 +3214,24 @@ function linePageHtml(){
       setTimeout(()=>{if(!session.finished)finishLineVoiceRecording(recorder,session)},250);
     }
   }
+  function scheduleLineVoiceRecognitionRestart(session,RecognitionCtor,delay){
+    if(!session||!RecognitionCtor||session.stopRequested||session.finished||session.recorder?.state!=="recording"||session.recognitionRestartCount>=12)return false;
+    if(session.recognitionRestartTimer)clearTimeout(session.recognitionRestartTimer);
+    session.recognitionRestartTimer=setTimeout(()=>{
+      session.recognitionRestartTimer=null;
+      if(session.stopRequested||session.finished||session.recorder?.state!=="recording")return;
+      session.recognitionRestartCount++;
+      const previous=session.recognition;
+      if(previous){
+        previous.onresult=null;previous.onerror=null;previous.onend=null;previous.onstart=null;
+        try{previous.abort()}catch(_){}
+      }
+      if(session.recognition===previous)session.recognition=null;
+      if(lineVoiceSpeechRecognition===previous)lineVoiceSpeechRecognition=null;
+      startLineVoiceRecognition(session,RecognitionCtor);
+    },Math.max(250,Number(delay)||450));
+    return true;
+  }
   function startLineVoiceRecognition(session,RecognitionCtor){
     if(!session||!RecognitionCtor||session.stopRequested||session.finished||session.recorder?.state!=="recording")return false;
     let recognition=null;
@@ -3265,7 +3283,7 @@ function linePageHtml(){
           if(session.recognitionResolveEnd)session.recognitionResolveEnd();
           return;
         }
-        const fatalErrors=["not-allowed","service-not-allowed","audio-capture","language-not-supported"];
+        const fatalErrors=["not-allowed","service-not-allowed","language-not-supported"];
         if(fatalErrors.includes(session.recognitionError)||session.recognitionRestartCount>=12){
           recognition.onresult=null;
           recognition.onerror=null;
@@ -3276,19 +3294,7 @@ function linePageHtml(){
           return;
         }
         if(session.recorder?.state==="recording"){
-          if(session.recognitionRestartTimer)clearTimeout(session.recognitionRestartTimer);
-          session.recognitionRestartTimer=setTimeout(()=>{
-            session.recognitionRestartTimer=null;
-            if(session.stopRequested||session.finished||session.recorder?.state!=="recording")return;
-            session.recognitionRestartCount++;
-            recognition.onresult=null;
-            recognition.onerror=null;
-            recognition.onend=null;
-            recognition.onstart=null;
-            if(session.recognition===recognition)session.recognition=null;
-            if(lineVoiceSpeechRecognition===recognition)lineVoiceSpeechRecognition=null;
-            startLineVoiceRecognition(session,RecognitionCtor);
-          },450);
+          scheduleLineVoiceRecognitionRestart(session,RecognitionCtor,session.recognitionError==="audio-capture"?900:450);
         }
       };
       recognition.start();
@@ -3307,6 +3313,9 @@ function linePageHtml(){
       if(session.recognition===recognition)session.recognition=null;
       if(lineVoiceSpeechRecognition===recognition)lineVoiceSpeechRecognition=null;
       console.warn("LINE voice speech recognition start failed:",error);
+      if(["InvalidStateError","AbortError","NetworkError","NotReadableError"].includes(session.recognitionError)){
+        scheduleLineVoiceRecognitionRestart(session,RecognitionCtor,700);
+      }
       return false;
     }
   }
@@ -3320,9 +3329,10 @@ function linePageHtml(){
     lineVoiceStarting=true;
     if(activeApp==="line")renderLine();
     let stream=null,session=null,audioContext=null;
+    const isIOSVoiceCapture=/iPhone|iPad|iPod/i.test(navigator.userAgent||"")||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
     try{
       const AudioContextCtor=window.AudioContext||window.webkitAudioContext;
-      if(AudioContextCtor){
+      if(AudioContextCtor&&isIOSVoiceCapture){
         try{
           audioContext=new AudioContextCtor({latencyHint:"interactive"});
           if(audioContext.state==="suspended")await audioContext.resume();
@@ -3367,7 +3377,7 @@ function linePageHtml(){
       lineVoiceChunks=session.chunks;
       lineVoiceTranscript="";
       const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-      startLineVoicePcmBackup(session,stream);
+      if(isIOSVoiceCapture)startLineVoicePcmBackup(session,stream);
       recorder.ondataavailable=event=>{
         if(event.data&&event.data.size)session.chunks.push(event.data);
       };
@@ -3383,7 +3393,7 @@ function linePageHtml(){
       lineStickerPanelOpen=false;
       if(SpeechRecognition)startLineVoiceRecognition(session,SpeechRecognition);
       renderLine();
-      showToast(session.recognition?"開始錄音，最多 45 秒":"開始錄音，結束後請補上語音內容文字");
+      showToast(session.recognition?"開始錄音，最多 45 秒":session.recognitionRestartTimer?"語音辨識正在重新連線，請正常說話":"開始錄音，結束後請補上語音內容文字");
       session.timer=setTimeout(()=>stopLineVoiceRecording(session),45000);
     }catch(error){
       if(session){
