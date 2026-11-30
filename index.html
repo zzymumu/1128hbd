@@ -821,10 +821,19 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
 
 
 /* Clean LINE chat layout and custom sticker messages */
-.line-message-stack{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:fit-content;max-width:calc(100% - 39px);min-width:0;flex:0 1 auto}
+.line-message-row{margin-bottom:7px}
+.line-message-stack{display:flex;flex-direction:column;align-items:flex-start;gap:0;width:fit-content;max-width:calc(100% - 39px);min-width:0;flex:0 1 auto}
 .line-message-row.theirs .line-message-stack{margin-right:auto}
 .line-message-row.mine .line-message-stack{flex-direction:column;align-items:flex-end;margin-left:auto}
-.line-message-meta-row{display:flex;align-items:center;justify-content:flex-end;width:100%;min-height:12px}
+.line-message-content-row{display:flex;align-items:flex-end;gap:6px;max-width:100%;min-width:0}
+.line-message-row.mine .line-message-content-row{flex-direction:row-reverse}
+.line-message-content-row .line-message-bubble{flex:0 1 auto;min-width:0}
+.line-message-meta-row{display:flex;align-items:flex-end;justify-content:flex-start;flex:0 0 auto;width:auto;min-height:0;padding-bottom:3px}
+.line-message-row.mine .line-message-meta-row{justify-content:flex-end}
+.line-message-row.theirs + .line-message-row.theirs,
+.line-message-row.mine + .line-message-row.mine{margin-top:-4px;margin-bottom:3px}
+.line-message-row.theirs + .line-message-row.theirs .line-message-avatar,
+.line-message-row.mine + .line-message-row.mine .line-message-avatar{visibility:hidden}
 .line-sticker-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
 .line-sticker-panel-head button{padding:5px 9px;border-radius:14px;background:#e8f7ed;color:#079c43;font-size:11px}
 .line-custom-sticker-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:8px;padding-top:9px;border-top:1px solid #eceef0}
@@ -2221,7 +2230,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     }
     const metaLabel=mine?(message.deliveryStatus==="failed"?"未送達　":"已讀　"):"";
     const noteLabel=message.anniversaryReminder?'<span class="line-daily-note-label anniversary-reminder-label">明日有約 · 共同紀念日</span>':message.topicFollowUp?'<span class="line-daily-note-label topic-follow-up-label">接著上次的話題</span>':message.dailyNote?'<span class="line-daily-note-label">怪獸的小紙條</span>':"";
-    const stack='<div class="line-message-stack">'+noteLabel+'<div class="line-message-bubble'+bubbleClass+'">'+bubbleContent+'</div><div class="line-message-meta-row"><span class="line-message-meta">'+metaLabel+meta+'</span></div></div>';
+    const stack='<div class="line-message-stack">'+noteLabel+'<div class="line-message-content-row"><div class="line-message-bubble'+bubbleClass+'">'+bubbleContent+'</div><div class="line-message-meta-row"><span class="line-message-meta">'+metaLabel+meta+'</span></div></div></div>';
     return '<div class="line-message-row '+(mine?"mine":"theirs")+(message.dailyNote?" daily-note":"")+'">'+(mine?stack+avatar:avatar+stack)+'</div>';
   }
 function lineChatPage(){
