@@ -394,6 +394,34 @@ button{border:0;cursor:pointer}
 .line-window .app-homebar{background:#fff}
 
 
+/* LINE voice call: typed input, generated voice replies */
+.line-call-layer{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;overflow-y:auto;padding:58px 22px max(24px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 17%,#344456 0,#1b2938 42%,#0b111a 100%);color:#fff}
+.line-call-top{width:100%;display:flex;align-items:center;justify-content:space-between;color:#ffffffc9;font-size:12px;letter-spacing:.2px}
+.line-call-top button{width:34px;height:34px;border-radius:50%;background:#ffffff18;color:#fff;font-size:21px;display:grid;place-items:center}
+.line-call-person{display:flex;flex-direction:column;align-items:center;margin-top:46px;width:100%}
+.line-call-avatar{width:104px;height:104px;border-radius:50%;object-fit:cover;border:3px solid #ffffff32;box-shadow:0 12px 35px #0004}
+.line-call-person .line-call-avatar-placeholder{display:grid;place-items:center;background:#657f9a;color:#fff;font-size:37px;font-weight:700}
+.line-call-name{margin-top:17px;font-size:26px;font-weight:650;letter-spacing:.2px}
+.line-call-timer{margin-top:9px;color:#ffffffa8;font-size:14px;font-variant-numeric:tabular-nums}
+.line-call-status{margin-top:9px;color:#b9d8c7;font-size:13px;min-height:19px}
+.line-call-wave{height:46px;display:flex;align-items:center;justify-content:center;gap:4px;margin-top:27px}
+.line-call-wave i{display:block;width:3px;height:8px;border-radius:5px;background:#70d99c;opacity:.7;transform:scaleY(.65)}
+.line-call-layer.playing .line-call-wave i{animation:lineCallWave .72s ease-in-out infinite alternate}
+.line-call-wave i:nth-child(3n){animation-delay:-.42s}.line-call-wave i:nth-child(3n+1){animation-delay:-.2s}.line-call-wave i:nth-child(4n){animation-delay:-.56s}
+@keyframes lineCallWave{from{transform:scaleY(.5);opacity:.55}to{transform:scaleY(2.8);opacity:1}}
+.line-call-caption{width:100%;max-width:290px;min-height:42px;margin-top:20px;text-align:center;color:#ffffffd8;font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+.line-call-caption:empty{display:none}
+.line-call-bottom{width:100%;margin-top:auto;padding-top:25px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.line-call-replay{min-height:34px;padding:0 14px;border:1px solid #ffffff35;border-radius:18px;background:#ffffff12;color:#fff;font-size:12px}
+.line-call-composer{width:100%;display:flex;align-items:center;gap:8px;padding:7px;border:1px solid #ffffff20;border-radius:26px;background:#ffffff12;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.line-call-input{height:40px;min-width:0;flex:1;padding:0 11px;border:0;outline:0;background:transparent;color:#fff;font-size:14px}
+.line-call-input::placeholder{color:#ffffff85}
+.line-call-send{width:39px;height:39px;flex:0 0 39px;border-radius:50%;background:#06c755;color:#fff;font-size:21px;font-weight:700}
+.line-call-send:disabled{opacity:.4}
+.line-call-hangup{width:58px;height:58px;margin-top:7px;border-radius:50%;background:#f04452;color:#fff;font-size:25px;display:grid;place-items:center;box-shadow:0 7px 20px #0003}
+.line-call-hangup:active{transform:scale(.94)}
+@media(max-height:700px){.line-call-person{margin-top:25px}.line-call-avatar{width:84px;height:84px}.line-call-name{font-size:23px;margin-top:12px}.line-call-wave{margin-top:16px}.line-call-bottom{padding-top:12px;gap:9px}.line-call-hangup{width:52px;height:52px}}
+
 /* Hide native scrollbars while preserving touch, wheel and trackpad scrolling */
 html,body,*{scrollbar-width:none;-ms-overflow-style:none}
 html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:none;width:0;height:0;background:transparent}
@@ -879,6 +907,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     {id:"masa",name:"瑪莎",nickname:"瑪莎",avatar:"/1128hbd/assets/avatars/masa.png.jpg",initial:"莎",color:"#d9d4b5"}
   ];
   let lineView="tabs",linePreviousTab="home",lineFriendProfilePreviousView="chat",lineSending=false,linePendingMessage=null;
+  let lineCallActive=false,lineCallSending=false,lineCallStartedAt=0,lineCallTimer=null,lineCallDraft="",lineCallStatus="通話中",lineCallLastReply="",lineCallAudioData=null,lineCallAudio=null,lineCallAudioPlaying=false;
   let lineActiveCharacterId="monster",lineHistoryDbPromise=null,lineHistoryLoaded=false,lineHistoryLoading=null,lineHistoryFallback=false,lineScrollPositions={},lineForceScrollBottom=false;
   function splitAssistantReply(value){
     return String(value??"").replace(/\r\n?/g,"\n").split(/\n+/).map(part=>part.trim()).filter(Boolean);
@@ -1125,7 +1154,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const typing=lineSending?'<div class="line-message-row theirs line-typing">'+lineCharacterAvatarHtml(lineActiveCharacterId,"line-message-avatar")+'<div class="line-message-bubble">正在輸入⋯</div></div>':"";
     const empty=messages?"":'<div class="line-chat-empty">傳訊息給'+lineEscape(lineDisplayName())+'，開始今天的聊天吧。<br>'+(lineActiveCharacterId==="masa"?"有八卦、日常或小秘密都可以丟給他":"有空就來聊聊天，今天也可以從一件小事開始")+'</div>';
     const stickerPanel=lineStickerPanelOpen?'<div class="line-sticker-panel"><div class="line-sticker-panel-title">選擇一張貼圖</div><div class="line-sticker-grid">'+LINE_STICKERS.map(sticker=>'<button type="button" class="line-sticker-choice" data-line-sticker="'+sticker.id+'"><span>'+sticker.emoji+'</span><small>'+sticker.label+'</small></button>').join("")+'</div></div>':"";
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button>'+lineCharacterAvatarHtml(lineActiveCharacterId,"line-chat-mini-avatar")+'<button class="line-chat-title-button" data-line-action="open-friend-profile" aria-label="好友資料">'+lineEscape(lineDisplayName())+'</button><button data-toast="語音通話" aria-label="語音通話">'+lineIcons.call+'</button><button data-line-action="open-friend-profile" aria-label="好友資料" style="font-size:23px;line-height:1;padding:0 4px">⋯</button></div><div class="line-chat-messages" id="lineChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+pending+typing+'</div>'+stickerPanel+'<form class="line-chat-composer" id="lineComposer"><button type="button" data-line-action="toggle-stickers" aria-label="貼圖">'+lineIcons.add+'</button><button type="button" data-line-action="pick-photo" aria-label="照片">'+lineIcons.photo+'</button><input class="line-chat-input" id="lineMessageInput" type="text" maxlength="1200" autocomplete="off" placeholder="輸入訊息" '+(lineSending?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineSending?"disabled":"")+'>送出</button><input id="linePhotoInput" type="file" accept="image/*" hidden></form>'+linePhotoPickerHtml();
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button>'+lineCharacterAvatarHtml(lineActiveCharacterId,"line-chat-mini-avatar")+'<button class="line-chat-title-button" data-line-action="open-friend-profile" aria-label="好友資料">'+lineEscape(lineDisplayName())+'</button><button data-line-action="start-voice-call" aria-label="語音通話">'+lineIcons.call+'</button><button data-line-action="open-friend-profile" aria-label="好友資料" style="font-size:23px;line-height:1;padding:0 4px">⋯</button></div><div class="line-chat-messages" id="lineChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+pending+typing+'</div>'+stickerPanel+'<form class="line-chat-composer" id="lineComposer"><button type="button" data-line-action="toggle-stickers" aria-label="貼圖">'+lineIcons.add+'</button><button type="button" data-line-action="pick-photo" aria-label="照片">'+lineIcons.photo+'</button><input class="line-chat-input" id="lineMessageInput" type="text" maxlength="1200" autocomplete="off" placeholder="輸入訊息" '+(lineSending?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineSending?"disabled":"")+'>送出</button><input id="linePhotoInput" type="file" accept="image/*" hidden></form>'+linePhotoPickerHtml();
   }
   function linePageHtml(){
     if(lineView==="profile")return lineProfilePage();
@@ -1300,6 +1329,152 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(!content)return;
     await sendLinePayload({type:"text",content:content});
   }
+
+  function lineCallElapsedText(){
+    const seconds=Math.max(0,Math.floor((Date.now()-lineCallStartedAt)/1000));
+    return String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+  }
+  function lineCallLayerHtml(){
+    const avatar=lineCharacterAvatarHtml("monster","line-call-avatar");
+    const caption=lineCallLastReply?'<div class="line-call-caption">'+lineEscape(lineCallLastReply)+'</div>':'<div class="line-call-caption" id="lineCallCaption">妳可以直接打字，怪獸會用語音回答妳</div>';
+    const replay=lineCallAudioData?'<button type="button" class="line-call-replay" data-line-call-action="replay">'+(lineCallAudioPlaying?"正在播放…":"重播剛剛的語音")+'</button>':"";
+    return '<div class="line-call-layer '+(lineCallAudioPlaying?"playing":"")+'"><div class="line-call-top"><span>LINE 語音通話</span><button type="button" data-line-call-action="hangup" aria-label="結束通話">×</button></div><div class="line-call-person">'+avatar+'<div class="line-call-name">'+lineEscape(lineDisplayName())+'</div><div class="line-call-timer" id="lineCallTimer">'+lineCallElapsedText()+'</div><div class="line-call-status" id="lineCallStatus">'+lineEscape(lineCallStatus)+'</div><div class="line-call-wave" aria-hidden="true">'+Array.from({length:25},()=>"<i></i>").join("")+'</div>'+caption+'</div><div class="line-call-bottom">'+replay+'<form class="line-call-composer" id="lineCallComposer"><input class="line-call-input" id="lineCallInput" type="text" maxlength="1200" autocomplete="off" placeholder="打字跟怪獸說話…" '+(lineCallSending?"disabled":"")+'><button class="line-call-send" type="submit" aria-label="送出" '+(lineCallSending?"disabled":"")+'>'+(lineCallSending?"…":"↑")+'</button></form><button type="button" class="line-call-hangup" data-line-call-action="hangup" aria-label="掛斷電話">⌕</button></div></div>';
+  }
+  function renderLineCallLayer(){
+    const oldInput=$("#lineCallInput");
+    const hadFocus=!!oldInput&&document.activeElement===oldInput;
+    if(oldInput)lineCallDraft=oldInput.value;
+    appWindow.querySelector(".line-call-layer")?.remove();
+    if(!lineCallActive)return;
+    appWindow.insertAdjacentHTML("beforeend",lineCallLayerHtml());
+    const nextInput=$("#lineCallInput");
+    if(nextInput){nextInput.value=lineCallDraft;if(hadFocus&&!lineCallSending)nextInput.focus({preventScroll:true});}
+    updateLineCallPlaybackUI();
+  }
+  function updateLineCallPlaybackUI(){
+    const layer=appWindow.querySelector(".line-call-layer");
+    if(!layer)return;
+    layer.classList.toggle("playing",lineCallAudioPlaying);
+    const status=$("#lineCallStatus");
+    if(status)status.textContent=lineCallSending?"正在想怎麼回妳…":lineCallAudioPlaying?"怪獸正在說話…":lineCallStatus;
+    const replay=layer.querySelector(".line-call-replay");
+    if(replay)replay.textContent=lineCallAudioPlaying?"正在播放…":"重播剛剛的語音";
+    const timer=$("#lineCallTimer");
+    if(timer)timer.textContent=lineCallElapsedText();
+  }
+  function updateLineCallTimer(){
+    const timer=$("#lineCallTimer");
+    if(timer&&lineCallActive)timer.textContent=lineCallElapsedText();
+  }
+  function startLineCallTimer(){
+    clearInterval(lineCallTimer);
+    lineCallStartedAt=Date.now();
+    lineCallTimer=setInterval(updateLineCallTimer,1000);
+  }
+  function startLineVoiceCall(){
+    if(lineActiveCharacterId!=="monster"){showToast("目前只有怪獸開放 LINE 語音通話");return;}
+    if(lineSending||lineCallSending){showToast("等這則訊息送完再開始通話喔");return;}
+    lineCallActive=true;
+    lineCallSending=false;
+    lineCallDraft="";
+    lineCallLastReply="";
+    lineCallAudioData=null;
+    lineCallAudioPlaying=false;
+    lineCallStatus="已接通";
+    lineCallAudio=null;
+    renderLineCallLayer();
+    startLineCallTimer();
+    hapticFeedback(10);
+  }
+  function endLineVoiceCall(){
+    lineCallActive=false;
+    lineCallSending=false;
+    clearInterval(lineCallTimer);
+    lineCallTimer=null;
+    if(lineCallAudio){lineCallAudio.pause();lineCallAudio.currentTime=0;lineCallAudio=null;}
+    lineCallAudioData=null;
+    lineCallAudioPlaying=false;
+    lineCallDraft="";
+    appWindow.querySelector(".line-call-layer")?.remove();
+  }
+  function playLineCallVoice(){
+    if(!lineCallAudioData||!lineCallActive)return;
+    if(lineCallAudio){lineCallAudio.pause();lineCallAudio.currentTime=0;}
+    const mime=lineCallAudioData.audioMime==="audio/wav"?"audio/wav":"audio/mpeg";
+    const audio=new Audio("data:"+mime+";base64,"+lineCallAudioData.audioBase64);
+    audio.preload="auto";
+    audio.playsInline=true;
+    lineCallAudio=audio;
+    audio.onplay=()=>{lineCallAudioPlaying=true;lineCallStatus="怪獸正在說話…";updateLineCallPlaybackUI();};
+    audio.onended=()=>{lineCallAudioPlaying=false;lineCallStatus="換妳說話吧";updateLineCallPlaybackUI();};
+    audio.onerror=()=>{lineCallAudioPlaying=false;lineCallStatus="語音播放失敗，可以再試一次";updateLineCallPlaybackUI();};
+    audio.play().then(()=>{lineCallAudioPlaying=true;updateLineCallPlaybackUI();}).catch(()=>{
+      lineCallAudioPlaying=false;
+      lineCallStatus="點一下「重播剛剛的語音」播放";
+      updateLineCallPlaybackUI();
+    });
+  }
+  function replayLineCallVoice(){
+    if(!lineCallAudioData)return;
+    if(!lineCallAudio){
+      playLineCallVoice();
+      return;
+    }
+    lineCallAudio.currentTime=0;
+    lineCallAudio.play().then(()=>{lineCallAudioPlaying=true;updateLineCallPlaybackUI();}).catch(()=>{
+      lineCallStatus="語音播放失敗，請再點一次";
+      updateLineCallPlaybackUI();
+    });
+  }
+  async function sendLineCallMessage(){
+    if(!lineCallActive||lineCallSending)return;
+    const input=$("#lineCallInput");
+    const content=String(input?.value||lineCallDraft||"").trim();
+    if(!content)return;
+    lineCallDraft="";
+    const pending={type:"text",content,role:"user",time:Date.now()};
+    const messages=buildLineApiHistory().concat([{role:"user",content:content}]);
+    lineState.messages.push(pending);
+    lineCallSending=true;
+    lineCallLastReply="";
+    lineCallAudioData=null;
+    lineCallAudioPlaying=false;
+    lineCallStatus="正在連線…";
+    renderLineCallLayer();
+    await saveLineState();
+    try{
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:"monster",messages:messages,currentTime:getLineDeviceDateTime(),proactiveVoiceEligible:false,voiceReplyMode:true})});
+      let data={};try{data=await response.json()}catch{}
+      if(!response.ok)throw new Error(data.error||"怪獸暫時沒有接到訊息，等一下再試試看");
+      if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("怪獸還沒有回覆，請再試一次");
+      const voiceMessages=Array.isArray(data.voiceMessages)?data.voiceMessages.slice(0,1).filter(item=>item&&typeof item.audioBase64==="string"&&/^[A-Za-z0-9+/=]+$/.test(item.audioBase64)):[];
+      const replyText=data.reply.trim();
+      const now=Date.now();
+      if(voiceMessages.length){
+        const item=voiceMessages[0];
+        lineState.messages.push({role:"assistant",type:"voice",content:replyText,audioBase64:item.audioBase64,audioMime:item.audioMime==="audio/wav"?"audio/wav":"audio/mpeg",time:now});
+        lineCallAudioData={audioBase64:item.audioBase64,audioMime:item.audioMime==="audio/wav"?"audio/wav":"audio/mpeg"};
+      }else{
+        lineState.messages.push({role:"assistant",content:replyText,time:now});
+        lineCallStatus="這次語音沒有生成";
+      }
+      lineCallLastReply=replyText;
+      await saveLineState();
+      lineCallSending=false;
+      renderLineCallLayer();
+      if(voiceMessages.length)playLineCallVoice();
+      else showToast(data.voiceError||"語音暫時無法生成，這次先顯示文字");
+      if(!lineCallActive&&activeApp==="line")renderLine();
+    }catch(error){
+      pending.deliveryStatus="failed";
+      await saveLineState();
+      lineCallSending=false;
+      lineCallStatus="通話中";
+      renderLineCallLayer();
+      showToast(error.message||"連線暫時不穩定，請稍後再試");
+    }
+  }
+
   async function sendLineSticker(sticker){
     if(!sticker)return;
     await sendLinePayload({type:"sticker",content:"（妳傳了一張貼圖："+sticker.label+"）",stickerEmoji:sticker.emoji,stickerLabel:sticker.label});
@@ -1998,7 +2173,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       appWindow.innerHTML=appShell("音樂",body);return;
     }
   }
-  function goHome(){if(phoneCallMode==="incoming"||phoneCallMode==="active"||phoneCallMode==="outgoing"){showToast("電話中，請先結束通話");return;}appWindow.classList.remove("visible");activeApp=null;$("#status").classList.add("show-time");homeScreen.classList.add("visible");updateStatusForWallpaper("home")}
+  function goHome(){if(lineCallActive){showToast("LINE 通話中，請先掛斷");return;}if(phoneCallMode==="incoming"||phoneCallMode==="active"||phoneCallMode==="outgoing"){showToast("電話中，請先結束通話");return;}appWindow.classList.remove("visible");activeApp=null;$("#status").classList.add("show-time");homeScreen.classList.add("visible");updateStatusForWallpaper("home")}
   function lockPhone(){appWindow.classList.remove("visible");homeScreen.classList.remove("visible");activeApp=null;$("#status").classList.remove("show-time");lockScreen.style.display="block";passcodeScreen.classList.remove("visible");entered="";updateDots();updateStatusForWallpaper("lock")}
   function launchApp(id){homeScreen.classList.remove("visible");renderApp(id)}
   $("#appGrid").addEventListener("click",e=>{const b=e.target.closest("[data-app]");if(b)launchApp(b.dataset.app)});
@@ -2048,6 +2223,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       if(photoTile){openPhotoViewer(photoTile.dataset.photoId);return}
     }
     if(activeApp==="line"){
+      const callAction=e.target.closest("[data-line-call-action]");
+      if(callAction){const action=callAction.dataset.lineCallAction;if(action==="hangup"){endLineVoiceCall();return;}if(action==="replay"){replayLineCallVoice();return;}}
       if(!lineHistoryLoaded)return;
       const voiceButton=e.target.closest("[data-line-voice-play]");
       if(voiceButton){
@@ -2072,6 +2249,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         if(name==="open-chat"){openLineChat(action.dataset.characterId||"monster");return}
         if(name==="open-profile"){openLineProfile();return}
         if(name==="open-friend-profile"){openLineFriendProfile();return}
+        if(name==="start-voice-call"){startLineVoiceCall();return}
         if(name==="back"){backLinePage();return}
         if(name==="pick-avatar"){$("#lineAvatarInput")?.click();return}
         if(name==="toggle-stickers"){linePhotoPickerOpen=false;lineStickerPanelOpen=!lineStickerPanelOpen;renderLine();return}
@@ -2090,10 +2268,12 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(e.target&&e.target.id==="lineAvatarInput"){handleLineAvatar(e.target.files&&e.target.files[0]);e.target.value="";return}
   });
   appWindow.addEventListener("submit",e=>{
+    if(e.target&&e.target.id==="lineCallComposer"){e.preventDefault();sendLineCallMessage();return}
     if(e.target&&e.target.id==="lineComposer"){e.preventDefault();sendLineMessage();return}
     if(e.target&&e.target.id==="lineRemarkForm"){e.preventDefault();saveLineRemark()}
   });
   appWindow.addEventListener("keydown",e=>{
+    if(e.target&&e.target.id==="lineCallInput"&&e.key==="Enter"){e.preventDefault();sendLineCallMessage();return}
     if(e.target&&e.target.id==="lineMessageInput"&&e.key==="Enter"){e.preventDefault();sendLineMessage()}
   });
   $("#homeIndicator").addEventListener("click",()=>{
