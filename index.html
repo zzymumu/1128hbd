@@ -753,6 +753,21 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
 .line-incoming-call-action.decline:active span svg{transform:rotate(135deg) scale(.96)}
 .line-incoming-call-action.accept:active span svg{transform:scale(.96)}
 
+
+/* Shared anniversary calendar polish */
+.home-calendar-days{grid-template-rows:repeat(6,12px);row-gap:1px}
+.home-calendar-days span{height:12px;font-size:9px;line-height:12px}
+.home-calendar-days span.today{width:17px;height:17px}
+.calendar-grid .calendar-day.today{background:transparent;color:#333;border-radius:0;width:auto;height:39px;justify-self:stretch}
+.calendar-grid .calendar-day.event-day::after{content:none}
+@media(max-height:760px){
+  .home-calendar-days{grid-template-rows:repeat(6,10px);row-gap:0}
+  .home-calendar-days span{height:10px;font-size:8px;line-height:10px}
+  .home-calendar-days span.today{width:15px;height:15px}
+}
+@media(max-height:700px){
+  .home-calendar-next{display:none}
+}
 </style>
 </head>
 <body>
