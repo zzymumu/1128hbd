@@ -1844,7 +1844,11 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     clearTimeout(lineNoteTimer);
     lineNoteTimer=null;
     const settings=normalizeLineNoteSettings(lineStore.noteSettings);
-    if(!settings.enabled||lineNoteSending||lineCallActive||lineIncomingCallActive||phoneCallMode==="incoming"||phoneCallMode==="active"||phoneCallMode==="outgoing")return;
+    if(!settings.enabled||lineNoteSending)return;
+    if(lineCallActive||lineIncomingCallActive||phoneCallMode==="incoming"||phoneCallMode==="active"||phoneCallMode==="outgoing"){
+      lineNoteTimer=setTimeout(scheduleLineDailyNote,10*60*1000);
+      return;
+    }
     if(!lineHistoryLoaded){lineNoteTimer=setTimeout(scheduleLineDailyNote,30000);return}
     const messages=lineStore.chats.monster?.messages||[];
     const userTurns=messages.filter(message=>message.role==="user"&&message.deliveryStatus!=="failed").length;
@@ -1948,7 +1952,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       scheduleLineDailyNote();
     }catch(error){
       lineNoteSending=false;
-      if(isTest)showToast(error.message||"小紙條測試失敗");
+      if(isTest){showToast(error.message||"小紙條測試失敗");scheduleLineDailyNote();}
       else lineNoteTimer=setTimeout(scheduleLineDailyNote,15*60*1000);
     }
   }
