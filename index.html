@@ -2406,14 +2406,37 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     showLineIncomingCall();
   }
 
-  function lineAnniversaryReminderEventsForTomorrow(now){
-    const tomorrow=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
-    const occurrenceDate=phoneCalendarDateKey(tomorrow);
+  function lineNextAnniversaryReminder(now){
+    const todayKey=phoneCalendarDateKey(now);
     const settings=normalizeLineNoteSettings(lineStore.noteSettings);
     const sent=new Set(settings.sentAnniversaryReminders);
-    return lineTimelineEventsForDate(occurrenceDate)
-      .filter(event=>event.source==="manual"&&!sent.has(event.id+":"+occurrenceDate))
-      .map(event=>({...event,occurrenceDate}));
+    const candidates=[];
+    lineTimelineEvents.filter(event=>event.source==="manual").forEach(event=>{
+      let occurrence=null;
+      if(event.repeatYearly===true){
+        const month=Number(event.date.slice(5,7))-1,day=Number(event.date.slice(8,10));
+        for(let year=now.getFullYear();year<=now.getFullYear()+8;year++){
+          const candidate=new Date(year,month,day);
+          if(candidate.getMonth()!==month||candidate.getDate()!==day)continue;
+          if(phoneCalendarDateKey(candidate)>todayKey){occurrence=candidate;break}
+        }
+      }else{
+        const [year,month,day]=event.date.split("-").map(Number);
+        const candidate=new Date(year,month-1,day);
+        if(candidate.getFullYear()===year&&candidate.getMonth()===month-1&&candidate.getDate()===day&&phoneCalendarDateKey(candidate)>todayKey)occurrence=candidate;
+      }
+      if(!occurrence)return;
+      const occurrenceDate=phoneCalendarDateKey(occurrence);
+      if(sent.has(event.id+":"+occurrenceDate))return;
+      const reminderDate=new Date(occurrence.getFullYear(),occurrence.getMonth(),occurrence.getDate()-1);
+      const reminderDateKey=phoneCalendarDateKey(reminderDate);
+      const reminderAt=new Date(reminderDate.getFullYear(),reminderDate.getMonth(),reminderDate.getDate(),10,0,0,0).getTime();
+      candidates.push({event:{...event,occurrenceDate},reminderDate:reminderDateKey,reminderAt});
+    });
+    candidates.sort((a,b)=>a.reminderAt-b.reminderAt);
+    if(!candidates.length)return null;
+    const next=candidates[0];
+    return {reminderDate:next.reminderDate,reminderAt:next.reminderAt,events:candidates.filter(item=>item.reminderDate===next.reminderDate).map(item=>item.event)};
   }
   function scheduleLineDailyNote(){
     clearTimeout(lineNoteTimer);
@@ -2431,31 +2454,22 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(userTurns<3||assistantTurns<3){lineNoteTimer=setTimeout(scheduleLineDailyNote,30*60*1000);return}
     const now=new Date();
     if(lineIsInDoNotDisturb(now)){lineNoteTimer=setTimeout(scheduleLineDailyNote,lineDoNotDisturbEndDelay(now));return}
-    const anniversaryEvents=settings.anniversaryReminderEnabled?lineAnniversaryReminderEventsForTomorrow(now):[];
-    if(anniversaryEvents.length){
-      const reminderTime=new Date(now.getFullYear(),now.getMonth(),now.getDate(),10,0,0,0).getTime();
-      const reminderWait=reminderTime-Date.now();
-      if(reminderWait>0){lineNoteTimer=setTimeout(scheduleLineDailyNote,Math.min(reminderWait,2147480000));return}
-      if(document.visibilityState!=="visible"){lineNoteTimer=setTimeout(scheduleLineDailyNote,5*60*1000);return}
-      if(lineSending||lineCallSending||document.activeElement?.matches("input,textarea,select")){
-        lineNoteTimer=setTimeout(scheduleLineDailyNote,10*60*1000);
-        return;
-      }
-      sendLineDailyNote(false,anniversaryEvents);
-      return;
-    }
+    const nextReminder=settings.anniversaryReminderEnabled?lineNextAnniversaryReminder(now):null;
     if(settings.nextNoteAt<=0){
       settings.nextNoteAt=Date.now()+45*60*1000+Math.floor(Math.random()*45*60*1000);
       lineStore.noteSettings=settings;
       saveLineMetadata();
     }
-    const wait=settings.nextNoteAt-Date.now();
+    const reminderDue=!!nextReminder&&nextReminder.reminderAt<=Date.now();
+    const nextDueAt=reminderDue?Date.now():nextReminder?Math.min(settings.nextNoteAt,nextReminder.reminderAt):settings.nextNoteAt;
+    const wait=nextDueAt-Date.now();
     if(wait>0){lineNoteTimer=setTimeout(scheduleLineDailyNote,Math.min(wait,2147480000));return}
     if(document.visibilityState!=="visible"){lineNoteTimer=setTimeout(scheduleLineDailyNote,5*60*1000);return}
     if(lineSending||lineCallSending||document.activeElement?.matches("input,textarea,select")){
       lineNoteTimer=setTimeout(scheduleLineDailyNote,10*60*1000);
       return;
     }
+    if(reminderDue){sendLineDailyNote(false,nextReminder.events);return}
     sendLineDailyNote(false);
   }
   async function sendLineDailyNote(isTest,anniversaryEvents){
