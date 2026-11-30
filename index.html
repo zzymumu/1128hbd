@@ -1431,10 +1431,12 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     linePendingMessage=pending;lineSending=true;lineStickerPanelOpen=false;linePhotoPickerOpen=false;lineForceScrollBottom=true;renderLine();
     try{
       lineState.messages.push(pending);
+      const memoryCaptured=lineActiveCharacterId==="monster"&&payload.type==="text"?captureExplicitMemoryFromText(payload.content):false;
       await saveLineState();
+      if(memoryCaptured)showToast("怪獸已把這件事記進共同記憶");
       linePendingMessage=null;
       if(activeApp==="line")renderLine();
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:lineActiveCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),proactiveVoiceEligible:lineActiveCharacterId==="monster"&&lineCanSendProactiveVoice()})});
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:lineActiveCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memory:lineActiveCharacterId==="monster"?normalizeLineMemories(lineStore.memories):[],proactiveVoiceEligible:lineActiveCharacterId==="monster"&&lineCanSendProactiveVoice()})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("對方還沒有回覆，請再試一次");
@@ -1579,7 +1581,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     renderLineCallLayer();
     await saveLineState();
     try{
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:"monster",messages:messages,currentTime:getLineDeviceDateTime(),proactiveVoiceEligible:false,voiceReplyMode:true})});
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:"monster",messages:messages,currentTime:getLineDeviceDateTime(),memory:normalizeLineMemories(lineStore.memories),proactiveVoiceEligible:false,voiceReplyMode:true})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"怪獸暫時沒有接到訊息，等一下再試試看");
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("怪獸還沒有回覆，請再試一次");
@@ -2359,6 +2361,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       if(photoTile){openPhotoViewer(photoTile.dataset.photoId);return}
     }
     if(activeApp==="line"){
+      const memoryAction=e.target.closest("[data-line-memory-action]");
+      if(memoryAction){const action=memoryAction.dataset.lineMemoryAction;if(action==="edit"){editLineMemory(memoryAction.dataset.memoryId);return;}if(action==="delete"){deleteLineMemory(memoryAction.dataset.memoryId);return;}if(action==="cancel"){lineMemoryEditingId=null;renderLine();return;}}
       const callAction=e.target.closest("[data-line-call-action]");
       if(callAction){const action=callAction.dataset.lineCallAction;if(action==="hangup"){endLineVoiceCall();return;}if(action==="replay"){replayLineCallVoice();return;}}
       if(!lineHistoryLoaded)return;
@@ -2385,6 +2389,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         if(name==="open-chat"){openLineChat(action.dataset.characterId||"monster");return}
         if(name==="open-profile"){openLineProfile();return}
         if(name==="open-friend-profile"){openLineFriendProfile();return}
+        if(name==="open-memories"){openLineMemories();return}
         if(name==="start-voice-call"){startLineVoiceCall();return}
         if(name==="back"){backLinePage();return}
         if(name==="pick-avatar"){$("#lineAvatarInput")?.click();return}
@@ -2405,6 +2410,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   });
   appWindow.addEventListener("submit",e=>{
     if(e.target&&e.target.id==="lineCallComposer"){e.preventDefault();sendLineCallMessage();return}
+    if(e.target&&e.target.id==="lineMemoryForm"){e.preventDefault();saveLineMemory();return}
     if(e.target&&e.target.id==="lineComposer"){e.preventDefault();sendLineMessage();return}
     if(e.target&&e.target.id==="lineRemarkForm"){e.preventDefault();saveLineRemark()}
   });
