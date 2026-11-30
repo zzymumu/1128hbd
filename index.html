@@ -2797,7 +2797,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(record.memoryId){
       const existing=memories.findIndex(item=>item.id===record.memoryId);
       if(existing>=0){memories[existing]={...memories[existing],text:memoryText,updatedAt:now};remembered=true}
-    }else if(memories.length<40){
+      else record.memoryId="";
+    }
+    if(!record.memoryId&&memories.length<40){
       record.memoryId="memory-photo-"+now+"-"+Math.random().toString(36).slice(2,7);
       memories.push({id:record.memoryId,category:"shared",text:memoryText,createdAt:now,updatedAt:now});remembered=true;
     }
