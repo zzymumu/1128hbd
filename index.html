@@ -3230,9 +3230,7 @@ function linePageHtml(){
               },350);
             }
           };
-          recognition.start();
-          session.recognitionEnded=false;
-          lineVoiceSpeechRecognition=recognition;
+          // Start recognition only after MediaRecorder is recording; iOS Safari can end an idle recognizer before the recorder starts.
         }catch(error){
           session.recognition=null;
           lineVoiceSpeechRecognition=null;
@@ -3253,6 +3251,19 @@ function linePageHtml(){
       lineVoiceStarting=false;
       lineVoiceRecording=true;
       lineStickerPanelOpen=false;
+      if(session.recognition){
+        try{
+          session.recognition.start();
+          session.recognitionEnded=false;
+          lineVoiceSpeechRecognition=session.recognition;
+        }catch(error){
+          session.recognitionError=String(error?.name||"start-failed");
+          try{session.recognition.abort()}catch(_){}
+          session.recognition=null;
+          lineVoiceSpeechRecognition=null;
+          console.warn("LINE voice speech recognition start failed:",error);
+        }
+      }
       renderLine();
       showToast(session.recognition?"開始錄音，最多 45 秒":"開始錄音，結束後請補上語音內容文字");
       session.timer=setTimeout(()=>stopLineVoiceRecording(session),45000);
@@ -3294,7 +3305,11 @@ function linePageHtml(){
           };
           session.recognitionResolveEnd=finishWait;
           try{recognition.stop()}catch(_){finishWait()}
-          setTimeout(finishWait,1800);
+          setTimeout(()=>{
+            if(settled)return;
+            try{recognition.abort()}catch(_){}
+            setTimeout(finishWait,250);
+          },3000);
         });
       }
       recognition.onresult=null;
