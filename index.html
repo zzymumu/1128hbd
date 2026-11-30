@@ -400,13 +400,13 @@ button{border:0;cursor:pointer}
 .line-chat-messages{flex:1;min-height:0;overflow:auto;padding:15px 12px 18px;background:#9eb7c8;background-image:linear-gradient(135deg,#ffffff22 25%,transparent 25%),linear-gradient(225deg,#ffffff18 25%,transparent 25%);background-size:34px 34px}
 .line-chat-date{width:max-content;margin:0 auto 18px;padding:5px 12px;border-radius:14px;background:#6f879966;color:#fff;font-size:10px}
 .line-chat-empty{margin:35px auto 0;max-width:245px;padding:13px 15px;border-radius:13px;background:#ffffffd9;color:#65717a;text-align:center;font-size:12px;line-height:1.6}
-.line-message-row{display:flex;align-items:flex-end;gap:7px;margin:0 0 13px}
+.line-message-row{display:flex;align-items:flex-end;gap:7px;width:100%;min-width:0;box-sizing:border-box;margin:0 0 13px}
 .line-message-row.mine{justify-content:flex-end}
 .line-message-avatar{width:32px;height:32px;flex:0 0 32px;border-radius:50%;object-fit:cover}
 .line-message-avatar-placeholder{display:grid;place-items:center;background:#e8ebef;color:#68717b;font-size:11px;font-weight:650}
-.line-message-stack{display:flex;align-items:flex-end;gap:5px;max-width:82%}
+.line-message-stack{display:flex;align-items:flex-end;gap:5px;width:fit-content;max-width:calc(100% - 39px);min-width:0;flex:0 1 auto}
 .line-message-row.mine .line-message-stack{flex-direction:row-reverse}
-.line-message-bubble{max-width:100%;padding:9px 12px;border-radius:15px;background:#fff;color:#202329;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 1px 1px #52677718}
+.line-message-bubble{box-sizing:border-box;width:fit-content;max-width:100%;min-width:0;padding:9px 12px;border-radius:15px;background:#fff;color:#202329;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 1px 1px #52677718}
 .line-message-row.mine .line-message-bubble{background:#9eea68}
 .line-message-bubble.line-voice-bubble{width:238px;max-width:100%;padding:10px 12px;white-space:normal}
 .line-voice-player{display:flex;align-items:center;gap:10px;min-width:0}
@@ -814,8 +814,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
 
 
 /* Rich LINE interactions: quote replies, reactions, custom stickers and voice notes */
-.line-message-stack{display:flex;flex-direction:column;align-items:flex-start;gap:5px;max-width:82%;min-width:0}
-.line-message-row.mine .line-message-stack{flex-direction:column;align-items:flex-end}
+.line-message-stack{display:flex;flex-direction:column;align-items:flex-start;gap:5px;width:fit-content;max-width:calc(100% - 39px);min-width:0;flex:0 1 auto}
+.line-message-row.theirs .line-message-stack{margin-right:auto}
+.line-message-row.mine .line-message-stack{flex-direction:column;align-items:flex-end;margin-left:auto}
 .line-message-meta-row{display:flex;align-items:center;justify-content:flex-end;width:100%;min-height:12px}
 .line-message-actions{display:flex;align-items:center;gap:7px;padding:0 4px}
 .line-message-actions button{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border:1px solid #e7ece8;border-radius:999px;background:rgba(255,255,255,.82);color:#89938d;font-size:10px;line-height:1.2;transition:background .15s,color .15s}
@@ -1331,6 +1332,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     return String(value??"").replace(/\r\n?/g,"\n").split(/\n+/).map(part=>part.trim()).filter(Boolean);
   }
   const LINE_REACTION_OPTIONS=["❤️","😂","🥺","👍","😮","😡"];
+  const LINE_VOICE_SCAFFOLD_PATTERN=/(?:她傳來一則語音訊息|語音逐字稿|請依照逐字稿自然回應|不要假裝聽到逐字稿以外的內容|你先前傳給她的語音內容|妳先前傳給她的語音內容|她先前傳給你的語音內容|你先前有一則語音訊息因系統錯誤|你先前有一則語音回覆出現系統錯誤文字)/;
+  function isLineVoiceScaffoldMessage(message){
+    return !!message&&message.role==="assistant"&&LINE_VOICE_SCAFFOLD_PATTERN.test(String(message.content||""));
+  }
   function normalizeLineMessages(raw){
     const migrated=(Array.isArray(raw)?raw:[]).map(message=>{
       if(!message||typeof message.content!=="string")return message;
@@ -1345,7 +1350,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       }
       return message;
     });
-    return migrated.filter(message=>message&&["user","assistant"].includes(message.role)&&typeof message.content==="string"&&(message.type!=="image"||typeof message.imageData==="string"))
+    return migrated.filter(message=>message&&!isLineVoiceScaffoldMessage(message)&&["user","assistant"].includes(message.role)&&typeof message.content==="string"&&(message.type!=="image"||typeof message.imageData==="string"))
       .map(message=>{
         const reactions=Array.isArray(message.reactions)?message.reactions.filter(item=>LINE_REACTION_OPTIONS.includes(item)).slice(0,3):[];
         const replyTo=message.replyTo&&typeof message.replyTo==="object"?{
@@ -1794,11 +1799,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const historyMessages=Array.isArray(sourceMessages)?sourceMessages:lineState.messages;
     const messageLimit=Number.isFinite(Number(maxMessages))?Math.max(2,Math.min(98,Math.floor(Number(maxMessages)))):98;
     const charLimit=Number.isFinite(Number(maxChars))?Math.max(1000,Math.min(22000,Math.floor(Number(maxChars)))):22000;
-    historyMessages.filter(message=>
-      message.deliveryStatus!=="failed"&&!(
-        message.role==="assistant"&&/(?:她傳來一則語音訊息|語音逐字稿|請依照逐字稿自然回應|不要假裝聽到逐字稿以外的內容|你先前傳給她的語音內容|妳先前傳給她的語音內容|她先前傳給你的語音內容|你先前有一則語音訊息因系統錯誤)/.test(String(message.content||""))
-      )
-    ).forEach(message=>{
+    historyMessages.filter(message=>message.deliveryStatus!=="failed"&&!isLineVoiceScaffoldMessage(message)).forEach(message=>{
       const content=lineApiContent(message);
       const previous=grouped[grouped.length-1];
       if(previous&&previous.role===message.role)previous.content=mergeLineApiContent(previous.content,content);
@@ -2419,10 +2420,11 @@ function linePageHtml(){
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("對方還沒有回覆，請再試一次");
-      const replyParts=splitAssistantReply(data.reply);
+      const safeReplyText=isLineVoiceScaffoldMessage({role:"assistant",content:data.reply})?"欸，妳剛剛說什麼？我沒聽清楚，再講一次啦。":data.reply;
+      const replyParts=splitAssistantReply(safeReplyText);
       if(!replyParts.length)throw new Error("對方還沒有回覆，請再試一次");
       const now=Date.now();
-      const voiceMessages=Array.isArray(data.voiceMessages)?data.voiceMessages.slice(0,3).filter(item=>item&&typeof item.text==="string"&&typeof item.audioBase64==="string"&&/^[A-Za-z0-9+/=]+$/.test(item.audioBase64)):[];
+      const voiceMessages=Array.isArray(data.voiceMessages)?data.voiceMessages.slice(0,3).filter(item=>item&&typeof item.text==="string"&&!isLineVoiceScaffoldMessage({role:"assistant",content:item.text})&&typeof item.audioBase64==="string"&&/^[A-Za-z0-9+/=]+$/.test(item.audioBase64)):[];
       if(voiceMessages.length){
         voiceMessages.forEach((item,index)=>lineState.messages.push({role:"assistant",type:"voice",content:item.text,audioBase64:item.audioBase64,audioMime:item.audioMime==="audio/wav"?"audio/wav":"audio/mpeg",time:now+index}));
       }else{
@@ -3132,6 +3134,102 @@ function linePageHtml(){
       setTimeout(()=>{if(!session.finished)finishLineVoiceRecording(recorder,session)},250);
     }
   }
+  function startLineVoiceRecognition(session,RecognitionCtor){
+    if(!session||!RecognitionCtor||session.stopRequested||session.finished||session.recorder?.state!=="recording")return false;
+    let recognition=null;
+    try{
+      recognition=new RecognitionCtor();
+      session.recognition=recognition;
+      recognition.lang="zh-TW";
+      recognition.continuous=true;
+      recognition.interimResults=true;
+      recognition.onstart=()=>{
+        if(session.recognition!==recognition)return;
+        session.recognitionEnded=false;
+        session.recognitionError="";
+      };
+      recognition.onresult=event=>{
+        if(session.recognition!==recognition)return;
+        const finalParts=[],interimParts=[];
+        const results=event.results||[];
+        for(let i=0;i<results.length;i++){
+          const result=results[i];
+          const spoken=String(result?.[0]?.transcript||"").trim();
+          if(!spoken)continue;
+          if(result.isFinal)finalParts.push(spoken);
+          else interimParts.push(spoken);
+        }
+        session.recognitionFinalText=finalParts.join("");
+        session.recognitionInterimText=interimParts.join("");
+        session.transcript=[
+          session.recognitionCommittedText,
+          session.recognitionFinalText||session.recognitionInterimText
+        ].filter(Boolean).join("").trim();
+        if(lineVoiceSession===session)lineVoiceTranscript=session.transcript;
+      };
+      recognition.onerror=event=>{
+        if(session.recognition!==recognition)return;
+        session.recognitionError=String(event?.error||"unknown");
+        console.warn("LINE voice speech recognition error:",session.recognitionError);
+      };
+      recognition.onend=()=>{
+        if(session.recognition!==recognition)return;
+        const completed=session.recognitionFinalText||session.recognitionInterimText;
+        if(completed)session.recognitionCommittedText=[session.recognitionCommittedText,completed].filter(Boolean).join("").trim();
+        session.recognitionFinalText="";
+        session.recognitionInterimText="";
+        session.transcript=session.recognitionCommittedText.trim();
+        if(lineVoiceSession===session)lineVoiceTranscript=session.transcript;
+        session.recognitionEnded=true;
+        if(session.stopRequested||session.finished){
+          if(session.recognitionResolveEnd)session.recognitionResolveEnd();
+          return;
+        }
+        const fatalErrors=["not-allowed","service-not-allowed","audio-capture","language-not-supported"];
+        if(fatalErrors.includes(session.recognitionError)||session.recognitionRestartCount>=12){
+          recognition.onresult=null;
+          recognition.onerror=null;
+          recognition.onend=null;
+          recognition.onstart=null;
+          if(session.recognition===recognition)session.recognition=null;
+          if(lineVoiceSpeechRecognition===recognition)lineVoiceSpeechRecognition=null;
+          return;
+        }
+        if(session.recorder?.state==="recording"){
+          if(session.recognitionRestartTimer)clearTimeout(session.recognitionRestartTimer);
+          session.recognitionRestartTimer=setTimeout(()=>{
+            session.recognitionRestartTimer=null;
+            if(session.stopRequested||session.finished||session.recorder?.state!=="recording")return;
+            session.recognitionRestartCount++;
+            recognition.onresult=null;
+            recognition.onerror=null;
+            recognition.onend=null;
+            recognition.onstart=null;
+            if(session.recognition===recognition)session.recognition=null;
+            if(lineVoiceSpeechRecognition===recognition)lineVoiceSpeechRecognition=null;
+            startLineVoiceRecognition(session,RecognitionCtor);
+          },450);
+        }
+      };
+      recognition.start();
+      session.recognitionEnded=false;
+      lineVoiceSpeechRecognition=recognition;
+      return true;
+    }catch(error){
+      session.recognitionError=String(error?.name||"start-failed");
+      if(recognition){
+        recognition.onresult=null;
+        recognition.onerror=null;
+        recognition.onend=null;
+        recognition.onstart=null;
+        try{recognition.abort()}catch(_){}
+      }
+      if(session.recognition===recognition)session.recognition=null;
+      if(lineVoiceSpeechRecognition===recognition)lineVoiceSpeechRecognition=null;
+      console.warn("LINE voice speech recognition start failed:",error);
+      return false;
+    }
+  }
   async function startLineVoiceRecording(){
     if(lineVoiceRecording){stopLineVoiceRecording(lineVoiceSession);return}
     if(lineSending||lineVoiceStarting||lineVoiceFinalizing||$("#lineVoicePreview"))return;
@@ -3171,75 +3269,6 @@ function linePageHtml(){
       lineVoiceChunks=session.chunks;
       lineVoiceTranscript="";
       const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-      if(SpeechRecognition){
-        try{
-          const recognition=new SpeechRecognition();
-          session.recognition=recognition;
-          recognition.lang="zh-TW";
-          recognition.continuous=true;
-          recognition.interimResults=true;
-          recognition.onstart=()=>{
-            session.recognitionEnded=false;
-            session.recognitionError="";
-          };
-          recognition.onresult=event=>{
-            const finalParts=[],interimParts=[];
-            for(let i=0;i<event.results.length;i++){
-              const spoken=String(event.results[i]?.[0]?.transcript||"").trim();
-              if(!spoken)continue;
-              if(event.results[i].isFinal)finalParts.push(spoken);
-              else interimParts.push(spoken);
-            }
-            session.recognitionFinalText=finalParts.join("");
-            session.recognitionInterimText=interimParts.join("");
-            session.transcript=[
-              session.recognitionCommittedText,
-              session.recognitionFinalText||session.recognitionInterimText
-            ].filter(Boolean).join("").trim();
-            if(lineVoiceSession===session)lineVoiceTranscript=session.transcript;
-          };
-          recognition.onerror=event=>{
-            session.recognitionError=String(event?.error||"unknown");
-            console.warn("LINE voice speech recognition error:",session.recognitionError);
-          };
-          recognition.onend=()=>{
-            const completed=session.recognitionFinalText||session.recognitionInterimText;
-            if(completed)session.recognitionCommittedText=[session.recognitionCommittedText,completed].filter(Boolean).join("").trim();
-            session.recognitionFinalText="";
-            session.recognitionInterimText="";
-            session.transcript=session.recognitionCommittedText.trim();
-            if(lineVoiceSession===session)lineVoiceTranscript=session.transcript;
-            session.recognitionEnded=true;
-            if(session.stopRequested||session.finished){
-              if(session.recognitionResolveEnd)session.recognitionResolveEnd();
-              return;
-            }
-            const fatalErrors=["not-allowed","service-not-allowed","audio-capture","language-not-supported"];
-            if(fatalErrors.includes(session.recognitionError)||session.recognitionRestartCount>=4)return;
-            if(session.recorder?.state==="recording"){
-              if(session.recognitionRestartTimer)clearTimeout(session.recognitionRestartTimer);
-              session.recognitionRestartTimer=setTimeout(()=>{
-                session.recognitionRestartTimer=null;
-                if(session.stopRequested||session.finished||session.recorder?.state!=="recording"||!session.recognition)return;
-                try{
-                  session.recognitionRestartCount++;
-                  session.recognition.start();
-                }catch(error){
-                  session.recognitionEnded=true;
-                  session.recognitionError=String(error?.name||"restart-failed");
-                  console.warn("LINE voice speech recognition restart failed:",error);
-                }
-              },350);
-            }
-          };
-          // Start recognition only after MediaRecorder is recording; iOS Safari can end an idle recognizer before the recorder starts.
-        }catch(error){
-          session.recognition=null;
-          lineVoiceSpeechRecognition=null;
-          session.recognitionError=String(error?.name||"start-failed");
-          console.warn("Speech recognition unavailable:",error);
-        }
-      }
       recorder.ondataavailable=event=>{
         if(event.data&&event.data.size)session.chunks.push(event.data);
       };
@@ -3253,19 +3282,7 @@ function linePageHtml(){
       lineVoiceStarting=false;
       lineVoiceRecording=true;
       lineStickerPanelOpen=false;
-      if(session.recognition){
-        try{
-          session.recognition.start();
-          session.recognitionEnded=false;
-          lineVoiceSpeechRecognition=session.recognition;
-        }catch(error){
-          session.recognitionError=String(error?.name||"start-failed");
-          try{session.recognition.abort()}catch(_){}
-          session.recognition=null;
-          lineVoiceSpeechRecognition=null;
-          console.warn("LINE voice speech recognition start failed:",error);
-        }
-      }
+      if(SpeechRecognition)startLineVoiceRecognition(session,SpeechRecognition);
       renderLine();
       showToast(session.recognition?"開始錄音，最多 45 秒":"開始錄音，結束後請補上語音內容文字");
       session.timer=setTimeout(()=>stopLineVoiceRecording(session),45000);
@@ -3273,7 +3290,12 @@ function linePageHtml(){
       if(session){
         session.finished=true;
         if(session.recognitionRestartTimer)clearTimeout(session.recognitionRestartTimer);
-        try{session.recognition?.stop()}catch(_){}
+        if(session.recognition){
+          const recognition=session.recognition;
+          recognition.onresult=null;recognition.onerror=null;recognition.onend=null;recognition.onstart=null;
+          try{recognition.abort()}catch(_){try{recognition.stop()}catch(__){}}
+          session.recognition=null;
+        }
       }
       if(stream)stream.getTracks().forEach(track=>track.stop());
       if(lineVoiceSession===session)lineVoiceSession=null;
