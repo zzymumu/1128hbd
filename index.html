@@ -1939,9 +1939,13 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         saveLineMetadata();
         showToast("小紙條已收到，但聊天記錄儲存空間暫時有問題");
       }
+      const settings=normalizeLineNoteSettings(lineStore.noteSettings);
       if(!isTest){
-        const settings=normalizeLineNoteSettings(lineStore.noteSettings);
         settings.lastNoteAt=now;
+        settings.nextNoteAt=now+settings.frequencyHours*60*60*1000+Math.floor(Math.random()*4*60*60*1000);
+        lineStore.noteSettings=settings;
+        saveLineMetadata();
+      }else if(settings.nextNoteAt<=now){
         settings.nextNoteAt=now+settings.frequencyHours*60*60*1000+Math.floor(Math.random()*4*60*60*1000);
         lineStore.noteSettings=settings;
         saveLineMetadata();
