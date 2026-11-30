@@ -103,7 +103,7 @@ button{border:0;cursor:pointer}
 .app-icon-wrap{appearance:none;-webkit-appearance:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-width:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:#fff;text-shadow:0 1px 4px #0006;cursor:pointer;outline:none}
 .app-icon{width:60px;height:60px;border-radius:16px;display:grid;place-items:center;box-shadow:0 3px 9px #0003;overflow:hidden;position:relative;background:transparent;flex:0 0 auto}
 .app-icon svg{width:100%;height:100%;display:block}
-.app-icon img{width:100%;height:100%;display:block;object-fit:cover;-webkit-user-drag:none}
+.app-icon img{width:100%;height:100%;display:block;object-fit:contain;image-rendering:auto;-webkit-user-drag:none}
 .app-label{font-size:11px;font-weight:500;line-height:14px;white-space:nowrap}
 .dock{position:absolute;left:14px;right:14px;bottom:24px;height:92px;border-radius:33px;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.40) 0%,rgba(255,255,255,.28) 52%,rgba(255,255,255,.21) 100%);border:1px solid rgba(255,255,255,.62);box-shadow:0 12px 30px rgba(8,15,28,.22),inset 0 1px 1px rgba(255,255,255,.82),inset 0 -1px 0 rgba(255,255,255,.28);backdrop-filter:blur(32px) saturate(1.8);-webkit-backdrop-filter:blur(32px) saturate(1.8);display:flex;align-items:center;justify-content:space-evenly;padding:0 12px;isolation:isolate}
 .dock::before{content:"";position:absolute;inset:1px;border-radius:32px;background:linear-gradient(115deg,rgba(255,255,255,.20),rgba(255,255,255,.025) 48%,rgba(255,255,255,.13));pointer-events:none;z-index:0}
@@ -1042,18 +1042,17 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   ];
   const dockIds=["phone","line","safari","music"];
   const rasterIcons={
-    messages:"assets/ios18-icons/messages.webp",
-    photos:"assets/ios18-icons/photos.webp",
-    camera:"assets/ios18-icons/camera.webp",
-    weather:"assets/ios18-icons/weather.webp",
-    notes:"assets/ios18-icons/notes.webp",
-    clock:"assets/ios18-icons/clock.webp",
-    mail:"assets/ios18-icons/mail.webp",
-    wallet:"assets/ios18-icons/wallet.webp",
-    phone:"assets/ios18-icons/phone.webp",
-    line:"assets/ios18-icons/line.webp",
-    safari:"assets/ios18-icons/safari.webp",
-    music:"assets/ios18-icons/music.webp"
+    messages:"assets/ios18-icons-hd/messages.png",
+    photos:"assets/ios18-icons-hd/photos.png",
+    camera:"assets/ios18-icons-hd/camera.png",
+    weather:"assets/ios18-icons-hd/weather.png",
+    notes:"assets/ios18-icons-hd/notes.png",
+    clock:"assets/ios18-icons-hd/clock.png",
+    mail:"assets/ios18-icons-hd/mail.png",
+    wallet:"assets/ios18-icons-hd/wallet.png",
+    phone:"assets/ios18-icons-hd/phone.png",
+    safari:"assets/ios18-icons-hd/safari.png",
+    music:"assets/ios18-icons-hd/music.png"
   };
   function iconWrap(app,dock){
     const artwork=rasterIcons[app.icon]
