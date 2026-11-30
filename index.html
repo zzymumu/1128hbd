@@ -1049,7 +1049,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       nextIncomingAt:Number.isFinite(Number(value.nextIncomingAt))?Number(value.nextIncomingAt):0
     };
   }
-  function loadLineStore(){  function normalizeLineNoteSettings(raw){
+  function normalizeLineNoteSettings(raw){
     const value=raw&&typeof raw==="object"?raw:{};
     const frequency=Number(value.frequencyHours);
     return {
@@ -1059,6 +1059,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       nextNoteAt:Number.isFinite(Number(value.nextNoteAt))?Number(value.nextNoteAt):0
     };
   }
+  function loadLineStore(){
 
     const saved=safeReadLineStorage(LINE_STORAGE_KEY);
     const legacy=safeReadLineStorage(LINE_LEGACY_STORAGE_KEY);
@@ -1304,7 +1305,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     showToast("主動來電設定已儲存");
     scheduleLineIncomingCall();
   }
-  function openLineMemories(){  function lineNoteSettingsPage(){
+  function lineNoteSettingsPage(){
     const settings=normalizeLineNoteSettings(lineStore.noteSettings);
     return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">每日小紙條</span></div><div class="line-note-settings-page"><p class="line-note-settings-intro">讓怪獸偶爾把生活裡的小事寫給妳。可能是練團時發生的趣事、路上突然想到妳的瞬間，或一點想念；有時是文字，有時是語音，不會每天制式報到。</p><form class="line-note-settings-form" id="lineNoteSettingsForm"><label class="line-note-settings-toggle" for="lineNotesEnabled"><span><strong>允許怪獸傳小紙條</strong><small>關閉後就不會收到主動分享</small></span><input id="lineNotesEnabled" type="checkbox" '+(settings.enabled?'checked':'')+'></label><div class="line-note-settings-heading"><strong>傳送頻率</strong><small>設定最短間隔，實際時間會有隨機變化</small></div><label class="line-note-settings-frequency-wrap">小紙條頻率<select id="lineNoteFrequency" class="line-note-settings-frequency"><option value="24" '+(settings.frequencyHours===24?'selected':'')+'>大約每天一次（最多）</option><option value="48" '+(settings.frequencyHours===48?'selected':'')+'>每兩天左右一次</option><option value="72" '+(settings.frequencyHours===72?'selected':'')+'>每三天左右一次</option></select></label><p class="line-note-settings-note">至少有 3 則妳發出的訊息和 3 則怪獸回覆後，才會開始安排小紙條。首次約 45–90 分鐘內隨機出現；之後依照設定的間隔隨機安排。會沿用勿擾時間，只在模擬器網頁開啟且目前可見時送達；關閉網頁或切到背景時不支援系統推播。</p><button class="line-note-settings-save" type="submit">儲存設定</button><button class="line-note-settings-test" type="button" data-line-note-test>立即測試小紙條</button></form></div>';
   }
@@ -1334,7 +1335,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     showToast("每日小紙條設定已儲存");
     scheduleLineDailyNote();
   }
-
+  function openLineMemories(){
     if(lineActiveCharacterId!=="monster"){showToast("共同記憶目前只適用於怪獸");return}
     lineMemoryPreviousView=lineView;
     lineMemoryEditingId=null;
@@ -1839,7 +1840,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     showLineIncomingCall();
   }
 
-  function endLineVoiceCall(){  function scheduleLineDailyNote(){
+  function scheduleLineDailyNote(){
     clearTimeout(lineNoteTimer);
     lineNoteTimer=null;
     const settings=normalizeLineNoteSettings(lineStore.noteSettings);
@@ -1951,7 +1952,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       else lineNoteTimer=setTimeout(scheduleLineDailyNote,15*60*1000);
     }
   }
-
+  function endLineVoiceCall(){
     lineCallActive=false;
     lineCallPlaybackId++;
     clearInterval(lineCallTimer);
