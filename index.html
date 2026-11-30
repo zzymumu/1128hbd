@@ -770,6 +770,46 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
 @media(max-height:700px){
   .home-calendar-next{display:none}
 }
+
+/* Monster daily life status */
+.line-chat-title-button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;line-height:1.15}
+.line-chat-title-name{display:block;font-size:15px;line-height:18px}
+.line-chat-title-status{display:block;position:relative;padding-left:9px;color:#7b858d;font-size:10px;line-height:12px;font-weight:500}
+.line-chat-title-status:before{content:"";position:absolute;left:0;top:4px;width:5px;height:5px;border-radius:50%;background:#30b86b}
+.line-life-status-open .line-memory-open-icon{font-size:20px}
+.line-life-page{height:calc(100% - 48px);overflow:auto;padding:15px 14px 26px;background:#f5f6f7}
+.line-life-current,.line-life-moment{padding:17px 16px;border:1px solid #edf0f1;border-radius:15px;background:#fff;box-shadow:0 3px 12px #202b3510}
+.line-life-date{color:#8b9298;font-size:11px}
+.line-life-current-label{margin-top:15px;color:#858d94;font-size:11px}
+.line-life-current-title{display:flex;align-items:center;gap:8px;margin-top:7px}
+.line-life-current-title>span{font-size:21px}
+.line-life-current-title strong{flex:1;min-width:0;color:#202329;font-size:19px}
+.line-life-current-title i{padding:4px 8px;border-radius:20px;background:#edf8f0;color:#268c50;font-size:10px;font-style:normal;white-space:nowrap}
+.line-life-current-title i.busy{background:#fff4e7;color:#b9782b}
+.line-life-current p,.line-life-moment p{margin:10px 0 0;color:#626b73;font-size:13px;line-height:1.65}
+.line-life-current small{display:block;margin-top:12px;color:#a0a6ac;font-size:10px}
+.line-life-moment{margin-top:12px}
+.line-life-section-heading{margin-bottom:12px;color:#899198;font-size:11px;font-weight:700;letter-spacing:.4px}
+.line-life-moment strong{display:block;color:#2b3035;font-size:14px}
+.line-life-schedule{margin-top:19px}
+.line-life-timeline{position:relative;padding-left:3px}
+.line-life-entry{position:relative;display:grid;grid-template-columns:86px minmax(0,1fr);gap:9px;padding:0 0 17px 13px;border-left:1px solid #dfe4e7}
+.line-life-entry:last-child{border-left-color:transparent;padding-bottom:3px}
+.line-life-entry:before{content:"";position:absolute;left:-4px;top:4px;width:7px;height:7px;border-radius:50%;background:#cbd1d5}
+.line-life-entry.done:before{background:#8dc8a2}
+.line-life-entry.current:before{left:-5px;top:2px;width:9px;height:9px;background:#06c755;box-shadow:0 0 0 3px #06c75520}
+.line-life-entry-time{padding-top:1px;color:#8f979e;font-size:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.line-life-entry-copy{min-width:0}
+.line-life-entry-title{display:flex;align-items:center;gap:6px}
+.line-life-entry-title>span{font-size:13px}
+.line-life-entry-title strong{color:#353b40;font-size:12px;font-weight:650}
+.line-life-entry.current .line-life-entry-title strong{color:#168b49}
+.line-life-entry-title i{margin-left:auto;padding:2px 6px;border-radius:9px;background:#e9f8ee;color:#168b49;font-size:9px;font-style:normal}
+.line-life-entry p{margin:4px 0 0;color:#92999f;font-size:10px;line-height:1.55}
+.line-life-entry.current p{color:#606a72}
+.line-life-note{margin-top:16px;padding:12px 13px;border-radius:11px;background:#edf1f3;color:#78828a;font-size:10px;line-height:1.65}
+@media(max-height:700px){.line-life-page{padding-top:11px}.line-life-current,.line-life-moment{padding:13px}.line-life-entry{padding-bottom:13px}}
+
 </style>
 </head>
 <body>
@@ -1231,7 +1271,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   let lineIncomingCallActive=false,lineIncomingCallTimer=null,lineIncomingCallRingTimer=null,lineIncomingCallTestMode=false;
   let lineNoteTimer=null,lineNoteSending=false,lineNoteSettingsPreviousView="friend-profile";
   let lineActiveCharacterId="monster",lineHistoryDbPromise=null,lineHistoryLoaded=false,lineHistoryLoading=null,lineHistoryFallback=false,lineScrollPositions={},lineForceScrollBottom=false;
-  let lineMemoryPreviousView="friend-profile",lineMemoryEditingId=null,lineCallSettingsPreviousView="friend-profile";
+  let lineMemoryPreviousView="friend-profile",lineMemoryEditingId=null,lineCallSettingsPreviousView="friend-profile",lineLifeStatusPreviousView="friend-profile";
   function splitAssistantReply(value){
     return String(value??"").replace(/\r\n?/g,"\n").split(/\n+/).map(part=>part.trim()).filter(Boolean);
   }
@@ -1416,8 +1456,100 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       text:("共同時間軸｜"+item.date+"｜"+lineTimelineTypeLabel(item.type)+"｜"+item.title+(item.repeatYearly?"（每年提醒）":"")+(item.detail?"｜"+item.detail:"")).slice(0,280)
     }));
   }
+  const LINE_MONSTER_DAILY_MOMENTS=[
+    {title:"阿信傳來一段新旋律",detail:"兩個人對著幾秒鐘的錄音討論了好一會兒，前奏到底要不要再短一點還沒結論。"},
+    {title:"瑪莎又在群組裡鬧",detail:"他丟了一句很冷的笑話，大家嘴上嫌棄，訊息倒是回得很快。"},
+    {title:"石頭分享了新的吉他音色",detail:"我把效果器轉來轉去試了幾次，結果一不小心又花了不少時間。"},
+    {title:"冠佑問大家晚餐要吃什麼",detail:"群組裡一下子冒出好幾個答案，最後到底吃哪一家還沒決定。"},
+    {title:"整理器材時發現一條弦快不行了",detail:"本來只想簡單整理一下，最後連效果器和導線都一起翻出來了。"},
+    {title:"翻到一張以前排練的照片",detail:"順手丟進團員群組，結果大家開始互相挖以前的糗事。"},
+    {title:"今天的咖啡差點放到忘記喝",detail:"忙起來就一直把杯子放在旁邊，等想起來時已經有點涼了。"},
+    {title:"本來只想彈一下吉他",detail:"結果坐下去就不太想起來，幾個小節反覆試了好幾遍。"},
+    {title:"工作告一段落，終於能喘口氣",detail:"把手邊的事情收好，才發現今天又過得比想像中快。"}
+  ];
+  function lineMonsterDateKey(date){
+    const value=date instanceof Date?date:new Date();
+    const pad=number=>String(number).padStart(2,"0");
+    return value.getFullYear()+"-"+pad(value.getMonth()+1)+"-"+pad(value.getDate());
+  }
+  function lineMonsterDailyMoment(date){
+    const key=lineMonsterDateKey(date);
+    let hash=0;
+    for(let i=0;i<key.length;i++)hash=((hash<<5)-hash+key.charCodeAt(i))|0;
+    return LINE_MONSTER_DAILY_MOMENTS[Math.abs(hash)%LINE_MONSTER_DAILY_MOMENTS.length];
+  }
+  function lineMonsterDailySchedule(date){
+    const now=date instanceof Date?date:new Date();
+    const weekday=now.getDay();
+    const rehearsalDay=[1,3,5].includes(weekday);
+    let afternoon,commute,evening;
+    if(rehearsalDay){
+      afternoon={id:"rehearsal",title:"練團中",short:"和團員把今天的段落磨順",detail:"和阿信、瑪莎、石頭、冠佑一起排練，常常一個段落就會反覆試上好幾次。",busy:true,icon:"♫"};
+      commute={id:"commute",title:"回家路上",short:"收好器材，準備回家",detail:"把器材收妥，離開練團室，準備回家吃飯。",busy:false,icon:"⌂"};
+      evening={id:"home",title:"回家放鬆",short:"洗澡、吃點東西，慢慢休息",detail:"回到家先把自己整理好，剩下的時間就留給自己。",busy:false,icon:"⌂"};
+    }else if([2,4].includes(weekday)){
+      afternoon={id:"work",title:"音樂工作",short:"處理編曲和工作上的事",detail:"整理音樂想法、器材和工作安排，手邊有幾件事要慢慢處理。",busy:true,icon:"♫"};
+      commute={id:"commute",title:"外出行程告一段落",short:"準備回家",detail:"把外面的事情處理完，準備回家吃飯。",busy:false,icon:"⌂"};
+      evening={id:"guitar",title:"在家彈琴",short:"有空就摸一下吉他",detail:"晚上的時間比較自由，可能彈彈吉他，也可能只是坐著聽歌。",busy:false,icon:"♫"};
+    }else if(weekday===6){
+      afternoon={id:"outing",title:"外出走走",short:"出門處理事情，順便透透氣",detail:"白天有些自己的事情要處理，行程不會排得太滿。",busy:true,icon:"↗"};
+      commute={id:"commute",title:"準備回家",short:"外面的事情差不多告一段落",detail:"把今天的事情處理完，慢慢往家裡走。",busy:false,icon:"⌂"};
+      evening={id:"friends",title:"朋友聚餐",short:"和熟人吃飯聊天",detail:"如果大家時間搭得上，就一起吃點東西，聊些有的沒的。",busy:false,icon:"♡"};
+    }else{
+      afternoon={id:"rest",title:"在家休息",short:"留點時間給自己",detail:"今天不特別趕行程，在家整理房間、看看影片，想到什麼就彈一下吉他。",busy:false,icon:"⌂"};
+      commute={id:"home",title:"在家待著",short:"今天沒有特別安排外出",detail:"晚一點也不急著出門，就在家裡慢慢過。",busy:false,icon:"⌂"};
+      evening={id:"rest",title:"舒服地待在家",short:"看看影片，隨手彈琴",detail:"把步調放慢一點，做些不用趕時間的事。",busy:false,icon:"☾"};
+    }
+    return [
+      {id:"sleep",start:"00:00",end:"08:30",title:"睡覺中",short:"手機先放在床邊，好好補眠",detail:"睡眠時間，手機大概就放在床頭，先讓自己好好休息。",busy:false,icon:"☾"},
+      {id:"morning",start:"08:30",end:"10:00",title:"慢慢醒來",short:"沖咖啡、吃早餐",detail:"起床沖杯咖啡，找點東西吃，再慢慢整理今天要做的事。",busy:false,icon:"☕"},
+      {id:"work",start:"10:00",end:"12:30",title:"處理工作",short:"回訊息、整理音樂和器材",detail:"先把工作訊息和手邊的音樂事情處理一下。",busy:true,icon:"♫"},
+      {id:"lunch",start:"12:30",end:"13:30",title:"午餐時間",short:"先去找點東西吃",detail:"暫時把工作放一邊，吃點東西，讓腦袋休息一下。",busy:false,icon:"☕"},
+      {...afternoon,start:"13:30",end:"18:00"},
+      {...commute,start:"18:00",end:"19:30"},
+      {...evening,start:"19:30",end:"21:30"},
+      {id:"personal",start:"21:30",end:"23:30",title:"自己的時間",short:"放鬆一下，可能再摸摸吉他",detail:"不一定還有什麼正事，可能看看影片、玩一下遊戲，或拿起吉他隨手彈幾段。",busy:false,icon:"☾"},
+      {id:"sleep",start:"23:30",end:"24:00",title:"準備睡覺",short:"今天差不多要收工了",detail:"把燈光調暗，準備休息，明天再繼續忙。",busy:false,icon:"☾"}
+    ];
+  }
+  function lineMonsterTimeMinutes(value){
+    const parts=String(value||"0:0").split(":").map(Number);
+    return (parts[0]||0)*60+(parts[1]||0);
+  }
+  function lineMonsterCurrentStatus(date){
+    const now=date instanceof Date?date:new Date();
+    const minute=now.getHours()*60+now.getMinutes();
+    const schedule=lineMonsterDailySchedule(now);
+    const index=schedule.findIndex(item=>minute>=lineMonsterTimeMinutes(item.start)&&minute<lineMonsterTimeMinutes(item.end));
+    return {...schedule[Math.max(0,index)],index:Math.max(0,index),schedule};
+  }
+  function lineMonsterLifeContextForPrompt(){
+    const now=new Date();
+    const current=lineMonsterCurrentStatus(now);
+    const moment=lineMonsterDailyMoment(now);
+    const dateLabel=new Intl.DateTimeFormat("zh-TW",{month:"numeric",day:"numeric",weekday:"long"}).format(now);
+    const schedule=current.schedule.map(item=>item.start+"–"+item.end+" "+item.title).join("；");
+    const availability=current.busy?"目前手邊有事，回覆可以稍短，但仍會正常回女朋友":current.id==="sleep"?"目前已經準備休息，如果女朋友傳訊息仍會自然回應":"目前步調比較有空，可以自然聊天";
+    return [
+      {category:"shared",text:("怪獸今日生活狀態｜"+dateLabel+"｜目前："+current.title+"｜"+current.detail+"｜"+availability).slice(0,280)},
+      {category:"shared",text:("怪獸今日行程｜"+schedule).slice(0,280)},
+      {category:"shared",text:("怪獸今天的小事｜"+moment.title+"："+moment.detail).slice(0,280)}
+    ];
+  }
+  function lineLifeStatusPage(){
+    const now=new Date();
+    const current=lineMonsterCurrentStatus(now);
+    const moment=lineMonsterDailyMoment(now);
+    const dateLabel=new Intl.DateTimeFormat("zh-TW",{year:"numeric",month:"long",day:"numeric",weekday:"long"}).format(now);
+    const schedule=current.schedule.map((item,index)=>{
+      const state=index<current.index?"done":index===current.index?"current":"upcoming";
+      return '<article class="line-life-entry '+state+'"><span class="line-life-entry-time">'+lineEscape(item.start)+' – '+lineEscape(item.end)+'</span><div class="line-life-entry-copy"><div class="line-life-entry-title"><span>'+lineEscape(item.icon)+'</span><strong>'+lineEscape(item.title)+'</strong>'+(state==="current"?'<i>現在</i>':"")+'</div><p>'+lineEscape(item.detail)+'</p></div></article>';
+    }).join("");
+    const availability=current.busy?"手邊有事":current.id==="sleep"?"已經休息":"可以聊天";
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">怪獸的生活</span></div><div class="line-life-page"><section class="line-life-current"><div class="line-life-date">'+lineEscape(dateLabel)+'</div><div class="line-life-current-label">現在的狀態</div><div class="line-life-current-title"><span>'+lineEscape(current.icon)+'</span><strong>'+lineEscape(current.title)+'</strong><i class="'+(current.busy?"busy":"available")+'">'+availability+'</i></div><p>'+lineEscape(current.detail)+'</p><small>狀態會依照手機當地時間自然更新，不是即時定位</small></section><section class="line-life-moment"><div class="line-life-section-heading">今天的小事</div><strong>'+lineEscape(moment.title)+'</strong><p>'+lineEscape(moment.detail)+'</p></section><section class="line-life-schedule"><div class="line-life-section-heading">今天的行程</div><div class="line-life-timeline">'+schedule+'</div></section><div class="line-life-note">如果剛好在練團或處理事情，他可能會先簡短回妳一聲，等空檔再接著聊；不會因為忙碌就突然不理妳。</div></div>';
+  }
   function lineMonsterMemoriesForPrompt(){
-    return normalizeLineMemories(lineStore.memories).concat(lineTimelineMemoryForPrompt());
+    return normalizeLineMemories(lineStore.memories).concat(lineTimelineMemoryForPrompt(),lineMonsterLifeContextForPrompt());
   }
   function normalizeLineCallSettings(raw){
     const value=raw&&typeof raw==="object"?raw:{};
@@ -1931,7 +2063,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       ? '<div class="line-profile-large"><img src="'+lineEscape(character.avatar)+'" alt="'+lineEscape(character.name)+'"></div>'
       : '<div class="line-profile-large line-character-avatar-placeholder" style="background:'+character.color+'">'+lineEscape(character.initial)+'</div>';
     const caption=character.id==="masa"?"你們是很好的朋友":"LINE 名稱："+character.name;
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero">'+avatar+'<div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div><div class="line-profile-caption">'+lineEscape(caption)+'</div></div>'+(character.id==="monster"?'<button class="line-memory-open" type="button" data-line-action="open-timeline"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同紀念日</strong><small>把重要日子和小小回憶收進時間軸 · '+lineTimelineEvents.length+' 件</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-memories"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同記憶</strong><small>妳們之間重要的事 · '+normalizeLineMemories(lineStore.memories).length+' 條</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-album"><span class="line-memory-open-icon">▧</span><span class="line-memory-open-copy"><strong>共同相簿</strong><small>一起收藏照片 · 只有妳分享後怪獸才看得到</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-playlist"><span class="line-memory-open-icon">♫</span><span class="line-memory-open-copy"><strong>共同歌單</strong><small>一起分享喜歡的歌 · '+linePlaylistSongs.length+' 首收藏</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-call-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.79a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.89.34 1.83.58 2.79.7A2 2 0 0 1 22 16.92z"/></svg></span><span class="line-memory-open-copy"><strong>主動來電設定</strong><small>勿擾時間 · 來電頻率</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-note-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M14 3.5v4h4M8 12h8M8 16h8"/></svg></span><span class="line-memory-open-copy"><strong>每日小紙條</strong><small>偶爾分享生活 · 文字或語音</small></span><span class="line-memory-open-arrow">›</span></button>':"")+'<form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變對方的角色身份或聊天記憶。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
+    const currentStatus=character.id==="monster"?lineMonsterCurrentStatus():null;
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero">'+avatar+'<div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div><div class="line-profile-caption">'+lineEscape(caption)+'</div></div>'+(character.id==="monster"?'<button class="line-memory-open line-life-status-open" type="button" data-line-action="open-life-status"><span class="line-memory-open-icon">◷</span><span class="line-memory-open-copy"><strong>怪獸的生活狀態</strong><small>現在：'+lineEscape(currentStatus.title)+' · '+lineEscape(currentStatus.short)+'</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-timeline"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同紀念日</strong><small>把重要日子和小小回憶收進時間軸 · '+lineTimelineEvents.length+' 件</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-memories"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同記憶</strong><small>妳們之間重要的事 · '+normalizeLineMemories(lineStore.memories).length+' 條</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-album"><span class="line-memory-open-icon">▧</span><span class="line-memory-open-copy"><strong>共同相簿</strong><small>一起收藏照片 · 只有妳分享後怪獸才看得到</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-playlist"><span class="line-memory-open-icon">♫</span><span class="line-memory-open-copy"><strong>共同歌單</strong><small>一起分享喜歡的歌 · '+linePlaylistSongs.length+' 首收藏</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-call-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.79a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.89.34 1.83.58 2.79.7A2 2 0 0 1 22 16.92z"/></svg></span><span class="line-memory-open-copy"><strong>主動來電設定</strong><small>勿擾時間 · 來電頻率</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-note-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M14 3.5v4h4M8 12h8M8 16h8"/></svg></span><span class="line-memory-open-copy"><strong>每日小紙條</strong><small>偶爾分享生活 · 文字或語音</small></span><span class="line-memory-open-arrow">›</span></button>':"")+'<form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變對方的角色身份或聊天記憶。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
   }
   function lineMessageTime(value){
     return new Intl.DateTimeFormat("zh-TW",{hour:"numeric",minute:"2-digit",hourCycle:"h23"}).format(new Date(value||Date.now()));
@@ -1980,13 +2113,14 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const typing=lineSending?'<div class="line-message-row theirs line-typing">'+lineCharacterAvatarHtml(lineActiveCharacterId,"line-message-avatar")+'<div class="line-message-bubble">正在輸入⋯</div></div>':"";
     const empty=messages?"":'<div class="line-chat-empty">傳訊息給'+lineEscape(lineDisplayName())+'，開始今天的聊天吧。<br>'+(lineActiveCharacterId==="masa"?"有八卦、日常或小秘密都可以丟給他":"有空就來聊聊天，今天也可以從一件小事開始")+'</div>';
     const stickerPanel=lineStickerPanelOpen?'<div class="line-sticker-panel"><div class="line-sticker-panel-title">選擇一張貼圖</div><div class="line-sticker-grid">'+LINE_STICKERS.map(sticker=>'<button type="button" class="line-sticker-choice" data-line-sticker="'+sticker.id+'"><span>'+sticker.emoji+'</span><small>'+sticker.label+'</small></button>').join("")+'</div></div>':"";
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button>'+lineCharacterAvatarHtml(lineActiveCharacterId,"line-chat-mini-avatar")+'<button class="line-chat-title-button" data-line-action="open-friend-profile" aria-label="好友資料">'+lineEscape(lineDisplayName())+'</button><button data-line-action="start-voice-call" aria-label="語音通話">'+lineIcons.call+'</button><button data-line-action="open-friend-profile" aria-label="好友資料" style="font-size:23px;line-height:1;padding:0 4px">⋯</button></div><div class="line-chat-messages" id="lineChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+pending+typing+'</div>'+stickerPanel+'<form class="line-chat-composer" id="lineComposer"><button type="button" data-line-action="toggle-stickers" aria-label="貼圖">'+lineIcons.add+'</button><button type="button" data-line-action="pick-photo" aria-label="照片">'+lineIcons.photo+'</button><input class="line-chat-input" id="lineMessageInput" type="text" maxlength="1200" autocomplete="off" placeholder="輸入訊息" '+(lineSending?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineSending?"disabled":"")+'>送出</button><input id="linePhotoInput" type="file" accept="image/*" hidden></form>'+linePhotoPickerHtml();
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button>'+lineCharacterAvatarHtml(lineActiveCharacterId,"line-chat-mini-avatar")+'<button class="line-chat-title-button" data-line-action="open-friend-profile" aria-label="好友資料">'+(lineActiveCharacterId==="monster"?'<span class="line-chat-title-name">'+lineEscape(lineDisplayName())+'</span><small class="line-chat-title-status">'+lineEscape(lineMonsterCurrentStatus().title)+'</small>':lineEscape(lineDisplayName()))+'</button><button data-line-action="start-voice-call" aria-label="語音通話">'+lineIcons.call+'</button><button data-line-action="open-friend-profile" aria-label="好友資料" style="font-size:23px;line-height:1;padding:0 4px">⋯</button></div><div class="line-chat-messages" id="lineChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+pending+typing+'</div>'+stickerPanel+'<form class="line-chat-composer" id="lineComposer"><button type="button" data-line-action="toggle-stickers" aria-label="貼圖">'+lineIcons.add+'</button><button type="button" data-line-action="pick-photo" aria-label="照片">'+lineIcons.photo+'</button><input class="line-chat-input" id="lineMessageInput" type="text" maxlength="1200" autocomplete="off" placeholder="輸入訊息" '+(lineSending?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineSending?"disabled":"")+'>送出</button><input id="linePhotoInput" type="file" accept="image/*" hidden></form>'+linePhotoPickerHtml();
   }
   function linePageHtml(){
     if(lineView==="profile")return lineProfilePage();
     if(lineView==="friend-profile")return lineFriendProfilePage();
     if(lineView==="memories")return lineMemoriesPage();
     if(lineView==="timeline")return lineTimelinePage();
+    if(lineView==="life-status")return lineLifeStatusPage();
     if(lineView==="call-settings")return lineCallSettingsPage();
     if(lineView==="note-settings")return lineNoteSettingsPage();
     if(lineView==="shared-album")return lineSharedAlbumPage();
@@ -2071,6 +2205,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function openLineFriendProfile(){
     lineFriendProfilePreviousView=lineView;lineView="friend-profile";lineStickerPanelOpen=false;linePhotoPickerOpen=false;renderLine();
   }
+  function openLineLifeStatus(){
+    if(lineActiveCharacterId!=="monster"){showToast("生活狀態目前只適用於怪獸");return}
+    lineLifeStatusPreviousView=lineView;lineView="life-status";renderLine();
+  }
   async function saveLineRemark(){
     const input=$("#lineRemarkInput");
     if(!input)return;
@@ -2082,6 +2220,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(lineView==="chat"&&linePlaylistReturnOnBack){linePlaylistReturnOnBack=false;lineView="shared-playlist";renderLine();return}
     if(lineView==="memories"){lineMemoryEditingId=null;lineView=lineMemoryPreviousView||"friend-profile";renderLine();return}
     if(lineView==="timeline"){lineTimelineFormOpen=false;lineTimelineEditingId=null;lineView=lineTimelinePreviousView||"friend-profile";renderLine();return}
+    if(lineView==="life-status"){lineView=lineLifeStatusPreviousView||"friend-profile";renderLine();return}
     if(lineView==="call-settings"){lineView=lineCallSettingsPreviousView||"friend-profile";renderLine();return}
     if(lineView==="note-settings"){lineView=lineNoteSettingsPreviousView||"friend-profile";renderLine();return}
     if(lineView==="shared-album"){closeLineSharedPhotoViewer();lineView=lineSharedAlbumPreviousView||"friend-profile";renderLine();return}
@@ -3880,6 +4019,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         if(name==="open-friend-profile"){openLineFriendProfile();return}
         if(name==="open-memories"){openLineMemories();return}
         if(name==="open-timeline"){openLineTimeline();return}
+        if(name==="open-life-status"){openLineLifeStatus();return}
         if(name==="add-timeline-event"){openLineTimelineForm();return}
         if(name==="open-shared-album"){openLineSharedAlbum();return}
         if(name==="open-shared-playlist"){openLineSharedPlaylist();return}
