@@ -456,6 +456,36 @@ button{border:0;cursor:pointer}
 .line-memory-open-copy strong{display:block;font-size:13px}
 .line-memory-open-copy small{display:block;margin-top:4px;color:#7d9283;font-size:10px}
 .line-memory-open-arrow{font-size:20px;color:#83a18c}
+.line-timeline-page{flex:1;min-height:0;overflow:auto;background:#f7f7f5;padding:15px 14px 28px}
+.line-timeline-intro{padding:17px 16px;border-radius:16px;background:linear-gradient(135deg,#fff,#fbf4f1);border:1px solid #f0e9e4;margin-bottom:15px}
+.line-timeline-intro strong{display:block;font-size:15px;color:#3b3432}
+.line-timeline-intro p{margin:7px 0 0;color:#8b817c;font-size:11px;line-height:1.65}
+.line-timeline-summary{display:flex;align-items:center;justify-content:space-between;margin-top:12px;color:#a18d83;font-size:10px}
+.line-timeline-add{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;height:42px;margin:0 0 16px;border-radius:11px;background:#fff;border:1px solid #eee5df;color:#9a6655;font-size:13px;font-weight:700}
+.line-timeline-form{padding:15px;margin-bottom:17px;border-radius:14px;background:#fff;border:1px solid #eee8e3;box-shadow:0 2px 8px #30251f08}
+.line-timeline-form-title{margin-bottom:10px;color:#39322e;font-size:14px;font-weight:750}
+.line-timeline-label{display:block;margin:10px 0 6px;color:#77706b;font-size:11px;font-weight:650}
+.line-timeline-input,.line-timeline-select,.line-timeline-textarea{width:100%;border:1px solid #e7e1dc;border-radius:9px;background:#fcfbfa;color:#33302d;font-size:13px;outline:none}
+.line-timeline-input,.line-timeline-select{height:41px;padding:0 10px}
+.line-timeline-textarea{min-height:72px;padding:10px;line-height:1.55;resize:vertical}
+.line-timeline-input:focus,.line-timeline-select:focus,.line-timeline-textarea:focus{border-color:#c99a86;box-shadow:0 0 0 2px #c99a8618}
+.line-timeline-form-actions{display:flex;gap:8px;margin-top:12px}
+.line-timeline-form-actions button{height:40px;flex:1;border-radius:9px;font-size:12px;font-weight:700}
+.line-timeline-save{background:#9a6655;color:#fff}
+.line-timeline-cancel{background:#f3f0ed;color:#716a65}
+.line-timeline-list{position:relative;padding-left:27px}
+.line-timeline-list::before{content:"";position:absolute;left:10px;top:7px;bottom:14px;width:1px;background:#e4d7d0}
+.line-timeline-entry{position:relative;margin:0 0 12px;padding:13px 13px 12px;border:1px solid #eee9e5;border-radius:13px;background:#fff;box-shadow:0 2px 7px #30251f06}
+.line-timeline-dot{position:absolute;left:-23px;top:17px;width:15px;height:15px;border:3px solid #f7f7f5;border-radius:50%;background:#c28c77;box-shadow:0 0 0 1px #e2cfc5;color:transparent}
+.line-timeline-entry-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#9a8b83;font-size:10px}
+.line-timeline-type{padding:3px 7px;border-radius:9px;background:#f8eee9;color:#9a6655;font-weight:700}
+.line-timeline-entry-title{display:block;margin-top:9px;color:#39322e;font-size:14px;line-height:1.45;font-weight:750;overflow-wrap:anywhere}
+.line-timeline-entry-detail{margin-top:6px;color:#77716d;font-size:11px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.line-timeline-entry-actions{display:flex;justify-content:flex-end;gap:14px;margin-top:9px}
+.line-timeline-entry-actions button{padding:3px 0;background:transparent;color:#8a7770;font-size:10px}
+.line-timeline-entry-actions button:last-child{color:#c27b72}
+.line-timeline-empty{padding:26px 16px;border:1px dashed #e5d9d1;border-radius:13px;background:#fff;text-align:center;color:#a39891;font-size:12px;line-height:1.7}
+.line-timeline-footnote{margin:13px 3px 0;color:#a39a94;font-size:10px;line-height:1.6}
 .line-shared-album-page{flex:1;min-height:0;overflow:auto;background:#f6f7f8;padding:15px 14px 28px}
 .line-shared-album-intro{padding:15px 15px 14px;border-radius:15px;background:linear-gradient(135deg,#fff,#f4f7ff);border:1px solid #e9edf5;margin-bottom:13px}
 .line-shared-album-intro strong{display:block;font-size:14px;color:#303743}
@@ -1078,12 +1108,14 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   const LINE_STORAGE_KEY="1128hbd_line_meta_v2";
   const LINE_LEGACY_STORAGE_KEY="1128hbd_line_state_v1";
   const LINE_PLAYLIST_STORAGE_KEY="1128hbd_shared_playlist_v1";
+  const LINE_TIMELINE_STORAGE_KEY="1128hbd_shared_timeline_v1";
   const LINE_HISTORY_DB_NAME="1128hbd-line-history";
   const LINE_CHARACTERS=[
     {id:"monster",name:"溫尚翊",nickname:"怪獸",avatar:LINE_AVATAR_URL,initial:"怪",color:"#d9c3aa"},
     {id:"masa",name:"瑪莎",nickname:"瑪莎",avatar:"/1128hbd/assets/avatars/masa.png.jpg",initial:"莎",color:"#d9d4b5"}
   ];
   const LINE_MEMORY_CATEGORIES=[{id:"profile",label:"個人資訊"},{id:"relationship",label:"戀愛關係"},{id:"preference",label:"喜好與習慣"},{id:"shared",label:"共同經歷"}];
+  const LINE_TIMELINE_TYPES=[{id:"anniversary",label:"紀念日",icon:"♡"},{id:"first",label:"第一次",icon:"✦"},{id:"trip",label:"一起出遊",icon:"⌁"},{id:"daily",label:"日常小事",icon:"☁"},{id:"photo",label:"共同相簿",icon:"▧"},{id:"song",label:"共同歌單",icon:"♫"}];
   let lineView="tabs",linePreviousTab="home",lineFriendProfilePreviousView="chat",lineSending=false,linePendingMessage=null;
   let lineCallActive=false,lineCallSending=false,lineCallStartedAt=0,lineCallTimer=null,lineCallDraft="",lineCallStatus="通話中",lineCallLastReply="",lineCallAudioData=null,lineCallAudio=null,lineCallAudioPlaying=false,lineCallAudioContext=null,lineCallAudioSource=null,lineCallAudioUnlockPromise=Promise.resolve(false),lineCallPlaybackId=0;
   let lineIncomingCallActive=false,lineIncomingCallTimer=null,lineIncomingCallRingTimer=null,lineIncomingCallTestMode=false;
@@ -1199,6 +1231,76 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         updatedAt:Number.isFinite(Number(item.updatedAt))?Number(item.updatedAt):Date.now()
       }))
       .filter(item=>item.text);
+  }
+  function lineTimelineToday(){
+    const now=new Date(),pad=value=>String(value).padStart(2,"0");
+    return now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate());
+  }
+  function lineTimelineValidDate(value){
+    if(typeof value!=="string"||!/^\\d{4}-\\d{2}-\\d{2}$/.test(value))return false;
+    const [year,month,day]=value.split("-").map(Number),date=new Date(year,month-1,day);
+    return date.getFullYear()===year&&date.getMonth()===month-1&&date.getDate()===day;
+  }
+  function normalizeLineTimelineEvents(raw){
+    if(!Array.isArray(raw))return [];
+    const validTypes=new Set(LINE_TIMELINE_TYPES.map(item=>item.id));
+    return raw.filter(item=>item&&typeof item==="object"&&typeof item.title==="string"&&item.title.trim())
+      .slice(-100)
+      .map((item,index)=>{
+        const source=["manual","photo","song"].includes(item.source)?item.source:"manual";
+        const type=validTypes.has(item.type)?item.type:source==="photo"?"photo":source==="song"?"song":"anniversary";
+        return {
+          id:typeof item.id==="string"&&item.id?item.id:"timeline-"+index+"-"+String(item.createdAt||Date.now()),
+          date:lineTimelineValidDate(item.date)?item.date:lineTimelineToday(),
+          type,title:item.title.replace(/[\\u0000-\\u001f]/g," ").trim().slice(0,60),
+          detail:typeof item.detail==="string"?item.detail.replace(/[\\u0000-\\u001f]/g," ").trim().slice(0,240):"",
+          source,sourceId:typeof item.sourceId==="string"?item.sourceId.slice(0,140):"",
+          createdAt:Number.isFinite(Number(item.createdAt))?Number(item.createdAt):Date.now(),
+          updatedAt:Number.isFinite(Number(item.updatedAt))?Number(item.updatedAt):Date.now()
+        };
+      }).filter(item=>item.title);
+  }
+  function loadLineTimelineEvents(){
+    const saved=safeReadLineStorage(LINE_TIMELINE_STORAGE_KEY);
+    return normalizeLineTimelineEvents(saved.events);
+  }
+  let lineTimelineEvents=loadLineTimelineEvents();
+  let lineTimelinePreviousView="friend-profile",lineTimelineFormOpen=false,lineTimelineEditingId=null;
+  function saveLineTimelineEvents(){
+    lineTimelineEvents=normalizeLineTimelineEvents(lineTimelineEvents);
+    try{localStorage.setItem(LINE_TIMELINE_STORAGE_KEY,JSON.stringify({events:lineTimelineEvents,updatedAt:Date.now()}));return true}
+    catch(error){showToast("共同紀念日儲存空間不足，請先整理舊紀錄");return false}
+  }
+  function lineTimelineDateLabel(value){
+    if(!lineTimelineValidDate(value))return "";
+    const [year,month,day]=value.split("-").map(Number);
+    return new Intl.DateTimeFormat("zh-TW",{year:"numeric",month:"long",day:"numeric"}).format(new Date(year,month-1,day));
+  }
+  function lineTimelineTypeLabel(type){
+    return LINE_TIMELINE_TYPES.find(item=>item.id===type)?.label||"共同回憶";
+  }
+  function lineTimelineIcon(type){
+    return LINE_TIMELINE_TYPES.find(item=>item.id===type)?.icon||"♡";
+  }
+  function upsertLineTimelineAutoEvent(event){
+    if(!event||!["photo","song"].includes(event.source)||!event.sourceId)return false;
+    const id="auto-"+event.source+"-"+event.sourceId;
+    const now=Date.now(),date=lineTimelineToday();
+    const item={
+      id,date,type:event.source,title:String(event.title||"共同回憶").slice(0,60),
+      detail:String(event.detail||"").slice(0,240),source:event.source,sourceId:event.sourceId,
+      createdAt:now,updatedAt:now
+    };
+    const index=lineTimelineEvents.findIndex(entry=>entry.id===id);
+    if(index>=0)lineTimelineEvents[index]={...lineTimelineEvents[index],...item,createdAt:lineTimelineEvents[index].createdAt};
+    else lineTimelineEvents.push(item);
+    return saveLineTimelineEvents();
+  }
+  function lineTimelineMemoryForPrompt(){
+    const events=normalizeLineTimelineEvents(lineTimelineEvents).slice().sort((a,b)=>a.date.localeCompare(b.date)).slice(-8);
+    if(!events.length)return [];
+    const summary=events.map(item=>item.date+" "+item.title+(item.detail?"（"+item.detail+"）":"")).join("；").slice(0,280);
+    return [{category:"shared",text:"玩家親自記錄的共同紀念日與回憶："+summary}];
   }
   function normalizeLineCallSettings(raw){
     const value=raw&&typeof raw==="object"?raw:{};
@@ -1447,6 +1549,19 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     ).join("");
     return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">共同記憶</span></div><div class="line-memory-page"><div class="line-memory-intro"><strong>怪獸記得的事</strong><p>把妳的喜好、重要約定和你們一起經歷的事情留在這裡。聊天、照片和 LINE 語音電話都會參考這些記憶。</p></div><form class="line-memory-form" id="lineMemoryForm"><div class="line-memory-form-title">'+(editing?"編輯這條記憶":"新增一條記憶")+'</div><label class="line-memory-label" for="lineMemoryCategory">記憶分類</label><select class="line-memory-select" id="lineMemoryCategory">'+options+'</select><label class="line-memory-label" for="lineMemoryText">記憶內容</label><textarea class="line-memory-textarea" id="lineMemoryText" maxlength="280" placeholder="例如：我不喜歡香菜；我們約好下次一起去看海">'+(editing?lineEscape(editing.text):"")+'</textarea><div class="line-memory-form-actions"><button class="line-memory-save" type="submit">'+(editing?"儲存修改":"加入共同記憶")+'</button>'+(editing?'<button class="line-memory-cancel" type="button" data-line-memory-action="cancel">取消</button>':"")+'</div><div class="line-memory-note">記憶只保存在這台裝置的瀏覽器。妳也可以在聊天中直接說「記住：……」，怪獸就會把那件事加入記憶。</div></form><div class="line-memory-list-title"><span>已保存的記憶</span><span class="line-memory-count">'+memories.length+' / 40</span></div>'+(cards||'<div class="line-memory-empty">這裡還沒有共同記憶。<br>可以先新增一條，或在聊天時告訴怪獸「記住：……」</div>')+'</div>';
   }
+  function lineTimelinePage(){
+    const events=normalizeLineTimelineEvents(lineTimelineEvents).slice().sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt-a.createdAt);
+    const editing=lineTimelineEvents.find(item=>item.id===lineTimelineEditingId)||null;
+    const form=lineTimelineFormOpen
+      ?'<form class="line-timeline-form" id="lineTimelineForm"><div class="line-timeline-form-title">'+(editing?"編輯這段回憶":"把這一天記下來")+'</div><label class="line-timeline-label" for="lineTimelineDate">日期</label><input class="line-timeline-input" id="lineTimelineDate" type="date" required value="'+lineEscape(editing?.date||lineTimelineToday())+'"><label class="line-timeline-label" for="lineTimelineType">這是怎樣的日子？</label><select class="line-timeline-select" id="lineTimelineType">'+LINE_TIMELINE_TYPES.filter(item=>["anniversary","first","trip","daily"].includes(item.id)).map(item=>'<option value="'+item.id+'" '+((editing?.type||"anniversary")===item.id?"selected":"")+'>'+item.label+'</option>').join("")+'</select><label class="line-timeline-label" for="lineTimelineTitle">替這一天取個名字</label><input class="line-timeline-input" id="lineTimelineTitle" maxlength="60" required value="'+lineEscape(editing?.title||"")+'" placeholder="例如：第一次一起去看海"><label class="line-timeline-label" for="lineTimelineDetail">想留下的細節（選填）</label><textarea class="line-timeline-textarea" id="lineTimelineDetail" maxlength="240" placeholder="那天發生了什麼？有沒有一句一直記得的話？">'+lineEscape(editing?.detail||"")+'</textarea><div class="line-timeline-form-actions"><button class="line-timeline-save" type="submit">'+(editing?"儲存修改":"收藏這一天")+'</button><button class="line-timeline-cancel" type="button" data-line-timeline-action="cancel">取消</button></div></form>'
+      :"";
+    const cards=events.map(item=>{
+      const manual=item.source==="manual";
+      const typeLabel=manual?lineTimelineTypeLabel(item.type):item.source==="photo"?"共同相簿":"共同歌單";
+      return '<article class="line-timeline-entry"><span class="line-timeline-dot" aria-hidden="true"></span><div class="line-timeline-entry-meta"><span>'+lineEscape(lineTimelineDateLabel(item.date))+'</span><span class="line-timeline-type">'+lineEscape(typeLabel)+'</span></div><strong class="line-timeline-entry-title">'+lineEscape(item.title)+'</strong>'+(item.detail?'<div class="line-timeline-entry-detail">'+lineEscape(item.detail)+'</div>':"")+(manual?'<div class="line-timeline-entry-actions"><button type="button" data-line-timeline-action="edit" data-timeline-id="'+lineEscape(item.id)+'">編輯</button><button type="button" data-line-timeline-action="delete" data-timeline-id="'+lineEscape(item.id)+'">刪除</button></div>':"")+'</article>';
+    }).join("");
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">共同紀念日</span><button data-line-action="add-timeline-event" aria-label="新增紀念日" style="font-size:24px;line-height:1">＋</button></div><div class="line-timeline-page"><div class="line-timeline-intro"><strong>有些日子，值得一直記得。</strong><p>把你們的重要紀念日、第一次和日常小事收在這裡。分享給怪獸的照片和歌曲，也會自動留下足跡。</p><div class="line-timeline-summary"><span>你們一起收藏的時光</span><span>'+events.length+' 件回憶</span></div></div>'+(!lineTimelineFormOpen?'<button class="line-timeline-add" type="button" data-line-action="add-timeline-event">＋ 記下一個重要日子</button>':"")+form+'<div class="line-timeline-list">'+(cards||'<div class="line-timeline-empty">時間軸還是空的。<br>先記下一個對你們有意義的日子吧 ♡</div>')+'</div><div class="line-timeline-footnote">手動新增的紀念日，以及你分享給怪獸的照片和歌曲，都會保存在這台手機的瀏覽器裡。怪獸聊天時也會參考你親自記下的紀念日。</div></div>';
+  }
   function lineCallSettingsPage(){
     const settings=normalizeLineCallSettings(lineStore.callSettings);
     return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">主動來電設定</span></div><div class="line-call-settings-page"><p class="line-call-settings-intro">讓怪獸偶爾主動打電話給妳。接聽後會直接進入 LINE 語音通話，妳打字，他用妳設定的自訂音色回答。</p><form class="line-call-settings-form" id="lineCallSettingsForm"><label class="line-call-settings-toggle" for="lineIncomingEnabled"><span><strong>允許怪獸主動來電</strong><small>關閉後，他就不會主動打來</small></span><input id="lineIncomingEnabled" type="checkbox" '+(settings.enabled?'checked':'')+'></label><div class="line-call-settings-heading"><strong>勿擾時間</strong><small>這段時間不會收到主動來電</small></div><div class="line-call-settings-times"><label>開始時間<input id="lineDndStart" type="time" value="'+lineEscape(settings.dndStart)+'"></label><label>結束時間<input id="lineDndEnd" type="time" value="'+lineEscape(settings.dndEnd)+'"></label></div><label class="line-call-settings-frequency-wrap">來電頻率<select id="lineCallFrequency" class="line-call-settings-frequency"><option value="24" '+(settings.frequencyHours===24?'selected':'')+'>每天最多一次</option><option value="48" '+(settings.frequencyHours===48?'selected':'')+'>每兩天左右一次</option><option value="72" '+(settings.frequencyHours===72?'selected':'')+'>每三天左右一次</option></select></label><p class="line-call-settings-note">至少有 3 則妳發出的訊息和 3 則怪獸回覆後，才會開始安排來電；首次約 20–45 分鐘內隨機出現。來電只會在手機模擬器網頁開啟且目前可見時出現，關閉網頁或切到背景時不支援系統推播。妳也可以隨時拒接。</p><button class="line-call-settings-save" type="submit">儲存設定</button><button class="line-call-settings-test" type="button" data-line-call-test>立即測試來電</button></form></div>';
@@ -1510,6 +1625,48 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     lineMemoryEditingId=null;
     lineView="memories";
     renderLine();
+  }
+  function openLineTimeline(){
+    if(lineActiveCharacterId!=="monster"){showToast("共同紀念日目前只適用於怪獸");return}
+    lineTimelinePreviousView=lineView;lineTimelineFormOpen=false;lineTimelineEditingId=null;lineView="timeline";renderLine();
+  }
+  function openLineTimelineForm(id){
+    lineTimelineEditingId=id||null;lineTimelineFormOpen=true;renderLine();
+    $("#lineTimelineTitle")?.focus();
+  }
+  function saveLineTimelineEvent(){
+    const date=String($("#lineTimelineDate")?.value||"").trim();
+    const type=String($("#lineTimelineType")?.value||"anniversary");
+    const title=String($("#lineTimelineTitle")?.value||"").trim().slice(0,60);
+    const detail=String($("#lineTimelineDetail")?.value||"").trim().slice(0,240);
+    if(!lineTimelineValidDate(date)){showToast("請選擇正確的日期");return}
+    if(!LINE_TIMELINE_TYPES.some(item=>["anniversary","first","trip","daily"].includes(item.id)&&item.id===type)){showToast("請選擇回憶分類");return}
+    if(!title){showToast("先替這一天取個名字吧");return}
+    const now=Date.now();
+    if(lineTimelineEditingId){
+      const index=lineTimelineEvents.findIndex(item=>item.id===lineTimelineEditingId);
+      if(index<0){showToast("找不到這段回憶，請重新新增");lineTimelineEditingId=null;return}
+      lineTimelineEvents[index]={...lineTimelineEvents[index],date,type,title,detail,updatedAt:now};
+    }else{
+      if(lineTimelineEvents.length>=100){showToast("時間軸最多收藏 100 件回憶，先整理一下吧");return}
+      if(lineTimelineEvents.some(item=>item.source==="manual"&&item.date===date&&item.title.toLocaleLowerCase()===title.toLocaleLowerCase())){showToast("這一天已經記錄過囉");return}
+      lineTimelineEvents.push({id:"timeline-"+now+"-"+Math.random().toString(36).slice(2,7),date,type,title,detail,source:"manual",sourceId:"",createdAt:now,updatedAt:now});
+    }
+    if(!saveLineTimelineEvents())return;
+    lineTimelineEditingId=null;lineTimelineFormOpen=false;renderLine();showToast("這一天已收藏進你們的時間軸 ♡");
+  }
+  function editLineTimelineEvent(id){
+    const item=lineTimelineEvents.find(event=>event.id===id&&event.source==="manual");
+    if(!item)return;
+    openLineTimelineForm(id);
+  }
+  function deleteLineTimelineEvent(id){
+    const item=lineTimelineEvents.find(event=>event.id===id&&event.source==="manual");
+    if(!item)return;
+    if(!window.confirm("確定要從共同紀念日刪除「"+item.title+"」嗎？"))return;
+    lineTimelineEvents=lineTimelineEvents.filter(event=>event.id!==id);saveLineTimelineEvents();
+    if(lineTimelineEditingId===id){lineTimelineEditingId=null;lineTimelineFormOpen=false}
+    renderLine();showToast("這段回憶已從時間軸移除");
   }
   function saveLineMemory(){
     const category=$("#lineMemoryCategory")?.value||"profile";
@@ -1575,7 +1732,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       ? '<div class="line-profile-large"><img src="'+lineEscape(character.avatar)+'" alt="'+lineEscape(character.name)+'"></div>'
       : '<div class="line-profile-large line-character-avatar-placeholder" style="background:'+character.color+'">'+lineEscape(character.initial)+'</div>';
     const caption=character.id==="masa"?"你們是很好的朋友":"LINE 名稱："+character.name;
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero">'+avatar+'<div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div><div class="line-profile-caption">'+lineEscape(caption)+'</div></div>'+(character.id==="monster"?'<button class="line-memory-open" type="button" data-line-action="open-memories"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同記憶</strong><small>妳們之間重要的事 · '+normalizeLineMemories(lineStore.memories).length+' 條</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-album"><span class="line-memory-open-icon">▧</span><span class="line-memory-open-copy"><strong>共同相簿</strong><small>一起收藏照片 · 只有妳分享後怪獸才看得到</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-playlist"><span class="line-memory-open-icon">♫</span><span class="line-memory-open-copy"><strong>共同歌單</strong><small>一起分享喜歡的歌 · '+linePlaylistSongs.length+' 首收藏</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-call-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.79a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.89.34 1.83.58 2.79.7A2 2 0 0 1 22 16.92z"/></svg></span><span class="line-memory-open-copy"><strong>主動來電設定</strong><small>勿擾時間 · 來電頻率</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-note-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M14 3.5v4h4M8 12h8M8 16h8"/></svg></span><span class="line-memory-open-copy"><strong>每日小紙條</strong><small>偶爾分享生活 · 文字或語音</small></span><span class="line-memory-open-arrow">›</span></button>':"")+'<form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變對方的角色身份或聊天記憶。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero">'+avatar+'<div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div><div class="line-profile-caption">'+lineEscape(caption)+'</div></div>'+(character.id==="monster"?'<button class="line-memory-open" type="button" data-line-action="open-timeline"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同紀念日</strong><small>把重要日子和小小回憶收進時間軸 · '+lineTimelineEvents.length+' 件</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-memories"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同記憶</strong><small>妳們之間重要的事 · '+normalizeLineMemories(lineStore.memories).length+' 條</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-album"><span class="line-memory-open-icon">▧</span><span class="line-memory-open-copy"><strong>共同相簿</strong><small>一起收藏照片 · 只有妳分享後怪獸才看得到</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-playlist"><span class="line-memory-open-icon">♫</span><span class="line-memory-open-copy"><strong>共同歌單</strong><small>一起分享喜歡的歌 · '+linePlaylistSongs.length+' 首收藏</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-call-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.79a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.89.34 1.83.58 2.79.7A2 2 0 0 1 22 16.92z"/></svg></span><span class="line-memory-open-copy"><strong>主動來電設定</strong><small>勿擾時間 · 來電頻率</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-note-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M14 3.5v4h4M8 12h8M8 16h8"/></svg></span><span class="line-memory-open-copy"><strong>每日小紙條</strong><small>偶爾分享生活 · 文字或語音</small></span><span class="line-memory-open-arrow">›</span></button>':"")+'<form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變對方的角色身份或聊天記憶。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
   }
   function lineMessageTime(value){
     return new Intl.DateTimeFormat("zh-TW",{hour:"numeric",minute:"2-digit",hourCycle:"h23"}).format(new Date(value||Date.now()));
@@ -1630,6 +1787,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(lineView==="profile")return lineProfilePage();
     if(lineView==="friend-profile")return lineFriendProfilePage();
     if(lineView==="memories")return lineMemoriesPage();
+    if(lineView==="timeline")return lineTimelinePage();
     if(lineView==="call-settings")return lineCallSettingsPage();
     if(lineView==="note-settings")return lineNoteSettingsPage();
     if(lineView==="shared-album")return lineSharedAlbumPage();
@@ -1724,6 +1882,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function backLinePage(){
     if(lineView==="chat"&&linePlaylistReturnOnBack){linePlaylistReturnOnBack=false;lineView="shared-playlist";renderLine();return}
     if(lineView==="memories"){lineMemoryEditingId=null;lineView=lineMemoryPreviousView||"friend-profile";renderLine();return}
+    if(lineView==="timeline"){lineTimelineFormOpen=false;lineTimelineEditingId=null;lineView=lineTimelinePreviousView||"friend-profile";renderLine();return}
     if(lineView==="call-settings"){lineView=lineCallSettingsPreviousView||"friend-profile";renderLine();return}
     if(lineView==="note-settings"){lineView=lineNoteSettingsPreviousView||"friend-profile";renderLine();return}
     if(lineView==="shared-album"){closeLineSharedPhotoViewer();lineView=lineSharedAlbumPreviousView||"friend-profile";renderLine();return}
@@ -1784,7 +1943,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       if(memoryCaptured)showToast("怪獸已把這件事記進共同記憶");
       linePendingMessage=null;
       if(activeApp==="line")renderLine();
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:lineActiveCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memory:lineActiveCharacterId==="monster"?normalizeLineMemories(lineStore.memories):[],proactiveVoiceEligible:lineActiveCharacterId==="monster"&&lineCanSendProactiveVoice(),requestSongRecommendation:lineActiveCharacterId==="monster"&&payload.requestSongRecommendation===true})});
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:lineActiveCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memory:lineActiveCharacterId==="monster"?normalizeLineMemories(lineStore.memories).concat(lineTimelineMemoryForPrompt()):[],proactiveVoiceEligible:lineActiveCharacterId==="monster"&&lineCanSendProactiveVoice(),requestSongRecommendation:lineActiveCharacterId==="monster"&&payload.requestSongRecommendation===true})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("對方還沒有回覆，請再試一次");
@@ -2986,6 +3145,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       memories.push({id:record.memoryId,category:"shared",text:memoryText,createdAt:now,updatedAt:now});remembered=true;
     }
     await putPhotoRecord(record);
+    upsertLineTimelineAutoEvent({source:"photo",sourceId:record.id,title:"一起收藏了照片："+name,detail:(caption?String(caption).slice(0,90)+"；":"")+(record.monsterReply?"怪獸：「"+record.monsterReply.slice(0,130)+"」":"怪獸看過這張照片")});
     if(remembered){lineStore.memories=normalizeLineMemories(memories);saveLineMetadata()}
     lineSharedAlbumRecords=await getSharedPhotoRecords();
     return remembered;
@@ -3078,7 +3238,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function saveSharedSongInteraction(id,replyText){
     const song=linePlaylistSongs.find(item=>item.id===id);if(!song)return false;
     song.sharedWithMonster=true;song.sharedAt=Date.now();song.monsterReply=String(replyText||"").replace(/\s+/g," ").trim().slice(0,220);song.updatedAt=Date.now();
-    saveLinePlaylistSongs();return saveLinePlaylistMemory(song,replyText);
+    saveLinePlaylistSongs();
+    const remembered=saveLinePlaylistMemory(song,replyText);
+    upsertLineTimelineAutoEvent({source:"song",sourceId:song.id,title:"一起分享了《"+song.title+"》"+(song.artist?"—"+song.artist:""),detail:(song.note?"妳當時說：「"+song.note.slice(0,80)+"」；":"")+(song.monsterReply?"怪獸：「"+song.monsterReply.slice(0,120)+"」":"")});
+    return remembered;
   }
   function captureMonsterSongRecommendation(replyText){
     const reply=String(replyText||"");
@@ -3091,11 +3254,15 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       if(existing.sharedBy==="you")existing.sharedBy="both";
       if(!existing.artist&&artist)existing.artist=artist;
       existing.monsterReply=reply.replace(/\s+/g," ").trim().slice(0,220);existing.updatedAt=Date.now();
-      saveLinePlaylistSongs();saveLinePlaylistMemory(existing,reply);return existing;
+      saveLinePlaylistSongs();saveLinePlaylistMemory(existing,reply);
+      upsertLineTimelineAutoEvent({source:"song",sourceId:existing.id,title:"怪獸推薦了《"+existing.title+"》"+(existing.artist?"—"+existing.artist:""),detail:reply.replace(/\\s+/g," ").slice(0,200)});
+      return existing;
     }
     const note=reply.split(/\n+/).filter(line=>!line.includes("《"+title+"》")).join(" ").replace(/\s+/g," ").trim().slice(0,180);
     const song={id:"song-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),title,artist,link:"",provider:"other",note:note||"怪獸特地挑給妳的歌",sharedBy:"monster",createdAt:Date.now(),updatedAt:Date.now(),sharedWithMonster:false,sharedAt:0,monsterReply:reply.replace(/\s+/g," ").trim().slice(0,220),memoryId:""};
-    linePlaylistSongs.push(song);saveLinePlaylistSongs();saveLinePlaylistMemory(song,reply);return song;
+    linePlaylistSongs.push(song);saveLinePlaylistSongs();saveLinePlaylistMemory(song,reply);
+    upsertLineTimelineAutoEvent({source:"song",sourceId:song.id,title:"怪獸推薦了《"+song.title+"》"+(song.artist?"—"+song.artist:""),detail:reply.replace(/\\s+/g," ").slice(0,200)});
+    return song;
   }
   function lineNormalizeMusicSearchText(value){
     return String(value||"").normalize("NFKC").toLocaleLowerCase().replace(/[\s\p{P}\p{S}]+/gu,"");
@@ -3418,6 +3585,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       if(photoTile){openPhotoViewer(photoTile.dataset.photoId);return}
     }
     if(activeApp==="line"){
+      const timelineAction=e.target.closest("[data-line-timeline-action]");
+      if(timelineAction){const action=timelineAction.dataset.lineTimelineAction;if(action==="edit"){editLineTimelineEvent(timelineAction.dataset.timelineId);return;}if(action==="delete"){deleteLineTimelineEvent(timelineAction.dataset.timelineId);return;}if(action==="cancel"){lineTimelineEditingId=null;lineTimelineFormOpen=false;renderLine();return;}}
       const memoryAction=e.target.closest("[data-line-memory-action]");
       if(memoryAction){const action=memoryAction.dataset.lineMemoryAction;if(action==="edit"){editLineMemory(memoryAction.dataset.memoryId);return;}if(action==="delete"){deleteLineMemory(memoryAction.dataset.memoryId);return;}if(action==="cancel"){lineMemoryEditingId=null;renderLine();return;}}
       const testIncomingCall=e.target.closest("[data-line-call-test]");
@@ -3453,6 +3622,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         if(name==="open-profile"){openLineProfile();return}
         if(name==="open-friend-profile"){openLineFriendProfile();return}
         if(name==="open-memories"){openLineMemories();return}
+        if(name==="open-timeline"){openLineTimeline();return}
+        if(name==="add-timeline-event"){openLineTimelineForm();return}
         if(name==="open-shared-album"){openLineSharedAlbum();return}
         if(name==="open-shared-playlist"){openLineSharedPlaylist();return}
         if(name==="add-playlist-song"){openLinePlaylistForm();return}
@@ -3498,6 +3669,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(e.target&&e.target.id==="linePlaylistForm"){e.preventDefault();saveLinePlaylistSong();return}
     if(e.target&&e.target.id==="lineCallComposer"){e.preventDefault();sendLineCallMessage();return}
     if(e.target&&e.target.id==="lineMemoryForm"){e.preventDefault();saveLineMemory();return}
+    if(e.target&&e.target.id==="lineTimelineForm"){e.preventDefault();saveLineTimelineEvent();return}
     if(e.target&&e.target.id==="lineCallSettingsForm"){e.preventDefault();saveLineCallSettings();return}
     if(e.target&&e.target.id==="lineNoteSettingsForm"){e.preventDefault();saveLineNoteSettings();return}
     if(e.target&&e.target.id==="lineComposer"){e.preventDefault();sendLineMessage();return}
