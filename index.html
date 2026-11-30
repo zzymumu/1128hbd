@@ -1042,18 +1042,17 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   ];
   const dockIds=["phone","line","safari","music"];
   const rasterIcons={
-    messages:"assets/ios18-icons/messages.webp",
-    photos:"assets/ios18-icons/photos.webp",
-    camera:"assets/ios18-icons/camera.webp",
-    weather:"assets/ios18-icons/weather.webp",
-    notes:"assets/ios18-icons/notes.webp",
-    clock:"assets/ios18-icons/clock.webp",
-    mail:"assets/ios18-icons/mail.webp",
-    wallet:"assets/ios18-icons/wallet.webp",
-    phone:"assets/ios18-icons/phone.webp",
-    line:"assets/ios18-icons/line.webp",
-    safari:"assets/ios18-icons/safari.webp",
-    music:"assets/ios18-icons/music.webp"
+    messages:"assets/ios18-icons-hd/messages.png",
+    photos:"assets/ios18-icons-hd/photos.png",
+    camera:"assets/ios18-icons-hd/camera.png",
+    weather:"assets/ios18-icons-hd/weather.png",
+    notes:"assets/ios18-icons-hd/notes.png",
+    clock:"assets/ios18-icons-hd/clock.png",
+    mail:"assets/ios18-icons-hd/mail.png",
+    wallet:"assets/ios18-icons-hd/wallet.png",
+    phone:"assets/ios18-icons-hd/phone.png",
+    safari:"assets/ios18-icons-hd/safari.png",
+    music:"assets/ios18-icons-hd/music.png"
   };
   function iconWrap(app,dock){
     const artwork=rasterIcons[app.icon]
@@ -1168,7 +1167,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const parts=phoneDatePartsFormat.formatToParts(now);
     const part=name=>parts.find(item=>item.type===name)?.value||"";
     const date=part("weekday")+"，"+part("month")+"月"+part("day")+"日";
-    $("#lockTime").textContent=time;$("#statusTime").textContent=time;$("#lockDate").textContent=date;renderHomeWidgets();
+    $("#lockTime").textContent=time;$("#statusTime").textContent=time;$("#lockDate").textContent=date;
+    const clockAppTime=$("#clockAppTime");
+    if(clockAppTime&&clockAppTime.textContent!==time)clockAppTime.textContent=time;
+    renderHomeWidgets();
   }
   updateClock();setInterval(updateClock,10000);
   let statusAppearanceRequest=0;
@@ -5286,7 +5288,10 @@ function mergeLineApiContent(first,next){
     }
     if(id==="clock"){
       const body='<div style="padding:25px 20px"><div style="font-size:48px;font-weight:250;text-align:center;margin:25px 0 50px" id="clockAppTime">00:00</div><div class="settings-group"><div class="settings-row">世界時鐘 <span class="chev">＋</span></div><div class="settings-row">鬧鐘 <span class="chev">＋</span></div><div class="settings-row">碼錶 <span class="chev">＋</span></div><div class="settings-row">計時器 <span class="chev">＋</span></div></div></div>';
-      appWindow.innerHTML=appShell("時鐘",body);return;
+      appWindow.innerHTML=appShell("時鐘",body);
+      const clockTime=$("#clockAppTime");
+      if(clockTime)clockTime.textContent=phoneTimeFormat.format(new Date());
+      return;
     }
     if(id==="notes"){
       const reminder=getBirthdayReminderData(new Date());
@@ -5504,8 +5509,7 @@ function mergeLineApiContent(first,next){
   let startY=null;
   appWindow.addEventListener("touchstart",e=>{startY=e.touches[0].clientY},{passive:true});
   appWindow.addEventListener("touchend",e=>{if(startY!==null&&startY-e.changedTouches[0].clientY>75&&e.changedTouches[0].clientY>window.innerHeight-90)goHome();startY=null},{passive:true});
-  const clockObserver=new MutationObserver(()=>{const el=$("#clockAppTime");if(el){const now=new Date();el.textContent=phoneTimeFormat.format(now)}});
-  clockObserver.observe(appWindow,{childList:true,subtree:true});
+
   refreshWallpaperStatus();
   restoreSavedWallpapers().then(()=>refreshWallpaperStatus());
   document.addEventListener("visibilitychange",()=>{if(!document.hidden){scheduleLineIncomingCall();scheduleLineDailyNote()}});
