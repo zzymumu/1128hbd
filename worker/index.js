@@ -222,7 +222,7 @@ function sanitizeMemories(raw) {
   const allowed = new Set(["profile", "relationship", "preference", "shared"]);
   return raw
     .filter(item => item && typeof item === "object" && allowed.has(item.category) && typeof item.text === "string")
-    .slice(0, 40)
+    .slice(0, 45)
     .map(item => ({
       category: item.category,
       text: item.text.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 280)
