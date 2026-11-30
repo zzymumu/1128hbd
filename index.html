@@ -1338,7 +1338,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const avatar=lineCharacterAvatarHtml("monster","line-call-avatar");
     const caption=lineCallLastReply?'<div class="line-call-caption">'+lineEscape(lineCallLastReply)+'</div>':'<div class="line-call-caption" id="lineCallCaption">妳可以直接打字，怪獸會用語音回答妳</div>';
     const replay=lineCallAudioData?'<button type="button" class="line-call-replay" data-line-call-action="replay">'+(lineCallAudioPlaying?"正在播放…":"重播剛剛的語音")+'</button>':"";
-    return '<div class="line-call-layer '+(lineCallAudioPlaying?"playing":"")+'"><div class="line-call-top"><span>LINE 語音通話</span><button type="button" data-line-call-action="hangup" aria-label="結束通話">×</button></div><div class="line-call-person">'+avatar+'<div class="line-call-name">'+lineEscape(lineDisplayName())+'</div><div class="line-call-timer" id="lineCallTimer">'+lineCallElapsedText()+'</div><div class="line-call-status" id="lineCallStatus">'+lineEscape(lineCallStatus)+'</div><div class="line-call-wave" aria-hidden="true">'+Array.from({length:25},()=>"<i></i>").join("")+'</div>'+caption+'</div><div class="line-call-bottom">'+replay+'<form class="line-call-composer" id="lineCallComposer"><input class="line-call-input" id="lineCallInput" type="text" maxlength="1200" autocomplete="off" placeholder="打字跟怪獸說話…" '+(lineCallSending?"disabled":"")+'><button class="line-call-send" type="submit" aria-label="送出" '+(lineCallSending?"disabled":"")+'>'+(lineCallSending?"…":"↑")+'</button></form><button type="button" class="line-call-hangup" data-line-call-action="hangup" aria-label="掛斷電話">⌕</button></div></div>';
+    return '<div class="line-call-layer '+(lineCallAudioPlaying?"playing":"")+'"><div class="line-call-top"><span>LINE 語音通話</span><button type="button" data-line-call-action="hangup" aria-label="結束通話">×</button></div><div class="line-call-person">'+avatar+'<div class="line-call-name">'+lineEscape(lineDisplayName())+'</div><div class="line-call-timer" id="lineCallTimer">'+lineCallElapsedText()+'</div><div class="line-call-status" id="lineCallStatus">'+lineEscape(lineCallStatus)+'</div><div class="line-call-wave" aria-hidden="true">'+Array.from({length:25},()=>"<i></i>").join("")+'</div>'+caption+'</div><div class="line-call-bottom">'+replay+'<form class="line-call-composer" id="lineCallComposer"><input class="line-call-input" id="lineCallInput" type="text" maxlength="1200" autocomplete="off" placeholder="打字跟怪獸說話…" '+(lineCallSending?"disabled":"")+'><button class="line-call-send" type="submit" aria-label="送出" '+(lineCallSending?"disabled":"")+'>'+(lineCallSending?"…":"↑")+'</button></form><button type="button" class="line-call-hangup" data-line-call-action="hangup" aria-label="掛斷電話">✕</button></div></div>';
   }
   function renderLineCallLayer(){
     const oldInput=$("#lineCallInput");
@@ -1388,7 +1388,6 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   }
   function endLineVoiceCall(){
     lineCallActive=false;
-    lineCallSending=false;
     clearInterval(lineCallTimer);
     lineCallTimer=null;
     if(lineCallAudio){lineCallAudio.pause();lineCallAudio.currentTime=0;lineCallAudio=null;}
@@ -1396,6 +1395,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     lineCallAudioPlaying=false;
     lineCallDraft="";
     appWindow.querySelector(".line-call-layer")?.remove();
+    if(activeApp==="line")renderLine();
   }
   function playLineCallVoice(){
     if(!lineCallAudioData||!lineCallActive)return;
@@ -1432,6 +1432,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const content=String(input?.value||lineCallDraft||"").trim();
     if(!content)return;
     lineCallDraft="";
+    if(input)input.value="";
     const pending={type:"text",content,role:"user",time:Date.now()};
     const messages=buildLineApiHistory().concat([{role:"user",content:content}]);
     lineState.messages.push(pending);
