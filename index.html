@@ -3318,12 +3318,12 @@ function linePageHtml(){
       utterance.lang="zh-TW";
       utterance.rate=1.15;
       utterance.pitch=1;
-      utterance.volume=0.015;
+      utterance.volume=0;
       let started=false;
       const afterPrime=()=>{
         if(started)return;
         started=true;
-        session.recognitionPrimeTimer=setTimeout(beginRecognition,550);
+        session.recognitionPrimeTimer=setTimeout(beginRecognition,350);
       };
       utterance.onend=afterPrime;
       utterance.onerror=afterPrime;
@@ -3351,7 +3351,7 @@ function linePageHtml(){
       }
       if(session.recognition===previous)session.recognition=null;
       if(lineVoiceSpeechRecognition===previous)lineVoiceSpeechRecognition=null;
-      primeLineVoiceRecognition(session,RecognitionCtor);
+      startLineVoiceRecognition(session,RecognitionCtor);
     },Math.max(250,Number(delay)||350));
     return true;
   }
@@ -3362,7 +3362,7 @@ function linePageHtml(){
       recognition=new RecognitionCtor();
       session.recognition=recognition;
       recognition.lang="zh-TW";
-      recognition.continuous=false;
+      recognition.continuous=true;
       recognition.interimResults=true;
       recognition.onstart=()=>{
         if(session.recognition!==recognition)return;
@@ -3422,6 +3422,7 @@ function linePageHtml(){
         }
       };
       recognition.start();
+      session.recognitionStarted=true;
       session.recognitionEnded=false;
       lineVoiceSpeechRecognition=recognition;
       return true;
@@ -3482,6 +3483,7 @@ function linePageHtml(){
         pcmSignalDetected:false,
         transcript:"",
         recognition:null,
+        recognitionStarted:false,
         recognitionPrimeTimer:null,
         recognitionPrimeFallbackTimer:null,
         recognitionEndWaitTimer:null,
@@ -3519,9 +3521,12 @@ function linePageHtml(){
       lineVoiceStarting=false;
       lineVoiceRecording=true;
       lineStickerPanelOpen=false;
-      if(SpeechRecognition)primeLineVoiceRecognition(session,SpeechRecognition);
+      if(SpeechRecognition){
+        if(isIOSVoiceCapture&&lineVoiceHasCompletedRecognitionSession)primeLineVoiceRecognition(session,SpeechRecognition);
+        else startLineVoiceRecognition(session,SpeechRecognition);
+      }
       renderLine();
-      showToast(SpeechRecognition?"開始錄音，正在準備語音辨識…":"開始錄音，結束後請補上語音內容文字");
+      showToast(SpeechRecognition?(isIOSVoiceCapture&&lineVoiceHasCompletedRecognitionSession?"正在重新啟動語音辨識，請稍等一下…":"開始錄音，最多 45 秒"):"開始錄音，結束後請補上語音內容文字");
       session.timer=setTimeout(()=>stopLineVoiceRecording(session),45000);
     }catch(error){
       if(session){
@@ -3573,15 +3578,12 @@ function linePageHtml(){
             resolve();
           };
           session.recognitionResolveEnd=finishWait;
+          try{recognition.stop()}catch(_){finishWait();return}
           session.recognitionEndWaitTimer=setTimeout(()=>{
             if(settled)return;
-            try{recognition.stop()}catch(_){finishWait();return}
-            session.recognitionEndAbortTimer=setTimeout(()=>{
-              if(settled)return;
-              try{recognition.abort()}catch(_){}
-              finishWait();
-            },3000);
-          },8500);
+            try{recognition.abort()}catch(_){}
+            session.recognitionEndAbortTimer=setTimeout(finishWait,700);
+          },4000);
         });
       }
       recognition.onresult=null;
@@ -3590,6 +3592,7 @@ function linePageHtml(){
       recognition.onstart=null;
       if(session.recognition===recognition)session.recognition=null;
     }
+    if(session.recognitionStarted)lineVoiceHasCompletedRecognitionSession=true;
     const pcmBlob=finishLineVoicePcmBackup(session);
     if(session.stream)session.stream.getTracks().forEach(track=>track.stop());
     const chunks=Array.isArray(session.chunks)?session.chunks.slice():[];
@@ -4055,6 +4058,7 @@ function linePageHtml(){
   let linePhotoPickerOpen=false,linePhotoPickerRecords=[],linePhotoPickerUrls=[],lineStickerPanelOpen=false;
   let lineCustomStickerRecords=[],lineCustomStickerUrls=[],lineReplyTarget=null,lineReactionPickerIndex=-1;
   let lineVoiceRecording=false,lineVoiceStarting=false,lineVoiceFinalizing=false,lineVoiceSession=null,lineVoiceRecorder=null,lineVoiceStream=null,lineVoiceChunks=[],lineVoiceSpeechRecognition=null,lineVoiceTranscript="";
+  let lineVoiceHasCompletedRecognitionSession=false;
   let pendingLineVoiceBase64="",pendingLineVoiceMime="audio/webm",pendingLineVoiceUrl=null;
   let lineSharedAlbumRecords=[],lineSharedAlbumUrls=[],lineSharedAlbumViewerUrl=null,activeSharedAlbumPhotoId=null,lineSharedAlbumPreviousView="friend-profile";
   const LINE_STICKERS=[
