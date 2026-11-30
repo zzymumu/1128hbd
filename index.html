@@ -1229,15 +1229,15 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   }
   function captureExplicitMemoryFromText(value){
     const text=String(value||"").trim();
-    const match=text.match(/^(?:請)?(?:你(?:幫我)?(?:記住|記一下)|幫我記住|記住|記一下)\s*[：:，,、]?\s*(.{2,280})$/u);
+    const match=text.match(/^(?:請|请)?(?:你(?:幫我|帮我)?(?:記住|记住|記一下|记一下)|幫我記住|帮我记住|記住|记住|記一下|记一下)\s*[：:，,、]?\s*(.{2,280})$/u);
     if(!match)return false;
     const memoryText=match[1].trim();
     if(!memoryText)return false;
     const lower=memoryText.toLocaleLowerCase();
     let category="profile";
-    if(/交往|戀人|男朋友|女朋友|關係|紀念日/.test(memoryText))category="relationship";
-    else if(/喜歡|不喜歡|討厭|習慣|偏好|愛吃|不吃|最愛/.test(memoryText))category="preference";
-    else if(/我們|一起|上次|第一次|約好|那天/.test(memoryText))category="shared";
+    if(/交往|戀人|男朋友|女朋友|關係|关系|紀念日|纪念日/.test(memoryText))category="relationship";
+    else if(/喜歡|喜欢|不喜歡|不喜欢|討厭|讨厌|習慣|习惯|偏好|愛吃|爱吃|不吃|最愛|最爱/.test(memoryText))category="preference";
+    else if(/我們|我们|一起|上次|第一次|約好|约好|那天/.test(memoryText))category="shared";
     const memories=normalizeLineMemories(lineStore.memories);
     if(memories.some(item=>item.text.toLocaleLowerCase()===lower))return false;
     if(memories.length>=40)return false;
