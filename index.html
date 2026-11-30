@@ -3075,7 +3075,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         const response=await fetch("https://open.spotify.com/oembed?url="+encodeURIComponent(link));
         if(response.ok){
           const data=await response.json(),art=lineSafeSongUrl(data.thumbnail_url);
-          if(art){song.artworkUrl=art;song.albumName=song.albumName||"Spotify";saveLinePlaylistSongs();return art}
+          if(art){song.artworkUrl=art;saveLinePlaylistSongs();return art}
         }
       }catch(_){}
     }
@@ -3084,7 +3084,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         const response=await fetch("https://www.youtube.com/oembed?url="+encodeURIComponent(link)+"&format=json");
         if(response.ok){
           const data=await response.json(),art=lineSafeSongUrl(data.thumbnail_url);
-          if(art){song.artworkUrl=art;song.albumName=song.albumName||"YouTube Music";saveLinePlaylistSongs();return art}
+          if(art){song.artworkUrl=art;saveLinePlaylistSongs();return art}
         }
       }catch(_){}
     }
