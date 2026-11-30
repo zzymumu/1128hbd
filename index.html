@@ -3318,7 +3318,7 @@ function linePageHtml(){
       utterance.lang="zh-TW";
       utterance.rate=1.15;
       utterance.pitch=1;
-      utterance.volume=0;
+      utterance.volume=0.015;
       let started=false;
       const afterPrime=()=>{
         if(started)return;
@@ -3351,7 +3351,8 @@ function linePageHtml(){
       }
       if(session.recognition===previous)session.recognition=null;
       if(lineVoiceSpeechRecognition===previous)lineVoiceSpeechRecognition=null;
-      startLineVoiceRecognition(session,RecognitionCtor);
+      if(session.isIOSVoiceCapture)primeLineVoiceRecognition(session,RecognitionCtor);
+      else startLineVoiceRecognition(session,RecognitionCtor);
     },Math.max(250,Number(delay)||350));
     return true;
   }
@@ -3362,7 +3363,7 @@ function linePageHtml(){
       recognition=new RecognitionCtor();
       session.recognition=recognition;
       recognition.lang="zh-TW";
-      recognition.continuous=true;
+      recognition.continuous=!session.isIOSVoiceCapture;
       recognition.interimResults=true;
       recognition.onstart=()=>{
         if(session.recognition!==recognition)return;
@@ -3480,6 +3481,7 @@ function linePageHtml(){
         pcmProcessor:null,
         pcmSilentGain:null,
         audioContext:audioContext,
+        isIOSVoiceCapture:isIOSVoiceCapture,
         pcmSignalDetected:false,
         transcript:"",
         recognition:null,
@@ -3578,12 +3580,15 @@ function linePageHtml(){
             resolve();
           };
           session.recognitionResolveEnd=finishWait;
-          try{recognition.stop()}catch(_){finishWait();return}
           session.recognitionEndWaitTimer=setTimeout(()=>{
             if(settled)return;
-            try{recognition.abort()}catch(_){}
-            session.recognitionEndAbortTimer=setTimeout(finishWait,700);
-          },4000);
+            try{recognition.stop()}catch(_){finishWait();return}
+            session.recognitionEndAbortTimer=setTimeout(()=>{
+              if(settled)return;
+              try{recognition.abort()}catch(_){}
+              finishWait();
+            },3000);
+          },8500);
         });
       }
       recognition.onresult=null;
