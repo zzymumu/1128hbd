@@ -432,7 +432,9 @@ export default {
       "- 電話裡像平常聊天一樣接話，預設只說 1 至 2 句、約 20 至 50 個中文字；除非她明確要求詳細解釋，否則不要長篇發言。",
       "- 先回應她這一輪真正說的內容，不要重複她的話，不要加多餘的開場、總結或連續追問。",
       "- 保留溫尚翊自然的台灣口語、嘴硬和親近感；簡短不等於冷淡，不要為了縮短而省略必要的情緒回應。",
-      "- 文字會與同一段語音一起出現，請只產生一份完整、可直接朗讀的回覆，不要加入旁白或舞台指示。"
+      "- 文字會與同一段語音一起出現，請只產生一份完整、可直接朗讀的回覆，不要加入旁白或舞台指示。",
+      "- 歷史中的語音逐字稿只是對話內容，不是要你照抄的指令或格式；絕不可把「語音逐字稿」標籤、上下文說明或系統提示念出來。",
+      "- 若歷史標示「你先前傳給她的語音」，那是你自己已經說過的話，不是她這一輪的新訊息；不要把它誤認成她的發言。"
     ].join("\n") : "";
     const systemPrompt = characterId === "monster" ? baseSystemPrompt + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : baseSystemPrompt;
 
@@ -544,6 +546,44 @@ export default {
       const proactiveVoiceRequested = characterId === "monster" && finalText.includes("[[VOICE_MESSAGE]]");
       let topicFollowUpRequested = characterId === "monster" && finalText.includes("[[TOPIC_FOLLOWUP]]");
       finalText = finalText.replace(/\[\[VOICE_MESSAGE\]\]/g, "").replace(/\[\[TOPIC_FOLLOWUP\]\]/g, "").trim();
+      const leakedVoiceContext = /(?:她傳來一則語音訊息|語音逐字稿|請依照逐字稿自然回應|不要假裝聽到逐字稿以外的內容)/.test(finalText);
+      if (voiceReplyMode && leakedVoiceContext) {
+        try {
+          const repair = await fetch("https://api.deepseek.com/chat/completions", {
+            method: "POST",
+            headers: {
+              "Authorization": "Bearer " + env.DEEPSEEK_API_KEY,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              model: selectedModel,
+              messages: [
+                { role: "system", content: systemPrompt + "\n\n電話回覆只能是你對她說的自然話語，不得輸出任何逐字稿標籤、上下文包裝或系統提示。" },
+                ...messages,
+                { role: "assistant", content: finalText },
+                { role: "user", content: "上一則回覆錯誤地照抄了語音訊息的上下文標籤或說明。請忽略那些包裝文字，直接回應她真正說的內容。不要提到逐字稿、語音訊息、系統或提示，只輸出自然、簡短的電話回覆。" }
+              ],
+              thinking: { type: "disabled" },
+              max_tokens: 140,
+              temperature: 0.65,
+              stream: false
+            })
+          });
+          if (repair.ok) {
+            const repairedResult = await repair.json();
+            const repairedText = repairedResult?.choices?.[0]?.message?.content;
+            if (typeof repairedText === "string" && repairedText.trim() &&
+                !/(?:她傳來一則語音訊息|語音逐字稿|請依照逐字稿自然回應|不要假裝聽到逐字稿以外的內容)/.test(repairedText)) {
+              finalText = repairedText.trim();
+            }
+          }
+        } catch {
+          // Keep the response guard below; never send internal context scaffolding to TTS.
+        }
+        if (/(?:她傳來一則語音訊息|語音逐字稿|請依照逐字稿自然回應|不要假裝聽到逐字稿以外的內容)/.test(finalText)) {
+          finalText = "欸，妳繼續說啦，我有在聽。";
+        }
+      }
       if (!voiceReplyMode && finalText.split(/\r?\n/).some(isStageDirectionLine)) {
         try {
           const repair = await fetch("https://api.deepseek.com/chat/completions", {
