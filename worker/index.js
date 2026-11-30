@@ -391,6 +391,21 @@ export default {
       }
     }
 
+    if (request.method === "POST" && url.pathname === "/voice") {
+      if (!env.GULUGULU_API_KEY) return reply({ error: "語音功能尚未設定完成。" }, 503, origin);
+      let voiceBody;
+      try { voiceBody = await request.json(); }
+      catch { return reply({ error: "語音請求格式不正確。" }, 400, origin); }
+      const voiceText = typeof voiceBody.text === "string" ? voiceBody.text.trim() : "";
+      if (!voiceText || voiceText.length > 1800) return reply({ error: "語音文字不可為空，且請控制在 1800 字以內。" }, 400, origin);
+      try {
+        const generated = await generateGuluGuluVoice(voiceText, env);
+        return reply(generated, 200, origin);
+      } catch (error) {
+        return reply({ error: error && error.message ? error.message : "語音暫時無法生成。" }, 502, origin);
+      }
+    }
+
     if (request.method !== "POST" || url.pathname !== "/chat") {
       return reply({ error: "Not found" }, 404, origin);
     }
@@ -410,7 +425,8 @@ export default {
     const latestText = latestUserText(body.messages);
     const explicitVoiceRequest = characterId === "monster" && isExplicitVoiceRequest(latestText);
     const voiceReplyMode = characterId === "monster" && body.voiceReplyMode === true;
-    const voiceReplyRequested = explicitVoiceRequest || voiceReplyMode;
+    const voiceReplyTextMode = characterId === "monster" && body.voiceReplyTextMode === true;
+    const voiceReplyRequested = explicitVoiceRequest || voiceReplyMode || voiceReplyTextMode;
     const requestedCount = explicitVoiceRequest ? requestedVoiceCount(latestText) : 0;
     const proactiveVoiceEligible = characterId === "monster" && body.proactiveVoiceEligible === true && !explicitVoiceRequest;
     const baseSystemPrompt = characterId === "masa" ? MASA_CHARACTER_PROMPT : CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime);
