@@ -852,7 +852,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
 .line-voice-preview-overlay{position:absolute;inset:48px 0 28px;z-index:45;display:flex;align-items:flex-end;justify-content:center;padding:12px;background:#0007}
 .line-voice-preview-card{width:100%;padding:18px 16px 16px;border-radius:18px 18px 12px 12px;background:#fff;box-shadow:0 8px 28px #0002}
 .line-voice-preview-card h3{margin:0 0 12px;color:#202329;font-size:16px}
-.line-voice-preview-card audio{display:block;width:100%;height:38px;margin:0 0 13px}
+.line-voice-preview-play{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:38px;margin:0 0 13px;border:0;border-radius:10px;background:#eef8f1;color:#0a9f4a;font-size:12px;font-weight:650}
 .line-voice-preview-card label{display:block;margin-bottom:6px;color:#626b74;font-size:11px}
 .line-voice-preview-card textarea{width:100%;min-height:74px;resize:vertical;padding:10px;border:1px solid #e3e7e9;border-radius:10px;background:#fafbfb;color:#25282d;font-size:13px;line-height:1.5}
 .line-voice-preview-card p{margin:8px 1px 12px;color:#969da4;font-size:10px;line-height:1.5}
@@ -2224,7 +2224,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     }else if(message.type==="voice"&&typeof message.audioBase64==="string"&&/^[A-Za-z0-9+/=]+$/.test(message.audioBase64)){
       bubbleClass=" line-voice-bubble";
       const audioMime=["audio/wav","audio/mpeg","audio/mp4","audio/webm","audio/ogg"].includes(message.audioMime)?message.audioMime:"audio/mpeg";
-      bubbleContent='<div class="line-voice-player"><button type="button" class="line-voice-play" data-line-voice-play aria-label="播放語音">▶</button><div class="line-voice-track"><div class="line-voice-progress"></div><div class="line-voice-info"><span>語音訊息</span><span data-line-voice-duration>--:--</span></div></div></div><audio class="line-voice-audio" preload="metadata" src="data:'+audioMime+';base64,'+message.audioBase64+'"></audio><div class="line-voice-transcript">'+lineEscape(message.content||"")+'</div>';
+      bubbleContent='<div class="line-voice-player"><button type="button" class="line-voice-play" data-line-voice-play data-line-voice-index="'+index+'" aria-label="播放語音">▶</button><div class="line-voice-track"><div class="line-voice-progress"></div><div class="line-voice-info"><span>語音訊息</span><span data-line-voice-duration>--:--</span></div></div></div><div class="line-voice-transcript">'+lineEscape(message.content||"")+'</div>';
     }else{
       bubbleContent=lineEscape(message.content);
     }
@@ -2268,25 +2268,95 @@ function linePageHtml(){
     const seconds=Math.max(0,Math.floor(Number(value)||0));
     return String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
   }
+  let lineVoicePlaybackContext=null,lineVoicePlaybackSource=null,lineVoicePlaybackTimer=null,lineVoicePlaybackButton=null,lineVoicePlaybackProgress=null,lineVoicePlaybackDuration=null,lineVoicePlaybackToken=0;
+  function stopLineVoicePlayback(){
+    lineVoicePlaybackToken++;
+    if(lineVoicePlaybackTimer){clearInterval(lineVoicePlaybackTimer);lineVoicePlaybackTimer=null}
+    if(lineVoicePlaybackSource){
+      lineVoicePlaybackSource.onended=null;
+      try{lineVoicePlaybackSource.stop(0)}catch(_){}
+      try{lineVoicePlaybackSource.disconnect()}catch(_){}
+      lineVoicePlaybackSource=null;
+    }
+    if(lineVoicePlaybackButton)lineVoicePlaybackButton.textContent=lineVoicePlaybackButton.dataset.idleLabel||"▶";
+    if(lineVoicePlaybackProgress)lineVoicePlaybackProgress.style.width="0%";
+    if(lineVoicePlaybackDuration)lineVoicePlaybackDuration.textContent="--:--";
+    lineVoicePlaybackButton=null;
+    lineVoicePlaybackProgress=null;
+    lineVoicePlaybackDuration=null;
+  }
+  async function playLineVoiceAudio(audioBase64,audioMime,button,progress,duration){
+    if(!audioBase64||!button)return;
+    if(lineVoicePlaybackButton===button&&lineVoicePlaybackSource){stopLineVoicePlayback();return}
+    stopLineVoicePlayback();
+    const token=lineVoicePlaybackToken;
+    try{
+      const AudioContextCtor=window.AudioContext||window.webkitAudioContext;
+      if(!AudioContextCtor)throw new Error("瀏覽器暫時不支援語音播放");
+      if(!lineVoicePlaybackContext)lineVoicePlaybackContext=new AudioContextCtor();
+      const context=lineVoicePlaybackContext;
+      if(context.state==="suspended")await context.resume();
+      if(token!==lineVoicePlaybackToken)return;
+      const binary=atob(audioBase64);
+      const bytes=new Uint8Array(binary.length);
+      for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+      const decoded=await context.decodeAudioData(bytes.buffer.slice(0));
+      if(token!==lineVoicePlaybackToken||!button.isConnected)return;
+      const source=context.createBufferSource();
+      source.buffer=decoded;
+      source.connect(context.destination);
+      lineVoicePlaybackSource=source;
+      lineVoicePlaybackButton=button;
+      lineVoicePlaybackProgress=progress||null;
+      lineVoicePlaybackDuration=duration||null;
+      const idleLabel=button.dataset.idleLabel||"▶";
+      button.dataset.idleLabel=idleLabel;
+      button.textContent="Ⅱ";
+      if(duration)duration.textContent=formatLineVoiceTime(decoded.duration);
+      const startedAt=context.currentTime;
+      const update=()=>{
+        if(token!==lineVoicePlaybackToken)return;
+        const elapsed=Math.min(decoded.duration,Math.max(0,context.currentTime-startedAt));
+        if(progress)progress.style.width=(decoded.duration?Math.min(100,elapsed/decoded.duration*100):0)+"%";
+        if(duration)duration.textContent=formatLineVoiceTime(elapsed);
+      };
+      lineVoicePlaybackTimer=setInterval(update,100);
+      source.onended=()=>{
+        if(token!==lineVoicePlaybackToken)return;
+        if(lineVoicePlaybackTimer){clearInterval(lineVoicePlaybackTimer);lineVoicePlaybackTimer=null}
+        if(progress)progress.style.width="100%";
+        if(duration)duration.textContent=formatLineVoiceTime(decoded.duration);
+        button.textContent=idleLabel;
+        lineVoicePlaybackSource=null;
+        lineVoicePlaybackButton=null;
+        lineVoicePlaybackProgress=null;
+        lineVoicePlaybackDuration=null;
+        try{source.disconnect()}catch(_){}
+      };
+      source.start(0);
+      update();
+    }catch(error){
+      if(token===lineVoicePlaybackToken)stopLineVoicePlayback();
+      showToast(error.message||"語音播放失敗，請稍後再試");
+    }
+  }
+  function playLineVoiceMessage(button){
+    const index=Number(button?.dataset.lineVoiceIndex);
+    const message=Number.isInteger(index)?lineState.messages[index]:null;
+    if(!message||message.type!=="voice"||typeof message.audioBase64!=="string")return;
+    const stack=button.closest(".line-message-stack");
+    playLineVoiceAudio(message.audioBase64,message.audioMime,button,stack?.querySelector(".line-voice-progress"),stack?.querySelector("[data-line-voice-duration]"));
+  }
+  function playLineVoicePreview(){
+    const button=$("#lineVoicePreviewPlay");
+    if(!button||!pendingLineVoiceBase64)return;
+    playLineVoiceAudio(pendingLineVoiceBase64,pendingLineVoiceMime,button,null,null);
+  }
   function bindLineVoicePlayers(list){
     if(!list)return;
-    list.querySelectorAll("audio.line-voice-audio").forEach(audio=>{
-      const stack=audio.closest(".line-message-stack");
-      const button=stack?.querySelector("[data-line-voice-play]");
-      const progress=stack?.querySelector(".line-voice-progress");
-      const duration=stack?.querySelector("[data-line-voice-duration]");
-      const update=()=>{
-        const total=Number.isFinite(audio.duration)?audio.duration:0;
-        if(progress)progress.style.width=total?Math.min(100,(audio.currentTime/total)*100)+"%":"0%";
-        if(duration)duration.textContent=total?formatLineVoiceTime(audio.currentTime||total):"--:--";
-        if(button)button.textContent=audio.paused?"▶":"Ⅱ";
-      };
-      audio.addEventListener("loadedmetadata",update);
-      audio.addEventListener("timeupdate",update);
-      audio.addEventListener("play",update);
-      audio.addEventListener("pause",update);
-      audio.addEventListener("ended",()=>{audio.currentTime=0;update()});
-      update();
+    list.querySelectorAll("[data-line-voice-play]").forEach(button=>{
+      button.dataset.idleLabel="▶";
+      if(!button.getAttribute("aria-label"))button.setAttribute("aria-label","播放語音");
     });
   }
   function lineCanSendProactiveVoice(){
@@ -2302,6 +2372,7 @@ function linePageHtml(){
     return turns>=6;
   }
   function renderLine(){
+    if(lineVoicePlaybackSource&&(!lineVoicePlaybackButton||!lineVoicePlaybackButton.isConnected))stopLineVoicePlayback();
     const previousList=$("#lineChatMessages");
     if(previousList)lineScrollPositions[lineActiveCharacterId]=previousList.scrollTop;
     revokePhotoUrls(linePhotoPickerUrls);
@@ -3565,7 +3636,7 @@ function linePageHtml(){
         const transcriptHint=transcript
           ?"語音已辨識完成，妳可以檢查逐字稿後傳送。"
           :"錄音檔已保存，但瀏覽器這次沒有回傳逐字稿；可以再試一次，或手動補上內容。";
-        appWindow.insertAdjacentHTML("beforeend",'<div class="line-voice-preview-overlay" id="lineVoicePreview"><div class="line-voice-preview-card"><h3>傳送語音訊息</h3><audio controls src="'+pendingLineVoiceUrl+'"></audio><label for="lineVoiceCaption">語音內容</label><textarea id="lineVoiceCaption" maxlength="1200" placeholder="請補上一句語音內容，怪獸才能理解妳說了什麼">'+lineEscape(transcript)+'</textarea><p>'+transcriptHint+' 語音會保存在聊天記錄中；怪獸會根據逐字稿回覆。</p><div class="line-voice-preview-actions"><button type="button" data-line-action="cancel-send-voice">取消</button><button type="button" data-line-action="confirm-send-voice">傳送語音</button></div></div></div>');
+        appWindow.insertAdjacentHTML("beforeend",'<div class="line-voice-preview-overlay" id="lineVoicePreview"><div class="line-voice-preview-card"><h3>傳送語音訊息</h3><button type="button" class="line-voice-preview-play" id="lineVoicePreviewPlay" data-idle-label="▶ 播放預覽" data-line-action="play-voice-preview">▶ 播放預覽</button><label for="lineVoiceCaption">語音內容</label><textarea id="lineVoiceCaption" maxlength="1200" placeholder="請補上一句語音內容，怪獸才能理解妳說了什麼">'+lineEscape(transcript)+'</textarea><p>'+transcriptHint+' 語音會保存在聊天記錄中；怪獸會根據逐字稿回覆。</p><div class="line-voice-preview-actions"><button type="button" data-line-action="cancel-send-voice">取消</button><button type="button" data-line-action="confirm-send-voice">傳送語音</button></div></div></div>');
       }else{
         showToast("語音已錄好，返回 LINE 即可繼續傳送");
       }
@@ -3578,6 +3649,7 @@ function linePageHtml(){
   }
   function closeLineVoicePreview(){
     $("#lineVoicePreview")?.remove();
+    if(lineVoicePlaybackButton?.id==="lineVoicePreviewPlay")stopLineVoicePlayback();
     if(pendingLineVoiceUrl){URL.revokeObjectURL(pendingLineVoiceUrl);pendingLineVoiceUrl=null}
     pendingLineVoiceBase64="";
     pendingLineVoiceMime="audio/webm";
@@ -4744,16 +4816,7 @@ function mergeLineApiContent(first,next){
       const customSticker=e.target.closest("[data-line-custom-sticker]");
       if(customSticker){sendLineCustomSticker(customSticker.dataset.lineCustomSticker);return}
       const voiceButton=e.target.closest("[data-line-voice-play]");
-      if(voiceButton){
-        const stack=voiceButton.closest(".line-message-stack");
-        const audio=stack?.querySelector("audio.line-voice-audio");
-        if(!audio)return;
-        if(audio.paused){
-          appWindow.querySelectorAll("audio.line-voice-audio").forEach(other=>{if(other!==audio)other.pause()});
-          audio.play().catch(()=>showToast("語音播放失敗，請稍後再試"));
-        }else audio.pause();
-        return;
-      }
+      if(voiceButton){playLineVoiceMessage(voiceButton);return}
       const tab=e.target.closest("[data-line-tab]");
       if(tab){activeLineTab=tab.dataset.lineTab;lineView="tabs";lineStickerPanelOpen=false;linePhotoPickerOpen=false;renderLine();return}
       const sticker=e.target.closest("[data-line-sticker]");
@@ -4795,6 +4858,7 @@ function mergeLineApiContent(first,next){
         if(name==="add-custom-sticker"){$("#lineStickerInput")?.click();return}
         if(name==="record-voice"){startLineVoiceRecording();return}
         if(name==="cancel-send-voice"){closeLineVoicePreview();return}
+        if(name==="play-voice-preview"){playLineVoicePreview();return}
         if(name==="confirm-send-voice"){confirmLineVoiceSend();return}
         if(name==="pick-photo"){lineStickerPanelOpen=false;openLinePhotoPicker();return}
         if(name==="close-photo-picker"){linePhotoPickerOpen=false;revokePhotoUrls(linePhotoPickerUrls);renderLine();return}
