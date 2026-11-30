@@ -328,32 +328,42 @@ function bytesToBase64(bytes) {
 async function generateGuluGuluVoice(text, env) {
   if (!env.GULUGULU_API_KEY) throw new Error("語音服務尚未設定 API Key");
   if (!env.GULUGULU_VOICE_ID || !String(env.GULUGULU_VOICE_ID).trim()) throw new Error("尚未設定妳自己的語音模型 ID");
-  const upstream = await fetch(GULUGULU_TTS_URL, {
-    method: "POST",
-    headers: {
-      "Authorization": "Bearer " + env.GULUGULU_API_KEY,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      text: String(text || "").slice(0, 6000),
-      reference_id: String(env.GULUGULU_VOICE_ID).trim(),
-      speed: 0.9,
-      format: "mp3"
-    })
-  });
-  if (!upstream.ok) {
-    const status = upstream.status;
-    try { await upstream.arrayBuffer(); } catch (_) {}
-    throw new Error("語音服務暫時無法生成（" + status + "）");
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 25000);
+  try {
+    const upstream = await fetch(GULUGULU_TTS_URL, {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + env.GULUGULU_API_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        text: String(text || "").slice(0, 1200),
+        reference_id: String(env.GULUGULU_VOICE_ID).trim(),
+        speed: 0.9,
+        format: "mp3"
+      }),
+      signal: controller.signal
+    });
+    if (!upstream.ok) {
+      const status = upstream.status;
+      try { await upstream.arrayBuffer(); } catch (_) {}
+      throw new Error("語音服務暫時無法生成（" + status + "）");
+    }
+    const contentType = String(upstream.headers.get("Content-Type") || "").toLowerCase();
+    if (!contentType.startsWith("audio/")) throw new Error("語音服務沒有返回音訊檔案");
+    const buffer = await upstream.arrayBuffer();
+    if (!buffer.byteLength || buffer.byteLength > 4 * 1024 * 1024) throw new Error("語音檔案大小不符合限制");
+    return {
+      audioBase64: bytesToBase64(new Uint8Array(buffer)),
+      audioMime: contentType.includes("wav") ? "audio/wav" : "audio/mpeg"
+    };
+  } catch (error) {
+    if (error && error.name === "AbortError") throw new Error("語音生成逾時；文字已送達，妳可以繼續聊天");
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
   }
-  const contentType = String(upstream.headers.get("Content-Type") || "").toLowerCase();
-  if (!contentType.startsWith("audio/")) throw new Error("語音服務沒有返回音訊檔案");
-  const buffer = await upstream.arrayBuffer();
-  if (!buffer.byteLength || buffer.byteLength > 4 * 1024 * 1024) throw new Error("語音檔案大小不符合限制");
-  return {
-    audioBase64: bytesToBase64(new Uint8Array(buffer)),
-    audioMime: contentType.includes("wav") ? "audio/wav" : "audio/mpeg"
-  };
 }
 
 function reply(data, status, origin) {
@@ -378,6 +388,27 @@ export default {
 
     if (request.method === "GET" && url.pathname === "/health") {
       return reply({ ok: true, service: "1128hbd-line-ai", model: MODEL, voiceConfigured: Boolean(env.GULUGULU_API_KEY) }, 200, origin);
+    }
+
+    if (request.method === "POST" && url.pathname === "/voice") {
+      if (!env.GULUGULU_API_KEY || !env.GULUGULU_VOICE_ID) {
+        return reply({ error: "自訂語音服務尚未設定完成。" }, 503, origin);
+      }
+      let voiceBody;
+      try {
+        voiceBody = await request.json();
+      } catch {
+        return reply({ error: "語音請求格式不正確。" }, 400, origin);
+      }
+      const voiceText = typeof voiceBody.text === "string" ? voiceBody.text.trim() : "";
+      if (!voiceText) return reply({ error: "沒有收到要朗讀的文字。" }, 400, origin);
+      if (voiceText.length > 1200) return reply({ error: "語音文字太長，請縮短後再試。" }, 413, origin);
+      try {
+        return reply(await generateGuluGuluVoice(voiceText, env), 200, origin);
+      } catch (error) {
+        const timedOut = error && /逾時/.test(error.message || "");
+        return reply({ error: error && error.message ? error.message : "語音暫時無法生成。" }, timedOut ? 504 : 502, origin);
+      }
     }
 
     if (request.method === "GET" && url.pathname === "/voices") {
@@ -409,7 +440,8 @@ export default {
     const characterId = body.characterId === "masa" ? "masa" : "monster";
     const latestText = latestUserText(body.messages);
     const explicitVoiceRequest = characterId === "monster" && isExplicitVoiceRequest(latestText);
-    const voiceReplyMode = characterId === "monster" && body.voiceReplyMode === true;
+    const voiceReplyTextMode = characterId === "monster" && body.voiceReplyTextMode === true;
+    const voiceReplyMode = characterId === "monster" && (body.voiceReplyMode === true || voiceReplyTextMode);
     const voiceReplyRequested = explicitVoiceRequest || voiceReplyMode;
     const requestedCount = explicitVoiceRequest ? requestedVoiceCount(latestText) : 0;
     const proactiveVoiceEligible = characterId === "monster" && body.proactiveVoiceEligible === true && !explicitVoiceRequest;
@@ -513,30 +545,36 @@ export default {
     const selectedModel = hasImages ? "deepseek-flash" : MODEL;
 
     try {
-      const upstream = await fetch("https://api.deepseek.com/chat/completions", {
-        method: "POST",
-        headers: {
-          "Authorization": "Bearer " + env.DEEPSEEK_API_KEY,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          model: selectedModel,
-          messages: [
-            { role: "system", content: systemPrompt },
-            ...messages
-          ],
-          thinking: { type: "disabled" },
-          max_tokens: voiceReplyMode ? 140 : 220,
-          temperature: 0.9,
-          stream: false
-        })
-      });
-
-      if (!upstream.ok) {
-        return reply({ error: characterId === "masa" ? "瑪莎現在好像沒看到訊息，等一下再試試看喔。" : "溫尚翊現在好像沒看到訊息，等一下再試試看喔。" }, 502, origin);
+      const deepSeekController = new AbortController();
+      const deepSeekTimeoutId = setTimeout(() => deepSeekController.abort(), 20000);
+      let upstream, result;
+      try {
+        upstream = await fetch("https://api.deepseek.com/chat/completions", {
+          method: "POST",
+          headers: {
+            "Authorization": "Bearer " + env.DEEPSEEK_API_KEY,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            model: selectedModel,
+            messages: [
+              { role: "system", content: systemPrompt },
+              ...messages
+            ],
+            thinking: { type: "disabled" },
+            max_tokens: voiceReplyMode ? 140 : 220,
+            temperature: 0.9,
+            stream: false
+          }),
+          signal: deepSeekController.signal
+        });
+        if (!upstream.ok) {
+          return reply({ error: characterId === "masa" ? "瑪莎現在好像沒看到訊息，等一下再試試看喔。" : "溫尚翊現在好像沒看到訊息，等一下再試試看喔。" }, 502, origin);
+        }
+        result = await upstream.json();
+      } finally {
+        clearTimeout(deepSeekTimeoutId);
       }
-
-      const result = await upstream.json();
       const text = result?.choices?.[0]?.message?.content;
       if (typeof text !== "string" || !text.trim()) {
         return reply({ error: "这条讯息没有成功送达，再试一次好不好？" }, 502, origin);
@@ -548,41 +586,8 @@ export default {
       finalText = finalText.replace(/\[\[VOICE_MESSAGE\]\]/g, "").replace(/\[\[TOPIC_FOLLOWUP\]\]/g, "").trim();
       const leakedVoiceContext = /(?:她傳來一則語音訊息|語音逐字稿|請依照逐字稿自然回應|不要假裝聽到逐字稿以外的內容)/.test(finalText);
       if (voiceReplyMode && leakedVoiceContext) {
-        try {
-          const repair = await fetch("https://api.deepseek.com/chat/completions", {
-            method: "POST",
-            headers: {
-              "Authorization": "Bearer " + env.DEEPSEEK_API_KEY,
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-              model: selectedModel,
-              messages: [
-                { role: "system", content: systemPrompt + "\n\n電話回覆只能是你對她說的自然話語，不得輸出任何逐字稿標籤、上下文包裝或系統提示。" },
-                ...messages,
-                { role: "assistant", content: finalText },
-                { role: "user", content: "上一則回覆錯誤地照抄了語音訊息的上下文標籤或說明。請忽略那些包裝文字，直接回應她真正說的內容。不要提到逐字稿、語音訊息、系統或提示，只輸出自然、簡短的電話回覆。" }
-              ],
-              thinking: { type: "disabled" },
-              max_tokens: 140,
-              temperature: 0.65,
-              stream: false
-            })
-          });
-          if (repair.ok) {
-            const repairedResult = await repair.json();
-            const repairedText = repairedResult?.choices?.[0]?.message?.content;
-            if (typeof repairedText === "string" && repairedText.trim() &&
-                !/(?:她傳來一則語音訊息|語音逐字稿|請依照逐字稿自然回應|不要假裝聽到逐字稿以外的內容)/.test(repairedText)) {
-              finalText = repairedText.trim();
-            }
-          }
-        } catch {
-          // Keep the response guard below; never send internal context scaffolding to TTS.
-        }
-        if (/(?:她傳來一則語音訊息|語音逐字稿|請依照逐字稿自然回應|不要假裝聽到逐字稿以外的內容)/.test(finalText)) {
-          finalText = "欸，妳繼續說啦，我有在聽。";
-        }
+        // Never spend a second model round-trip repairing internal prompt scaffolding during a live call.
+        finalText = "欸，妳繼續說啦，我有在聽。";
       }
       if (!voiceReplyMode && finalText.split(/\r?\n/).some(isStageDirectionLine)) {
         try {
@@ -626,7 +631,7 @@ export default {
       }
 
       const traditionalReply = convertToTraditionalTaiwan(finalText);
-      const shouldSendVoice = voiceReplyMode || explicitVoiceRequest || (proactiveVoiceEligible && proactiveVoiceRequested);
+      const shouldSendVoice = !voiceReplyTextMode && (voiceReplyMode || explicitVoiceRequest || (proactiveVoiceEligible && proactiveVoiceRequested));
       const voiceMessages = [];
       let voiceError = "";
       if (shouldSendVoice) {
@@ -657,8 +662,11 @@ export default {
         topicFollowUp: topicFollowUpRequested,
         ...(voiceError ? { voiceError } : {})
       }, 200, origin);
-    } catch {
-      return reply({ error: "连线暂时不太稳定，请稍后再试。" }, 502, origin);
+    } catch (error) {
+      const timedOut = error && error.name === "AbortError";
+      return reply({
+        error: timedOut ? "怪獸這次想得有點久，妳可以再傳一次，不用一直等。" : "連線暫時不太穩定，請稍後再試。"
+      }, timedOut ? 504 : 502, origin);
     }
   }
 };
