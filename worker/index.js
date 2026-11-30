@@ -369,10 +369,12 @@ export default {
     const characterId = body.characterId === "masa" ? "masa" : "monster";
     const latestText = latestUserText(body.messages);
     const explicitVoiceRequest = characterId === "monster" && isExplicitVoiceRequest(latestText);
+    const voiceReplyMode = characterId === "monster" && body.voiceReplyMode === true;
+    const voiceReplyRequested = explicitVoiceRequest || voiceReplyMode;
     const requestedCount = explicitVoiceRequest ? requestedVoiceCount(latestText) : 0;
     const proactiveVoiceEligible = characterId === "monster" && body.proactiveVoiceEligible === true && !explicitVoiceRequest;
     const baseSystemPrompt = characterId === "masa" ? MASA_CHARACTER_PROMPT : CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime);
-    const systemPrompt = characterId === "monster" ? baseSystemPrompt + makeVoicePrompt(proactiveVoiceEligible, explicitVoiceRequest) : baseSystemPrompt;
+    const systemPrompt = characterId === "monster" ? baseSystemPrompt + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) : baseSystemPrompt;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 100) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
@@ -522,7 +524,7 @@ export default {
       }
 
       const traditionalReply = convertToTraditionalTaiwan(finalText);
-      const shouldSendVoice = explicitVoiceRequest || (proactiveVoiceEligible && proactiveVoiceRequested);
+      const shouldSendVoice = voiceReplyMode || explicitVoiceRequest || (proactiveVoiceEligible && proactiveVoiceRequested);
       const voiceMessages = [];
       let voiceError = "";
       if (shouldSendVoice) {
@@ -530,7 +532,7 @@ export default {
           voiceError = "語音功能尚未設定完成";
         } else {
           const lines = traditionalReply.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-          const voiceTexts = explicitVoiceRequest && requestedCount > 1
+          const voiceTexts = !voiceReplyMode && explicitVoiceRequest && requestedCount > 1
             ? (lines.length > 1 ? lines.slice(0, Math.min(3, requestedCount)) : [traditionalReply])
             : [traditionalReply];
           for (const voiceText of voiceTexts.slice(0, 3)) {
@@ -549,7 +551,7 @@ export default {
         reply: traditionalReply,
         model: selectedModel,
         voiceMessages,
-        voiceRequested: explicitVoiceRequest,
+        voiceRequested: voiceReplyRequested,
         ...(voiceError ? { voiceError } : {})
       }, 200, origin);
     } catch {
