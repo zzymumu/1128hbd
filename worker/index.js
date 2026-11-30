@@ -391,21 +391,6 @@ export default {
       }
     }
 
-    if (request.method === "POST" && url.pathname === "/voice") {
-      if (!env.GULUGULU_API_KEY) return reply({ error: "語音功能尚未設定完成。" }, 503, origin);
-      let voiceBody;
-      try { voiceBody = await request.json(); }
-      catch { return reply({ error: "語音請求格式不正確。" }, 400, origin); }
-      const voiceText = typeof voiceBody.text === "string" ? voiceBody.text.trim() : "";
-      if (!voiceText || voiceText.length > 1800) return reply({ error: "語音文字不可為空，且請控制在 1800 字以內。" }, 400, origin);
-      try {
-        const generated = await generateGuluGuluVoice(voiceText, env);
-        return reply(generated, 200, origin);
-      } catch (error) {
-        return reply({ error: error && error.message ? error.message : "語音暫時無法生成。" }, 502, origin);
-      }
-    }
-
     if (request.method !== "POST" || url.pathname !== "/chat") {
       return reply({ error: "Not found" }, 404, origin);
     }
@@ -425,8 +410,7 @@ export default {
     const latestText = latestUserText(body.messages);
     const explicitVoiceRequest = characterId === "monster" && isExplicitVoiceRequest(latestText);
     const voiceReplyMode = characterId === "monster" && body.voiceReplyMode === true;
-    const voiceReplyTextMode = characterId === "monster" && body.voiceReplyTextMode === true;
-    const voiceReplyRequested = explicitVoiceRequest || voiceReplyMode || voiceReplyTextMode;
+    const voiceReplyRequested = explicitVoiceRequest || voiceReplyMode;
     const requestedCount = explicitVoiceRequest ? requestedVoiceCount(latestText) : 0;
     const proactiveVoiceEligible = characterId === "monster" && body.proactiveVoiceEligible === true && !explicitVoiceRequest;
     const baseSystemPrompt = characterId === "masa" ? MASA_CHARACTER_PROMPT : CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime);
@@ -442,7 +426,15 @@ export default {
           "不要為了湊訊息數量硬加第二個話題，不要用「下次戴妳／帶妳的時候放給妳聽」等不自然句型，也不要連續反問。說完就停，讓她接話。"
         ].join("\n")
       : "";
-    const systemPrompt = characterId === "monster" ? baseSystemPrompt + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : baseSystemPrompt;
+    const voiceCallPrompt = voiceReplyMode ? [
+      "",
+      "【即時語音通話：簡短自然回覆】",
+      "- 電話裡像平常聊天一樣接話，預設只說 1 至 2 句、約 20 至 50 個中文字；除非她明確要求詳細解釋，否則不要長篇發言。",
+      "- 先回應她這一輪真正說的內容，不要重複她的話，不要加多餘的開場、總結或連續追問。",
+      "- 保留溫尚翊自然的台灣口語、嘴硬和親近感；簡短不等於冷淡，不要為了縮短而省略必要的情緒回應。",
+      "- 文字會與同一段語音一起出現，請只產生一份完整、可直接朗讀的回覆，不要加入旁白或舞台指示。"
+    ].join("\n") : "";
+    const systemPrompt = characterId === "monster" ? baseSystemPrompt + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : baseSystemPrompt;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 100) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
@@ -532,7 +524,7 @@ export default {
             ...messages
           ],
           thinking: { type: "disabled" },
-          max_tokens: 220,
+          max_tokens: voiceReplyMode ? 140 : 220,
           temperature: 0.9,
           stream: false
         })
@@ -551,7 +543,7 @@ export default {
       let finalText = text.trim();
       const proactiveVoiceRequested = characterId === "monster" && finalText.includes("[[VOICE_MESSAGE]]");
       finalText = finalText.replace(/\[\[VOICE_MESSAGE\]\]/g, "").trim();
-      if (finalText.split(/\r?\n/).some(isStageDirectionLine)) {
+      if (!voiceReplyMode && finalText.split(/\r?\n/).some(isStageDirectionLine)) {
         try {
           const repair = await fetch("https://api.deepseek.com/chat/completions", {
             method: "POST",
@@ -592,7 +584,7 @@ export default {
       }
 
       const traditionalReply = convertToTraditionalTaiwan(finalText);
-      const shouldSendVoice = !voiceReplyTextMode && (voiceReplyMode || explicitVoiceRequest || (proactiveVoiceEligible && proactiveVoiceRequested));
+      const shouldSendVoice = voiceReplyMode || explicitVoiceRequest || (proactiveVoiceEligible && proactiveVoiceRequested);
       const voiceMessages = [];
       let voiceError = "";
       if (shouldSendVoice) {
