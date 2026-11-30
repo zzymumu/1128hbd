@@ -1091,16 +1091,16 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       .slice(-100)
       .map((item,index)=>({
         id:typeof item.id==="string"&&item.id?item.id:"song-"+index+"-"+String(item.createdAt||Date.now()),
-        title:item.title.replace(/[\\u0000-\\u001f]/g," ").trim().slice(0,80),
-        artist:typeof item.artist==="string"?item.artist.replace(/[\\u0000-\\u001f]/g," ").trim().slice(0,80):"",
+        title:item.title.replace(/[\u0000-\u001f]/g," ").trim().slice(0,80),
+        artist:typeof item.artist==="string"?item.artist.replace(/[\u0000-\u001f]/g," ").trim().slice(0,80):"",
         link:lineSafeSongUrl(item.link),
-        note:typeof item.note==="string"?item.note.replace(/[\\u0000-\\u001f]/g," ").trim().slice(0,220):"",
+        note:typeof item.note==="string"?item.note.replace(/[\u0000-\u001f]/g," ").trim().slice(0,220):"",
         sharedBy:["you","monster","both"].includes(item.sharedBy)?item.sharedBy:"you",
         createdAt:Number.isFinite(Number(item.createdAt))?Number(item.createdAt):Date.now(),
         updatedAt:Number.isFinite(Number(item.updatedAt))?Number(item.updatedAt):Date.now(),
         sharedWithMonster:item.sharedWithMonster===true,
         sharedAt:Number.isFinite(Number(item.sharedAt))?Number(item.sharedAt):0,
-        monsterReply:typeof item.monsterReply==="string"?item.monsterReply.replace(/[\\u0000-\\u001f]/g," ").trim().slice(0,220):"",
+        monsterReply:typeof item.monsterReply==="string"?item.monsterReply.replace(/[\u0000-\u001f]/g," ").trim().slice(0,220):"",
         memoryId:typeof item.memoryId==="string"?item.memoryId:""
       })).filter(item=>item.title);
   }
@@ -1115,8 +1115,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   let linePlaylistSongs=loadLinePlaylistSongs();
   let linePlaylistPreviousView="friend-profile",linePlaylistFormOpen=false,linePlaylistEditingId=null,linePlaylistReturnOnBack=false;
   function saveLinePlaylistSongs(){
-    linePlaylistSongs=normalizeLinePlaylistSongs(linePlaylistSongs);
-    try{localStorage.setItem(LINE_PLAYLIST_STORAGE_KEY,JSON.stringify({songs:linePlaylistSongs,updatedAt:Date.now()}));return true}
+    const normalized=normalizeLinePlaylistSongs(linePlaylistSongs);
+    try{localStorage.setItem(LINE_PLAYLIST_STORAGE_KEY,JSON.stringify({songs:normalized,updatedAt:Date.now()}));return true}
     catch(error){showToast("共同歌單儲存空間不足，請先刪除部分歌曲");return false}
   }
   function normalizeLineMemories(raw){
@@ -2933,12 +2933,12 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       const note=song.note?'<div class="line-playlist-song-note">'+lineEscape(song.note)+'</div>':"";
       const url=lineSafeSongUrl(song.link);
       const link=url?'<a class="line-playlist-song-link" href="'+lineEscape(url)+'" target="_blank" rel="noopener noreferrer">打開歌曲連結 ↗</a>':"";
-      const share=song.sharedBy==="you"&&!song.sharedWithMonster?'<button class="primary" data-line-action="share-playlist-song" data-song-id="'+lineEscape(song.id)+'">分享給怪獸</button>':"";
+      const share=(song.sharedBy==="you"||song.sharedBy==="both")&&!song.sharedWithMonster?'<button class="primary" data-line-action="share-playlist-song" data-song-id="'+lineEscape(song.id)+'">分享給怪獸</button>':"";
       const ask=song.sharedBy==="monster"||song.sharedBy==="both"?'<button data-line-action="ask-about-playlist-song" data-song-id="'+lineEscape(song.id)+'">聊聊這首歌</button>':"";
       return '<article class="line-playlist-song"><div class="line-playlist-art" aria-hidden="true">♫</div><div class="line-playlist-song-copy"><div class="line-playlist-song-title">'+lineEscape(song.title)+'</div><div class="line-playlist-song-artist">'+lineEscape(song.artist||"歌手尚未填寫")+'</div><div class="line-playlist-song-meta">'+byLabel+' · '+status+'</div>'+note+reply+link+'<div class="line-playlist-song-actions">'+share+ask+'<button data-line-action="edit-playlist-song" data-song-id="'+lineEscape(song.id)+'">編輯</button><button class="danger" data-line-action="delete-playlist-song" data-song-id="'+lineEscape(song.id)+'">刪除</button></div></div></article>';
     }).join("");
     const empty='<div class="line-playlist-empty"><div class="line-playlist-empty-icon">♫</div><strong>你們的歌單還是空的</strong><p>先放進一首最近常聽的歌吧。也可以請怪獸推薦一首，看看他會想到什麼</p><button data-line-action="add-playlist-song">收藏第一首歌</button></div>';
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">共同歌單</span><button data-line-action="add-playlist-song" aria-label="新增歌曲" style="font-size:24px;line-height:1">＋</button></div><div class="line-shared-playlist-page"><div class="line-shared-playlist-intro"><strong>有些歌，聽到就會想到對方</strong><p>把妳喜歡的歌分享給怪獸，也可以讓他挑一首歌推薦給妳。每次分享時說過的話，都會成為你們共同記憶的一部分</p><div class="line-shared-playlist-actions"><button data-line-action="add-playlist-song">＋ 收藏一首歌</button><button data-line-action="request-song-recommendation">請怪獸推薦 ♡</button></div></div>'+form+'<div class="line-playlist-list-title"><span>你們收藏的歌曲</span><small>'+songs.length+' / 100 首</small></div>'+(cards||empty)+'</div>';
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">共同歌單</span><button data-line-action="add-playlist-song" aria-label="新增歌曲" style="font-size:24px;line-height:1">＋</button></div><div class="line-shared-playlist-page"><div class="line-shared-playlist-intro"><strong>有些歌，聽到就會想到對方</strong><p>把妳喜歡的歌分享給怪獸，也可以讓他挑一首歌推薦給妳。每次分享時說過的話，都會成為你們共同記憶的一部分。歌單保存在這台手機，歌曲連結會另外開啟</p><div class="line-shared-playlist-actions"><button data-line-action="add-playlist-song">＋ 收藏一首歌</button><button data-line-action="request-song-recommendation">請怪獸推薦 ♡</button></div></div>'+form+'<div class="line-playlist-list-title"><span>你們收藏的歌曲</span><small>'+songs.length+' / 100 首</small></div>'+(cards||empty)+'</div>';
   }
   function saveLinePlaylistSong(){
     const title=String($("#linePlaylistTitle")?.value||"").trim().slice(0,80);
@@ -3000,7 +3000,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   async function requestMonsterSongRecommendation(){
     if(lineSending){showToast("等這則訊息送完再請怪獸推薦喔");return}
     openLineChat("monster");linePlaylistReturnOnBack=true;
-    const content="怪獸，來交換歌單嘛！你挑一首最近想推薦給我的歌，跟我說說為什麼想到它。記得把歌名和歌手清楚寫成《歌名》—歌手，讓我收進我們的共同歌單喔，不要貼歌詞啦。";
+    const content="怪獸，來交換歌單嘛！你挑一首真實存在、最近想推薦給我的歌，跟我說說為什麼想到它。不要編造歌名或歌手，也不要貼歌詞。記得把歌名和歌手清楚寫成《歌名》—歌手，讓我收進我們的共同歌單喔。";
     await sendLinePayload({type:"text",content,requestSongRecommendation:true});
   }
   async function askMonsterAboutPlaylistSong(id){
