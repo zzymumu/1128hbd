@@ -1254,6 +1254,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   };
 
   const LINE_API_URL="https://1128hbd-line-ai.332128272.workers.dev/chat";
+  const LINE_VOICE_API_URL="https://1128hbd-line-ai.332128272.workers.dev/voice";
   const LINE_AVATAR_URL="/1128hbd/assets/avatars/dag-new-avatar.jpg";
   const LINE_STORAGE_KEY="1128hbd_line_meta_v2";
   const LINE_LEGACY_STORAGE_KEY="1128hbd_line_state_v1";
@@ -1551,6 +1552,23 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function lineMonsterMemoriesForPrompt(){
     return normalizeLineMemories(lineStore.memories).concat(lineTimelineMemoryForPrompt(),lineMonsterLifeContextForPrompt());
   }
+  function lineMonsterVoiceMemoriesForPrompt(){
+    const priority={relationship:0,profile:1,preference:2,shared:3};
+    const saved=normalizeLineMemories(lineStore.memories).slice().sort((a,b)=>
+      (priority[a.category]??9)-(priority[b.category]??9)||(b.updatedAt||b.createdAt)-(a.updatedAt||a.createdAt)
+    ).slice(0,22).map(item=>({category:item.category,text:item.text.slice(0,220)}));
+    const today=lineTimelineToday();
+    const events=normalizeLineTimelineEvents(lineTimelineEvents).slice().sort((a,b)=>a.date.localeCompare(b.date));
+    const upcoming=events.filter(item=>item.date>=today).slice(0,5);
+    const yearly=events.filter(item=>item.repeatYearly&&item.date<today).slice(-3);
+    const recent=events.filter(item=>!item.repeatYearly&&item.date<today).slice(-2);
+    const chosen=[...upcoming,...yearly,...recent].slice(0,10);
+    const timeline=chosen.map(item=>({
+      category:"shared",
+      text:("共同時間軸｜"+item.date+"｜"+lineTimelineTypeLabel(item.type)+"｜"+item.title+(item.repeatYearly?"（每年提醒）":"")+(item.detail?"｜"+item.detail:"")).slice(0,220)
+    }));
+    return saved.concat(timeline,lineMonsterLifeContextForPrompt());
+  }
   function normalizeLineCallSettings(raw){
     const value=raw&&typeof raw==="object"?raw:{};
     const validTime=input=>typeof input==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(input);
@@ -1706,9 +1724,11 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     })();
     return lineHistoryLoading;
   }
-  function buildLineApiHistory(sourceMessages){
+  function buildLineApiHistory(sourceMessages,maxMessages,maxChars){
     const grouped=[];
     const historyMessages=Array.isArray(sourceMessages)?sourceMessages:lineState.messages;
+    const messageLimit=Number.isFinite(Number(maxMessages))?Math.max(2,Math.min(98,Math.floor(Number(maxMessages)))):98;
+    const charLimit=Number.isFinite(Number(maxChars))?Math.max(1000,Math.min(22000,Math.floor(Number(maxChars)))):22000;
     historyMessages.filter(message=>message.deliveryStatus!=="failed").forEach(message=>{
       const content=lineApiContent(message);
       const previous=grouped[grouped.length-1];
@@ -1717,12 +1737,12 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     });
     const selected=[];
     let totalChars=0;
-    for(let i=grouped.length-1;i>=Math.max(0,grouped.length-98);i--){
+    for(let i=grouped.length-1;i>=Math.max(0,grouped.length-messageLimit);i--){
       const item=grouped[i];
       const size=typeof item.content==="string"
         ? item.content.length
         : item.content.reduce((sum,part)=>sum+(part.type==="text"?String(part.text||"").length:0),0);
-      if(selected.length&&totalChars+size>22000)break;
+      if(selected.length&&totalChars+size>charLimit)break;
       selected.unshift(item);
       totalChars+=size;
     }
@@ -2361,7 +2381,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     if(!layer)return;
     layer.classList.toggle("playing",lineCallAudioPlaying);
     const status=$("#lineCallStatus");
-    if(status)status.textContent=lineCallSending?"正在想怎麼回妳…":lineCallAudioPlaying?"怪獸正在說話…":lineCallStatus;
+    if(status)status.textContent=lineCallAudioPlaying?"怪獸正在說話…":lineCallStatus;
     const replay=layer.querySelector(".line-call-replay");
     if(replay)replay.textContent=lineCallAudioPlaying?"正在播放…":"重播剛剛的語音";
     const timer=$("#lineCallTimer");
@@ -2393,10 +2413,22 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     hapticFeedback(10);
     if(withGreeting)requestLineCallGreeting();
   }
+  async function generateLineCallVoice(text){
+    const response=await fetch(LINE_VOICE_API_URL,{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({text:String(text||"").trim()})
+    });
+    let data={};try{data=await response.json()}catch{}
+    if(!response.ok)throw new Error(data.error||"語音服務暫時沒有回應");
+    if(typeof data.audioBase64!=="string"||! /^[A-Za-z0-9+/=]+$/.test(data.audioBase64))throw new Error("語音服務沒有返回有效音訊");
+    return {audioBase64:data.audioBase64,audioMime:data.audioMime==="audio/wav"?"audio/wav":"audio/mpeg"};
+  }
+
   async function requestLineCallGreeting(){
     if(!lineCallActive||!lineCallSending)return;
     const greetingPrompt="（電話剛剛接通了。妳是主動打電話給女朋友的那一方，請現在自然地先開口說第一句話。用你平常跟她說話的口吻，親密、生活化、帶一點台灣男生的自然語氣；可以關心她有沒有在忙、問她現在在做什麼，或只是叫她一聲。只說一句簡短自然的開場白，不要提到提示、測試或系統，也不要等她先說話。）";
-    const messages=buildLineApiHistory().concat([{role:"user",content:greetingPrompt}]);
+    const messages=buildLineApiHistory(undefined,32,9000).concat([{role:"user",content:greetingPrompt}]);
     lineCallStatus="怪獸正在想要跟妳說什麼…";
     renderLineCallLayer();
     try{
@@ -2407,44 +2439,39 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
           characterId:"monster",
           messages:messages,
           currentTime:getLineDeviceDateTime(),
-          memories:lineMonsterMemoriesForPrompt(),
+          memories:lineMonsterVoiceMemoriesForPrompt(),
           proactiveVoiceEligible:false,
-          voiceReplyMode:true
+          voiceReplyTextMode:true
         })
       });
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"怪獸暫時沒有接通，等一下再試試看");
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("怪獸這次沒有說話，妳可以直接打字叫他");
       const replyText=data.reply.trim();
-      const voiceMessages=Array.isArray(data.voiceMessages)
-        ?data.voiceMessages.slice(0,1).filter(item=>item&&typeof item.audioBase64==="string"&&/^[A-Za-z0-9+/=]+$/.test(item.audioBase64))
-        :[];
       const now=Date.now();
-      if(voiceMessages.length){
-        const item=voiceMessages[0];
-        lineState.messages.push({
-          role:"assistant",
-          type:"voice",
-          content:replyText,
-          audioBase64:item.audioBase64,
-          audioMime:item.audioMime==="audio/wav"?"audio/wav":"audio/mpeg",
-          time:now
-        });
-        lineCallAudioData={
-          audioBase64:item.audioBase64,
-          audioMime:item.audioMime==="audio/wav"?"audio/wav":"audio/mpeg"
-        };
-      }else{
-        lineState.messages.push({role:"assistant",content:replyText,time:now});
-        lineCallStatus="第一句語音沒有生成，妳可以先打字跟他說話";
-      }
+      const assistantMessage={role:"assistant",content:replyText,time:now};
+      lineState.messages.push(assistantMessage);
       lineCallLastReply=replyText;
-      await saveLineState();
-      lineCallSending=false;
+      lineCallStatus="正在準備語音…";
       renderLineCallLayer();
-      if(voiceMessages.length)playLineCallVoice();
-      else showToast(data.voiceError||"怪獸的第一句已顯示文字，語音暫時無法生成");
+      let voiceReady=false;
+      try{
+        const voice=await generateLineCallVoice(replyText);
+        Object.assign(assistantMessage,{type:"voice",audioBase64:voice.audioBase64,audioMime:voice.audioMime});
+        lineCallAudioData=voice;
+        voiceReady=true;
+      }catch(voiceError){
+        lineCallAudioData=null;
+        lineCallStatus="這次語音沒有生成，妳可以先看文字";
+        showToast(voiceError.message||"怪獸的第一句已顯示文字，語音暫時無法生成");
+      }
+      lineCallSending=false;
+      if(voiceReady)lineCallStatus="語音已準備好";
+      renderLineCallLayer();
+      if(voiceReady&&lineCallActive)playLineCallVoice();
+      const savePromise=saveLineState();
       if(!lineCallActive&&activeApp==="line")renderLine();
+      await savePromise;
     }catch(error){
       lineCallSending=false;
       lineCallStatus="剛剛沒有接上，妳可以先打字跟他說話";
@@ -2853,39 +2880,48 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     lineCallDraft="";
     if(input)input.value="";
     const pending={type:"text",content,role:"user",time:Date.now()};
-    const messages=buildLineApiHistory().concat([{role:"user",content:content}]);
+    const messages=buildLineApiHistory(undefined,32,9000).concat([{role:"user",content:content}]);
     lineState.messages.push(pending);
     lineCallSending=true;
     lineCallLastReply="";
     lineCallAudioData=null;
     lineCallAudioPlaying=false;
-    lineCallStatus="正在連線…";
+    lineCallStatus="正在想怎麼回妳…";
     renderLineCallLayer();
-    await saveLineState();
+    const userSavePromise=saveLineState();
     try{
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:"monster",messages:messages,currentTime:getLineDeviceDateTime(),memories:lineMonsterMemoriesForPrompt(),proactiveVoiceEligible:false,voiceReplyMode:true})});
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({characterId:"monster",messages:messages,currentTime:getLineDeviceDateTime(),memories:lineMonsterVoiceMemoriesForPrompt(),proactiveVoiceEligible:false,voiceReplyTextMode:true})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"怪獸暫時沒有接到訊息，等一下再試試看");
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("怪獸還沒有回覆，請再試一次");
-      const voiceMessages=Array.isArray(data.voiceMessages)?data.voiceMessages.slice(0,1).filter(item=>item&&typeof item.audioBase64==="string"&&/^[A-Za-z0-9+/=]+$/.test(item.audioBase64)):[];
       const replyText=data.reply.trim();
       const now=Date.now();
-      if(voiceMessages.length){
-        const item=voiceMessages[0];
-        lineState.messages.push({role:"assistant",type:"voice",content:replyText,audioBase64:item.audioBase64,audioMime:item.audioMime==="audio/wav"?"audio/wav":"audio/mpeg",time:now});
-        lineCallAudioData={audioBase64:item.audioBase64,audioMime:item.audioMime==="audio/wav"?"audio/wav":"audio/mpeg"};
-      }else{
-        lineState.messages.push({role:"assistant",content:replyText,time:now});
-        lineCallStatus="這次語音沒有生成";
-      }
+      const assistantMessage={role:"assistant",content:replyText,time:now};
+      lineState.messages.push(assistantMessage);
       lineCallLastReply=replyText;
-      await saveLineState();
-      lineCallSending=false;
+      lineCallStatus="正在準備語音…";
       renderLineCallLayer();
-      if(voiceMessages.length)playLineCallVoice();
-      else showToast(data.voiceError||"語音暫時無法生成，這次先顯示文字");
+      let voiceReady=false;
+      try{
+        const [voice]=await Promise.all([generateLineCallVoice(replyText),userSavePromise]);
+        Object.assign(assistantMessage,{type:"voice",audioBase64:voice.audioBase64,audioMime:voice.audioMime});
+        lineCallAudioData=voice;
+        voiceReady=true;
+      }catch(voiceError){
+        await userSavePromise;
+        lineCallAudioData=null;
+        lineCallStatus="這次語音沒有生成，妳可以先看文字";
+        showToast(voiceError.message||"語音暫時無法生成，這次先顯示文字");
+      }
+      lineCallSending=false;
+      if(voiceReady)lineCallStatus="語音已準備好";
+      renderLineCallLayer();
+      if(voiceReady&&lineCallActive)playLineCallVoice();
+      const savePromise=saveLineState();
       if(!lineCallActive&&activeApp==="line")renderLine();
+      await savePromise;
     }catch(error){
+      await userSavePromise;
       pending.deliveryStatus="failed";
       await saveLineState();
       lineCallSending=false;
