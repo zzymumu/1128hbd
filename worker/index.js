@@ -507,6 +507,10 @@ function sanitizePlayerApiConfig(raw) {
   const visionModel = typeof raw.visionModel === "string" ? raw.visionModel.trim().slice(0, 120) : "";
   const ttsApiKey = typeof raw.ttsApiKey === "string" ? raw.ttsApiKey.trim().slice(0, 512) : "";
   const ttsVoiceId = typeof raw.ttsVoiceId === "string" ? raw.ttsVoiceId.trim().slice(0, 180) : "";
+  const ttsProvider = raw.ttsProvider === "minimax" ? "minimax" : "gulugulu";
+  const ttsBaseUrl = ["https://api.minimax.io","https://api.minimaxi.com","https://api-uw.minimax.io"].includes(String(raw.ttsBaseUrl || "")) ? String(raw.ttsBaseUrl) : "https://api.minimax.io";
+  const ttsModel = String(raw.ttsModel || "speech-2.8-turbo").trim().slice(0, 80) || "speech-2.8-turbo";
+  const ttsSpeed = Math.min(2, Math.max(0.5, Number(raw.ttsSpeed) || 0.9));
   if (!provider || !apiKey || !model) return null;
 
   let endpoint = "";
@@ -532,7 +536,7 @@ function sanitizePlayerApiConfig(raw) {
       return null;
     }
   }
-  return { provider, apiKey, model, visionModel, endpoint, ttsApiKey, ttsVoiceId };
+  return { provider, apiKey, model, visionModel, endpoint, ttsApiKey, ttsVoiceId, ttsProvider, ttsBaseUrl, ttsModel, ttsSpeed };
 }
 
 function sanitizeUploadedDocuments(raw) {
@@ -783,16 +787,8 @@ async function generateGuluGuluVoice(text, apiKey, voiceId) {
   try {
     const upstream = await fetch(GULUGULU_TTS_URL, {
       method: "POST",
-      headers: {
-        "Authorization": "Bearer " + apiKey,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        text: String(text || "").slice(0, 6000),
-        reference_id: String(voiceId).trim(),
-        speed: 0.9,
-        format: "mp3"
-      }),
+      headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ text: String(text || "").slice(0, 6000), reference_id: String(voiceId).trim(), speed: 0.9, format: "mp3" }),
       signal: controller.signal
     });
     if (!upstream.ok) {
@@ -804,16 +800,54 @@ async function generateGuluGuluVoice(text, apiKey, voiceId) {
     if (!contentType.startsWith("audio/")) throw new Error("語音服務沒有返回音訊檔案");
     const buffer = await upstream.arrayBuffer();
     if (!buffer.byteLength || buffer.byteLength > 4 * 1024 * 1024) throw new Error("語音檔案大小不符合限制");
-    return {
-      audioBase64: bytesToBase64(new Uint8Array(buffer)),
-      audioMime: contentType.includes("wav") ? "audio/wav" : "audio/mpeg"
-    };
+    return { audioBase64: bytesToBase64(new Uint8Array(buffer)), audioMime: contentType.includes("wav") ? "audio/wav" : "audio/mpeg" };
   } catch (error) {
     if (error && error.name === "AbortError") throw new Error("語音生成逾時；文字已送達，妳可以繼續聊天");
     throw error;
-  } finally {
-    clearTimeout(timeoutId);
+  } finally { clearTimeout(timeoutId); }
+}
+
+async function generateMiniMaxVoice(text, apiConfig) {
+  const apiKey = String(apiConfig && apiConfig.ttsApiKey || "").trim();
+  const voiceId = String(apiConfig && apiConfig.ttsVoiceId || "").trim();
+  if (!apiKey || !voiceId) throw new Error("請填入 MiniMax API Key 和音色 ID");
+  const baseUrl = String(apiConfig.ttsBaseUrl || "https://api.minimax.io").replace(/\\/+$/, "");
+  const response = await fetch(baseUrl + "/v1/t2a_v2", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: apiConfig.ttsModel || "speech-2.8-turbo",
+      text: String(text || "").slice(0, 9000),
+      stream: false,
+      voice_setting: { voice_id: voiceId, speed: apiConfig.ttsSpeed || 0.9, vol: 1, pitch: 0 },
+      audio_setting: { sample_rate: 32000, bitrate: 128000, format: "mp3", channel: 1 },
+      language_boost: "Chinese",
+      output_format: "hex"
+    }),
+    signal: AbortSignal.timeout(90000)
+  });
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 400);
+    console.error("1128 MiniMax TTS request failed:", response.status, detail);
+    throw new Error("MiniMax 語音生成失敗（HTTP " + response.status + "），請檢查 API Key、音色 ID 和服務區域");
   }
+  const result = await response.json();
+  const status = Number(result && result.base_resp && result.base_resp.status_code || 0);
+  const hex = result && result.data && result.data.audio;
+  if (status !== 0 || typeof hex !== "string" || !/^(?:[0-9a-f]{2})+$/i.test(hex)) {
+    const detail = result && result.base_resp && result.base_resp.status_msg;
+    throw new Error("MiniMax 未能生成音訊" + (detail ? "：" + String(detail).slice(0, 180) : "，請確認音色 ID 是否有效"));
+  }
+  if (hex.length > 3000000) throw new Error("MiniMax 語音檔太大，請縮短訊息");
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return { audioBase64: bytesToBase64(bytes), audioMime: "audio/mpeg" };
+}
+
+async function generatePlayerVoice(text, apiConfig) {
+  return apiConfig && apiConfig.ttsProvider === "minimax"
+    ? generateMiniMaxVoice(text, apiConfig)
+    : generateGuluGuluVoice(text, apiConfig.ttsApiKey, apiConfig.ttsVoiceId);
 }
 
 function reply(data, status, origin) {
@@ -1074,7 +1108,7 @@ export default {
             : [traditionalReply];
           for (const voiceText of voiceTexts.slice(0, 3)) {
             try {
-              const generated = await generateGuluGuluVoice(voiceText, apiConfig.ttsApiKey, apiConfig.ttsVoiceId);
+              const generated = await generatePlayerVoice(voiceText, apiConfig);
               voiceMessages.push({ text: voiceText, ...generated });
             } catch (error) {
               voiceError = error && error.message ? error.message : "語音暫時無法生成";
