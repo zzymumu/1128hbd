@@ -76,6 +76,15 @@ button{border:0;cursor:pointer}
 .passcode-cancel{position:absolute;bottom:48px;left:28px;color:white;background:transparent;font-size:14px}
 .passcode-delete{position:absolute;bottom:48px;right:28px;color:white;background:transparent;font-size:14px}
 .home-screen{position:absolute;inset:0;display:none;z-index:3;color:white;touch-action:pan-y}
+.home-page-viewport{position:absolute;inset:0 0 132px;overflow:hidden;touch-action:pan-y;z-index:1}
+.home-page-track{height:100%;display:flex;width:200%;transform:translate3d(0,0,0);will-change:transform}
+.home-page-panel{position:relative;flex:0 0 50%;width:50%;height:100%;overflow:hidden}
+.home-page-panel .home-wallpaper{position:absolute;inset:0}
+.home-page-panel .home-widgets{top:58px}
+.home-page-panel .app-grid{top:334px;bottom:0}
+.home-page-panel .app-grid-second{top:72px;bottom:0}
+.home-page-panel .page-dots{bottom:8px;z-index:5}
+.home-screen .dock{z-index:8}
 .home-screen.visible{display:block;animation:homeReveal .38s cubic-bezier(.2,.7,.25,1) both}
 @keyframes homeReveal{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:scale(1)}}
 .home-wallpaper{position:absolute;inset:0;background:radial-gradient(ellipse at 14% 17%,#f2b99b 0,transparent 32%),radial-gradient(ellipse at 83% 36%,#9baad3 0,transparent 38%),radial-gradient(ellipse at 45% 95%,#273f65 0,transparent 48%),linear-gradient(150deg,#45506e 0%,#1c2b48 45%,#0c1526 100%)}
@@ -1057,10 +1066,20 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       </section>
 
       <section class="home-screen" id="homeScreen">
-        <div class="home-wallpaper"></div>
-        <div class="home-widgets" id="homeWidgets" aria-label="桌面小工具"></div>
-        <div class="app-grid" id="appGrid"></div>
-        <div class="page-dots" id="homePageDots" aria-label="桌面頁面"><button type="button" data-home-page="0" aria-label="第一頁"></button><button type="button" data-home-page="1" aria-label="第二頁"></button></div>
+        <div class="home-page-viewport" id="homePageViewport">
+          <div class="home-page-track" id="homePageTrack">
+            <div class="home-page-panel" data-home-panel="0">
+              <div class="home-wallpaper"></div>
+              <div class="home-widgets" id="homeWidgets" aria-label="桌面小工具"></div>
+              <div class="app-grid" id="appGrid"></div>
+              <div class="page-dots" id="homePageDots" aria-label="桌面頁面"></div>
+            </div>
+            <div class="home-page-panel" data-home-panel="1">
+              <div class="home-wallpaper"></div>
+              <div class="app-grid app-grid-second" id="appGridSecond"></div>
+            </div>
+          </div>
+        </div>
         <div class="dock" id="dock"></div>
       </section>
 
@@ -1140,28 +1159,51 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     return '<button class="app-icon-wrap" data-app="'+app.id+'" aria-label="開啟'+app.name+'"><span class="app-icon">'+artwork+'</span><span class="app-label">'+app.name+'</span></button>';
   }
   const homeAppList=apps.filter(a=>!dockIds.includes(a.id));
-  let homePageIndex=0;
   const HOME_PAGE_SIZE=8;
+  const homePages=[];for(let i=0;i<homeAppList.length;i+=HOME_PAGE_SIZE)homePages.push(homeAppList.slice(i,i+HOME_PAGE_SIZE));
+  let homePageIndex=0;
+  const homePageTrack=$("#homePageTrack"),homePageViewport=$("#homePageViewport");
   function renderHomePages(){
-    const pages=[];for(let i=0;i<homeAppList.length;i+=HOME_PAGE_SIZE)pages.push(homeAppList.slice(i,i+HOME_PAGE_SIZE));
-    $("#appGrid").innerHTML=pages.map((items,index)=>'<div class="app-grid-page" data-home-page-panel="'+index+'" style="transform:translate3d('+((index-homePageIndex)*100)+'%,0,0)">'+items.map(a=>iconWrap(a,false)).join("")+'</div>').join("");
-    $("#homePageDots").innerHTML=pages.map((_,i)=>'<button type="button" data-home-page="'+i+'" aria-label="第'+(i+1)+'頁" class="'+(i===homePageIndex?'active':'')+'"></button>').join("");
+    $("#appGrid").innerHTML=homePages[0].map(a=>iconWrap(a,false)).join("");
+    $("#appGridSecond").innerHTML=(homePages[1]||[]).map(a=>iconWrap(a,false)).join("");
+    $("#homePageDots").innerHTML=homePages.map((_,i)=>'<button type="button" data-home-page="'+i+'" aria-label="第'+(i+1)+'頁" class="'+(i===homePageIndex?'active':'')+'"></button>').join("");
   }
-  function setHomePage(index){const count=Math.ceil(homeAppList.length/HOME_PAGE_SIZE);homePageIndex=Math.max(0,Math.min(count-1,index));$("#appGrid").querySelectorAll("[data-home-page-panel]").forEach(el=>{el.style.transform='translate3d('+((Number(el.dataset.homePagePanel)-homePageIndex)*100)+'%,0,0)'});$("#homePageDots").querySelectorAll("button").forEach((el,i)=>el.classList.toggle("active",i===homePageIndex));const widgets=$("#homeWidgets");if(widgets)widgets.style.display=homePageIndex===0?"":"none";$("#appGrid").style.top=homePageIndex===0?"334px":"72px";}
-  renderHomePages();
-  setHomePage(homePageIndex);
-  $("#homePageDots").addEventListener("click",e=>{const b=e.target.closest("[data-home-page]");if(b)setHomePage(Number(b.dataset.homePage))});
-  let homeTouchX=null,homeTouchY=null,homeDragging=false,homeStartPage=0;
-  function homeDragStart(x,y){homeTouchX=x;homeTouchY=y;homeDragging=true;homeStartPage=homePageIndex;$("#appGrid").querySelectorAll("[data-home-page-panel]").forEach(el=>el.style.transition="none");}
-  function homeDragMove(x,y){if(!homeDragging)return;const dx=x-homeTouchX,dy=y-homeTouchY;if(Math.abs(dx)<Math.abs(dy)*1.1)return;const width=$("#appGrid").clientWidth||1;const max=Math.ceil(homeAppList.length/HOME_PAGE_SIZE)-1;let offset=dx/width*100;if((homeStartPage===0&&dx>0)||(homeStartPage===max&&dx<0))offset*=.28;$("#appGrid").querySelectorAll("[data-home-page-panel]").forEach(el=>{const page=Number(el.dataset.homePagePanel);el.style.transform="translate3d("+((page-homeStartPage)*100+offset)+"%,0,0)";});}
-  function homeDragEnd(x,y){if(!homeDragging)return;const dx=x-homeTouchX,dy=y-homeTouchY;const width=$("#appGrid").clientWidth||1;$("#appGrid").querySelectorAll("[data-home-page-panel]").forEach(el=>el.style.transition="");if(Math.abs(dx)>Math.max(48,width*.18)&&Math.abs(dx)>Math.abs(dy)*1.15)setHomePage(homeStartPage+(dx<0?1:-1));else setHomePage(homeStartPage);homeDragging=false;homeTouchX=null;homeTouchY=null;}
-  homeScreen.addEventListener("touchstart",e=>{const t=e.touches[0];if(t)homeDragStart(t.clientX,t.clientY)},{passive:true});
-  homeScreen.addEventListener("touchmove",e=>{const t=e.touches[0];if(t)homeDragMove(t.clientX,t.clientY)},{passive:true});
-  homeScreen.addEventListener("touchend",e=>{const t=e.changedTouches[0];if(t)homeDragEnd(t.clientX,t.clientY)},{passive:true});
-  homeScreen.addEventListener("touchcancel",()=>{if(homeDragging)homeDragEnd(homeTouchX,homeTouchY)},{passive:true});
-  homeScreen.addEventListener("pointerdown",e=>{if(e.pointerType!=="mouse"||e.button!==0)return;homeDragStart(e.clientX,e.clientY)},{passive:true});
-  homeScreen.addEventListener("pointermove",e=>{if(homeDragging&&e.pointerType==="mouse")homeDragMove(e.clientX,e.clientY)},{passive:true});
-  homeScreen.addEventListener("pointerup",e=>{if(homeDragging&&e.pointerType==="mouse")homeDragEnd(e.clientX,e.clientY)},{passive:true});
+  function setHomePage(index,animate=true){
+    homePageIndex=Math.max(0,Math.min(homePages.length-1,index));
+    homePageTrack.style.transition=animate?"transform .38s cubic-bezier(.22,.75,.18,1)":"none";
+    homePageTrack.style.transform="translate3d("+(-homePageIndex*50)+"%,0,0)";
+    $("#homePageDots").querySelectorAll("button").forEach((el,i)=>el.classList.toggle("active",i===homePageIndex));
+  }
+  renderHomePages();setHomePage(0,false);
+  $("#homePageDots").addEventListener("click",e=>{const b=e.target.closest("[data-home-page]");if(b)setHomePage(Number(b.dataset.homePage));});
+  let homeTouchX=null,homeTouchY=null,homeStartPage=0,homeDragging=false,homeSwipeAxis=null;
+  function homeDragStart(x,y){homeTouchX=x;homeTouchY=y;homeStartPage=homePageIndex;homeDragging=true;homeSwipeAxis=null;homePageTrack.style.transition="none";}
+  function homeDragMove(x,y){
+    if(!homeDragging)return;
+    const dx=x-homeTouchX,dy=y-homeTouchY;
+    if(!homeSwipeAxis&&Math.max(Math.abs(dx),Math.abs(dy))>7)homeSwipeAxis=Math.abs(dx)>Math.abs(dy)*1.12?"x":"y";
+    if(homeSwipeAxis!=="x")return;
+    const max=homePages.length-1;
+    let offset=dx;
+    if((homeStartPage===0&&dx>0)||(homeStartPage===max&&dx<0))offset*=.28;
+    const width=homePageViewport.clientWidth||1;
+    homePageTrack.style.transform="translate3d("+(-homeStartPage*width+offset)+"px,0,0)";
+  }
+  function homeDragEnd(x,y){
+    if(!homeDragging)return;
+    const dx=x-homeTouchX,dy=y-homeTouchY,width=homePageViewport.clientWidth||1;
+    if(homeSwipeAxis==="x"&&Math.abs(dx)>Math.max(45,width*.18)&&Math.abs(dx)>Math.abs(dy)*1.12)setHomePage(homeStartPage+(dx<0?1:-1));
+    else setHomePage(homeStartPage);
+    homeDragging=false;homeTouchX=null;homeTouchY=null;homeSwipeAxis=null;
+  }
+  homePageViewport.addEventListener("touchstart",e=>{const t=e.touches[0];if(t)homeDragStart(t.clientX,t.clientY)},{passive:true});
+  homePageViewport.addEventListener("touchmove",e=>{const t=e.touches[0];if(t)homeDragMove(t.clientX,t.clientY)},{passive:true});
+  homePageViewport.addEventListener("touchend",e=>{const t=e.changedTouches[0];if(t)homeDragEnd(t.clientX,t.clientY)},{passive:true});
+  homePageViewport.addEventListener("touchcancel",()=>{if(homeDragging)homeDragEnd(homeTouchX,homeTouchY)},{passive:true});
+  homePageViewport.addEventListener("pointerdown",e=>{if(e.pointerType!=="mouse"||e.button!==0)return;homeDragStart(e.clientX,e.clientY)},{passive:true});
+  homePageViewport.addEventListener("pointermove",e=>{if(homeDragging&&e.pointerType==="mouse")homeDragMove(e.clientX,e.clientY)},{passive:true});
+  homePageViewport.addEventListener("pointerup",e=>{if(homeDragging&&e.pointerType==="mouse")homeDragEnd(e.clientX,e.clientY)},{passive:true});
+  homePageViewport.addEventListener("pointercancel",()=>{if(homeDragging)homeDragEnd(homeTouchX,homeTouchY)},{passive:true});
 
 
   $("#dock").innerHTML=dockIds.map(id=>iconWrap(apps.find(a=>a.id===id),true)).join("");
