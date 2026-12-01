@@ -811,7 +811,7 @@ async function generateMiniMaxVoice(text, apiConfig) {
   const apiKey = String(apiConfig && apiConfig.ttsApiKey || "").trim();
   const voiceId = String(apiConfig && apiConfig.ttsVoiceId || "").trim();
   if (!apiKey || !voiceId) throw new Error("請填入 MiniMax API Key 和音色 ID");
-  const baseUrl = String(apiConfig.ttsBaseUrl || "https://api.minimax.io").replace(/\\/+$/, "");
+  const baseUrl = String(apiConfig.ttsBaseUrl || "https://api.minimax.io").replace(/\/+$/, "");
   const response = await fetch(baseUrl + "/v1/t2a_v2", {
     method: "POST",
     headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
