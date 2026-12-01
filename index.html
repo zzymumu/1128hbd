@@ -75,7 +75,7 @@ button{border:0;cursor:pointer}
 .passcode-error.show{opacity:1}
 .passcode-cancel{position:absolute;bottom:48px;left:28px;color:white;background:transparent;font-size:14px}
 .passcode-delete{position:absolute;bottom:48px;right:28px;color:white;background:transparent;font-size:14px}
-.home-screen{position:absolute;inset:0;display:none;z-index:3;color:white}
+.home-screen{position:absolute;inset:0;display:none;z-index:3;color:white;touch-action:pan-y}
 .home-screen.visible{display:block;animation:homeReveal .38s cubic-bezier(.2,.7,.25,1) both}
 @keyframes homeReveal{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:scale(1)}}
 .home-wallpaper{position:absolute;inset:0;background:radial-gradient(ellipse at 14% 17%,#f2b99b 0,transparent 32%),radial-gradient(ellipse at 83% 36%,#9baad3 0,transparent 38%),radial-gradient(ellipse at 45% 95%,#273f65 0,transparent 48%),linear-gradient(150deg,#45506e 0%,#1c2b48 45%,#0c1526 100%)}
@@ -104,7 +104,7 @@ button{border:0;cursor:pointer}
 .home-calendar-days span.today{width:20px;height:20px;justify-self:center;align-self:center;border-radius:50%;background:#17191d;color:#fff;font-weight:700}
 .home-calendar-widget:active,.home-note-widget:active{transform:scale(.985)}
 
-.app-grid{position:absolute;top:334px;left:18px;right:18px;display:flex;overflow:hidden;touch-action:pan-y;column-gap:0}.app-grid-page{flex:0 0 100%;display:grid;grid-template-columns:repeat(4,1fr);align-content:start;column-gap:9px;row-gap:18px;transition:transform .22s ease}.app-grid-page .app-icon-wrap{min-height:86px}
+.app-grid{position:absolute;top:334px;left:18px;right:18px;display:flex;overflow:hidden;touch-action:pan-y;column-gap:0}.app-grid-page{flex:0 0 100%;width:100%;min-width:100%;display:grid;grid-template-columns:repeat(4,1fr);align-content:start;column-gap:9px;row-gap:18px;transition:transform .22s ease}.app-grid-page .app-icon-wrap{min-height:86px}
 .app-icon-wrap{appearance:none;-webkit-appearance:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-width:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:#fff;text-shadow:0 1px 4px #0006;cursor:pointer;outline:none}
 .app-icon{width:60px;height:60px;border-radius:16px;display:grid;place-items:center;box-shadow:0 3px 9px #0003;overflow:hidden;position:relative;background:transparent;flex:0 0 auto}
 .app-icon svg{width:100%;height:100%;display:block}
@@ -1150,9 +1150,15 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   function setHomePage(index){const count=Math.ceil(homeAppList.length/HOME_PAGE_SIZE);homePageIndex=Math.max(0,Math.min(count-1,index));$("#appGrid").querySelectorAll("[data-home-page-panel]").forEach(el=>{el.style.transform='translateX('+((Number(el.dataset.homePagePanel)-homePageIndex)*100)+'%)'});$("#homePageDots").querySelectorAll("button").forEach((el,i)=>el.classList.toggle("active",i===homePageIndex));}
   renderHomePages();
   $("#homePageDots").addEventListener("click",e=>{const b=e.target.closest("[data-home-page]");if(b)setHomePage(Number(b.dataset.homePage))});
-  let homeTouchX=null;
-  $("#appGrid").addEventListener("touchstart",e=>{homeTouchX=e.touches[0]?.clientX??null},{passive:true});
-  $("#appGrid").addEventListener("touchend",e=>{if(homeTouchX===null)return;const dx=e.changedTouches[0].clientX-homeTouchX;if(Math.abs(dx)>45)setHomePage(homePageIndex+(dx<0?1:-1));homeTouchX=null},{passive:true});
+  let homeTouchX=null,homeTouchY=null,homePointerId=null;
+  function beginHomeSwipe(x,y,id){homeTouchX=x;homeTouchY=y;homePointerId=id??null;}
+  function finishHomeSwipe(x,y,id){if(homeTouchX===null)return;if(homePointerId!==null&&id!==undefined&&id!==homePointerId)return;const dx=x-homeTouchX,dy=y-homeTouchY;if(Math.abs(dx)>42&&Math.abs(dx)>Math.abs(dy)*1.15){setHomePage(homePageIndex+(dx<0?1:-1));}homeTouchX=null;homeTouchY=null;homePointerId=null;}
+  homeScreen.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"&&e.button!==0)return;beginHomeSwipe(e.clientX,e.clientY,e.pointerId)},{passive:true});
+  homeScreen.addEventListener("pointerup",e=>finishHomeSwipe(e.clientX,e.clientY,e.pointerId),{passive:true});
+  homeScreen.addEventListener("pointercancel",()=>{homeTouchX=null;homeTouchY=null;homePointerId=null},{passive:true});
+  homeScreen.addEventListener("touchstart",e=>{const t=e.touches[0];if(t)beginHomeSwipe(t.clientX,t.clientY,null)},{passive:true});
+  homeScreen.addEventListener("touchend",e=>{const t=e.changedTouches[0];if(t)finishHomeSwipe(t.clientX,t.clientY,null)},{passive:true});
+  homeScreen.addEventListener("touchcancel",()=>{homeTouchX=null;homeTouchY=null;homePointerId=null},{passive:true});
 
   $("#dock").innerHTML=dockIds.map(id=>iconWrap(apps.find(a=>a.id===id),true)).join("");
   function showToast(message){toastEl.textContent=message;toastEl.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.classList.remove("show"),1800)}
