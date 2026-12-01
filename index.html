@@ -1602,12 +1602,16 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     }
     if(!savePlayerApiSettingsRecord(config))return;
     renderAISettings();
+    scheduleLineIncomingCall();
+    scheduleLineDailyNote();
     showToast("自己的 API 設定已儲存 ♡");
   }
   function clearPlayerApiSettings(){
     if(!window.confirm("要清除這台裝置儲存的 API Key 和模型設定嗎？聊天記錄與人設不會受到影響。"))return;
     try{localStorage.removeItem(PLAYER_API_STORAGE_KEY)}catch(_){}
     renderAISettings();
+    scheduleLineIncomingCall();
+    scheduleLineDailyNote();
     showToast("本機 API 設定已清除");
   }
 
@@ -3719,6 +3723,7 @@ function linePageHtml(){
   function scheduleLineIncomingCall(){
     clearTimeout(lineIncomingCallTimer);
     lineIncomingCallTimer=null;
+    if(!hasPlayerApiSettings())return;
     const settings=normalizeLineCallSettings(lineStore.callSettings);
     if(!settings.enabled||lineIncomingCallActive||lineCallActive||phoneCallMode==="incoming"||phoneCallMode==="active"||phoneCallMode==="outgoing")return;
     if(lineNoteSending){lineIncomingCallTimer=setTimeout(scheduleLineIncomingCall,10*60*1000);return;}
@@ -3782,6 +3787,7 @@ function linePageHtml(){
   function scheduleLineDailyNote(){
     clearTimeout(lineNoteTimer);
     lineNoteTimer=null;
+    if(!hasPlayerApiSettings())return;
     const settings=normalizeLineNoteSettings(lineStore.noteSettings);
     if(!settings.enabled||lineNoteSending)return;
     if(lineCallActive||lineIncomingCallActive||phoneCallMode==="incoming"||phoneCallMode==="active"||phoneCallMode==="outgoing"){
