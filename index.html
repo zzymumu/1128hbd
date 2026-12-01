@@ -993,6 +993,16 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
 .line-story-reset{padding:0 13px;background:#edf0f3;color:#5d6670}
 .line-story-note{padding:3px 4px;color:#929aa4;font-size:10px;line-height:1.65}
 .line-story-open{background:#f1f5fb;color:#355b83}
+.line-story-doc-intro,.line-story-doc-footnote{font-size:11px;line-height:1.65;color:#87919c;margin:0 0 10px}
+.line-story-doc-upload{display:flex;align-items:center;justify-content:center;min-height:42px;border:1px dashed #a9b9c8;border-radius:10px;background:#f6f9fc;color:#456b8d;font-size:12px;font-weight:700;cursor:pointer}
+.line-story-doc-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.line-story-doc-card{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #edf0f2;border-radius:10px;background:#fbfcfd}
+.line-story-doc-copy{flex:1;min-width:0}
+.line-story-doc-copy strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:#394552}
+.line-story-doc-copy small{display:block;margin-top:4px;font-size:9px;color:#929aa4}
+.line-story-doc-toggle{display:flex;align-items:center;gap:3px;font-size:10px;color:#6e7b87;white-space:nowrap}
+.line-story-doc-delete{padding:6px 8px;border-radius:7px;background:#f5eeee;color:#a05b5b;font-size:10px}
+.line-story-doc-empty{padding:12px;border-radius:9px;background:#f8fafb;color:#9aa3ac;font-size:11px;line-height:1.6;margin-top:10px}
 
 </style>
 </head>
@@ -2815,17 +2825,154 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     lineStore.memories=normalizeLineMemories(memories);
     return true;
   }
+  function openLineStoryDocumentsDB(){
+    if(!("indexedDB" in window))return Promise.reject(new Error("這個瀏覽器不支援文件本機儲存"));
+    if(lineStoryDocsDbPromise)return lineStoryDocsDbPromise;
+    lineStoryDocsDbPromise=new Promise((resolve,reject)=>{
+      const request=indexedDB.open(LINE_STORY_DOC_DB_NAME,1);
+      request.onupgradeneeded=()=>{
+        const db=request.result;
+        if(!db.objectStoreNames.contains("documents"))db.createObjectStore("documents",{keyPath:"id"});
+      };
+      request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>db.close();resolve(db)};
+      request.onerror=()=>reject(request.error||new Error("無法開啟文件儲存空間"));
+      request.onblocked=()=>reject(new Error("文件儲存空間忙碌中，請重新整理後再試"));
+    }).catch(error=>{lineStoryDocsDbPromise=null;throw error});
+    return lineStoryDocsDbPromise;
+  }
+  async function hydrateLineStoryDocuments(){
+    if(lineStoryDocumentsLoaded)return lineStoryDocuments;
+    if(lineStoryDocumentsLoading)return lineStoryDocumentsLoading;
+    lineStoryDocumentsLoading=(async()=>{
+      try{
+        const db=await openLineStoryDocumentsDB();
+        lineStoryDocuments=await new Promise((resolve,reject)=>{
+          const tx=db.transaction("documents","readonly"),request=tx.objectStore("documents").getAll();
+          request.onsuccess=()=>resolve(Array.isArray(request.result)?request.result:[]);
+          request.onerror=()=>reject(request.error||new Error("讀取文件失敗"));
+        });
+      }catch(error){
+        console.warn("Story documents unavailable:",error);
+        lineStoryDocuments=[];
+      }finally{
+        lineStoryDocumentsLoaded=true;
+        lineStoryDocumentsLoading=null;
+      }
+      return lineStoryDocuments;
+    })();
+    return lineStoryDocumentsLoading;
+  }
+  async function putLineStoryDocument(item){
+    const db=await openLineStoryDocumentsDB();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction("documents","readwrite");
+      tx.objectStore("documents").put(item);
+      tx.oncomplete=resolve;
+      tx.onerror=()=>reject(tx.error||new Error("文件儲存失敗"));
+      tx.onabort=()=>reject(tx.error||new Error("文件儲存中止"));
+    });
+  }
+  async function removeLineStoryDocument(id){
+    const db=await openLineStoryDocumentsDB();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction("documents","readwrite");
+      tx.objectStore("documents").delete(id);
+      tx.oncomplete=resolve;
+      tx.onerror=()=>reject(tx.error||new Error("文件刪除失敗"));
+    });
+  }
+  function lineStoryDocumentsHtml(){
+    const docs=lineStoryDocuments.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+    if(!docs.length)return '<div class="line-story-doc-empty">還沒有上傳文件。可以加入人物人設、世界觀、劇情大綱或模擬器規則。</div>';
+    return '<div class="line-story-doc-list">'+docs.map(item=>'<article class="line-story-doc-card"><div class="line-story-doc-copy"><strong>'+lineEscape(item.name||"設定文件")+'</strong><small>'+Number(item.charCount||String(item.text||"").length).toLocaleString("zh-TW")+' 字 · '+(item.enabled===false?"未納入 AI":"已納入 AI")+'</small></div><label class="line-story-doc-toggle"><input type="checkbox" data-line-doc-toggle="'+lineEscape(item.id)+'" '+(item.enabled===false?"":"checked")+'>納入</label><button type="button" class="line-story-doc-delete" data-line-doc-delete="'+lineEscape(item.id)+'">刪除</button></article>').join("")+'</div>';
+  }
+  async function loadExternalBrowserLibrary(src,globalName){
+    if(window[globalName])return window[globalName];
+    const promiseKey="__1128Library_"+globalName;
+    if(window[promiseKey])return window[promiseKey];
+    window[promiseKey]=new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      script.src=src;script.async=true;
+      script.onload=()=>window[globalName]?resolve(window[globalName]):reject(new Error("文件解析工具載入失敗"));
+      script.onerror=()=>reject(new Error("無法載入文件解析工具，請確認網路後再試"));
+      document.head.appendChild(script);
+    }).catch(error=>{delete window[promiseKey];throw error});
+    return window[promiseKey];
+  }
+  async function extractLineStoryDocumentText(file){
+    const extension=String(file.name||"").split(".").pop().toLowerCase();
+    if(["txt","md","markdown","json","csv"].includes(extension))return await file.text();
+    if(extension==="docx"){
+      const mammoth=await loadExternalBrowserLibrary("https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js","mammoth");
+      const result=await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});
+      return result.value||"";
+    }
+    if(extension==="pdf"){
+      const pdfjsLib=await loadExternalBrowserLibrary("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js","pdfjsLib");
+      pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+      const pages=[];
+      for(let pageNo=1;pageNo<=Math.min(pdf.numPages,80);pageNo++){
+        const page=await pdf.getPage(pageNo);
+        const content=await page.getTextContent();
+        pages.push(content.items.map(item=>item.str||"").join(" "));
+      }
+      return pages.join("\n\n");
+    }
+    throw new Error("目前支援 TXT、MD、JSON、CSV、PDF 和 DOCX 檔案");
+  }
+  async function handleLineStoryDocumentFiles(fileList){
+    const files=Array.from(fileList||[]);
+    if(!files.length)return;
+    await hydrateLineStoryDocuments();
+    if(lineStoryDocuments.length+files.length>8){showToast("最多可以保存 8 份設定文件，請先刪除不需要的文件");return}
+    for(const file of files){
+      try{
+        if(file.size>12*1024*1024)throw new Error("單份文件請小於 12 MB："+file.name);
+        showToast("正在讀取 "+file.name+"…");
+        let text=String(await extractLineStoryDocumentText(file)||"").replace(/\u0000/g,"").trim();
+        if(!text)throw new Error("沒有讀取到可用文字："+file.name);
+        if(text.length>25000)text=text.slice(0,25000)+"\n\n（文件內容較長，已截取前 25,000 字）";
+        const id="story-doc-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
+        const item={id,name:file.name||"設定文件",type:file.type||String(file.name||"").split(".").pop(),text,charCount:text.length,enabled:true,createdAt:Date.now()};
+        await putLineStoryDocument(item);
+        lineStoryDocuments.unshift(item);
+      }catch(error){showToast(error.message||"文件讀取失敗")}
+    }
+    renderLine();
+    showToast("文件已讀取並保存在這台裝置 ♡");
+  }
+  async function toggleLineStoryDocument(id,enabled){
+    await hydrateLineStoryDocuments();
+    const item=lineStoryDocuments.find(doc=>doc.id===id);
+    if(!item)return;
+    item.enabled=!!enabled;
+    try{await putLineStoryDocument(item);renderLine();showToast(enabled?"這份文件會納入 AI 設定":"這份文件已暫停納入 AI")}
+    catch(error){showToast(error.message||"文件設定更新失敗")}
+  }
+  async function deleteLineStoryDocument(id){
+    await hydrateLineStoryDocuments();
+    const item=lineStoryDocuments.find(doc=>doc.id===id);
+    if(!item||!window.confirm("確定刪除「"+item.name+"」嗎？"))return;
+    try{
+      await removeLineStoryDocument(id);
+      lineStoryDocuments=lineStoryDocuments.filter(doc=>doc.id!==id);
+      renderLine();
+      showToast("文件已從這台裝置刪除");
+    }catch(error){showToast(error.message||"文件刪除失敗")}
+  }
   function lineStorySettingsPage(){
     const settings=normalizeLineStorySettings(lineStore.storySettings);
     const optionList=(items,selected)=>items.map(item=>'<option value="'+lineEscape(item.id)+'" '+(item.id===selected?"selected":"")+'>'+lineEscape(item.label)+'</option>').join("");
     const identityKnown=LINE_STORY_IDENTITIES.includes(settings.playerIdentity);
     const identityValue=identityKnown?settings.playerIdentity:"自訂身份";
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">角色與劇情設定</span></div><div class="line-story-page"><div class="line-story-intro"><strong>這條故事，由妳決定。</strong><p>設定妳是誰、你們目前的關係，以及故事發生的世界。儲存後，怪獸的 LINE 文字聊天、VOOM 和語音互動都會依照新設定回應。</p><div class="line-story-current">目前關係：<strong>'+lineEscape(lineStoryRelationshipLabel(settings.relationship))+'</strong></div></div><form class="line-story-form" id="lineStorySettingsForm"> <section class="line-story-section"><div class="line-story-section-title">01 · 我的身份</div><label class="line-story-label" for="lineStoryPlayerName">妳希望他怎麼稱呼妳？</label><input class="line-story-input" id="lineStoryPlayerName" maxlength="40" value="'+lineEscape(settings.playerName)+'" placeholder="可以留空，讓他自然稱呼妳"><label class="line-story-label" for="lineStoryPronoun">第二人稱</label><select class="line-story-select" id="lineStoryPronoun"><option value="妳" '+(settings.playerPronoun==="妳"?"selected":"")+'>妳</option><option value="你" '+(settings.playerPronoun==="你"?"selected":"")+'>你</option><option value="TA" '+(settings.playerPronoun==="TA"?"selected":"")+'>避免性別化稱呼</option></select><label class="line-story-label" for="lineStoryIdentity">妳的身份</label><select class="line-story-select" id="lineStoryIdentity">'+LINE_STORY_IDENTITIES.map(item=>'<option value="'+lineEscape(item)+'" '+(identityValue===item?"selected":"")+'>'+lineEscape(item)+'</option>').join("")+'</select><label class="line-story-label" for="lineStoryIdentityCustom">自訂身份（選填）</label><input class="line-story-input" id="lineStoryIdentityCustom" maxlength="100" value="'+lineEscape(identityKnown?"":settings.playerIdentity)+'" placeholder="例如：唱片公司老闆的女兒、攝影師"><label class="line-story-label" for="lineStoryPlayerProfile">身份補充</label><textarea class="line-story-textarea" id="lineStoryPlayerProfile" maxlength="1200" placeholder="年齡、職業、性格、背景、你希望他知道的事……">'+lineEscape(settings.playerProfile)+'</textarea></section> <section class="line-story-section"><div class="line-story-section-title">02 · 怪獸的人設</div><label class="line-story-label" for="lineStoryMonsterPersona">妳想補充或調整他的性格嗎？</label><textarea class="line-story-textarea tall" id="lineStoryMonsterPersona" maxlength="1600" placeholder="例如：這條故事裡他比較慢熱，遇到感情問題不會逃避，但不太會直接說甜言蜜語。留空則沿用原本的溫尚翊人設卡。">'+lineEscape(settings.monsterPersona)+'</textarea></section> <section class="line-story-section"><div class="line-story-section-title">03 · 我們的關係</div><label class="line-story-label" for="lineStoryRelationship">目前關係</label><select class="line-story-select" id="lineStoryRelationship">'+optionList(LINE_STORY_RELATIONSHIPS,settings.relationship)+'</select><label class="line-story-label" for="lineStoryRelationshipCustom">自訂關係（選填）</label><input class="line-story-input" id="lineStoryRelationshipCustom" maxlength="240" value="'+lineEscape(settings.relationshipCustom)+'" placeholder="選擇自訂關係時，在這裡說明"><label class="line-story-label" for="lineStoryRelationshipHistory">關係歷史／分手原因／未解心結</label><textarea class="line-story-textarea tall" id="lineStoryRelationshipHistory" maxlength="1200" placeholder="例如：我們曾經交往五年，因為一次誤會分手，三年後在演唱會後台重逢……">'+lineEscape(settings.relationshipHistory)+'</textarea></section> <section class="line-story-section"><div class="line-story-section-title">04 · 故事世界</div><label class="line-story-label" for="lineStoryWorld">故事背景</label><select class="line-story-select" id="lineStoryWorld">'+optionList(LINE_STORY_WORLDS,settings.storyWorld)+'</select><label class="line-story-label" for="lineStoryWorldCustom">自訂世界（選填）</label><input class="line-story-input" id="lineStoryWorldCustom" maxlength="160" value="'+lineEscape(settings.storyWorldCustom)+'" placeholder="例如：平行時空的台北、架空音樂產業"><label class="line-story-label" for="lineStoryBackground">世界觀與共同背景</label><textarea class="line-story-textarea tall" id="lineStoryBackground" maxlength="1600" placeholder="時間、地點、人物背景、你們怎麼認識……">'+lineEscape(settings.storyBackground)+'</textarea></section> <section class="line-story-section"><div class="line-story-section-title">05 · 目前劇情</div><label class="line-story-label" for="lineStoryCurrentPlot">現在故事進行到哪裡？接下來想怎麼發展？</label><textarea class="line-story-textarea tall" id="lineStoryCurrentPlot" maxlength="1600" placeholder="例如：剛重逢不久，兩個人都還有心結；先從工作上的再次合作開始，不要太快復合。">'+lineEscape(settings.currentPlot)+'</textarea><label class="line-story-label" for="lineStoryTone">故事風格</label><select class="line-story-select" id="lineStoryTone">'+optionList(LINE_STORY_TONES,settings.tone)+'</select><label class="line-story-label" for="lineStoryToneCustom">自訂風格（選填）</label><input class="line-story-input" id="lineStoryToneCustom" maxlength="240" value="'+lineEscape(settings.toneCustom)+'" placeholder="例如：細膩、曖昧、帶一點黑色幽默"><label class="line-story-label" for="lineStoryOutputMode">互動方式</label><select class="line-story-select" id="lineStoryOutputMode"><option value="line" '+(settings.outputMode==="line"?"selected":"")+'>LINE 日常聊天（只傳訊息）</option><option value="story" '+(settings.outputMode==="story"?"selected":"")+'>沉浸式劇情（旁白＋動作＋對話）</option></select></section> <section class="line-story-section"><div class="line-story-section-title">06 · 其他界線與偏好</div><label class="line-story-label" for="lineStoryBoundaries">還有什麼一定要遵守？</label><textarea class="line-story-textarea" id="lineStoryBoundaries" maxlength="1000" placeholder="例如：不要 OOC；不要替我決定行動；不接受冷暴力；節奏慢一點……">'+lineEscape(settings.boundaries)+'</textarea></section> <div class="line-story-actions"><button class="line-story-save" type="submit">儲存並套用設定</button><button class="line-story-reset" type="button" data-line-action="reset-story-settings">恢復原本設定</button></div><div class="line-story-note">設定只會影響之後新生成的回覆，不會刪除或改寫舊聊天記錄。新設定會優先於舊故事中的身份和關係；預設仍保留原本的「戀愛中」版本。設定只作用於怪獸，不會改動瑪莎的人設。</div> </form></div>';
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">角色與劇情設定</span></div><div class="line-story-page"><div class="line-story-intro"><strong>這條故事，由妳決定。</strong><p>設定妳是誰、你們目前的關係，以及故事發生的世界。儲存後，怪獸的 LINE 文字聊天、VOOM 和語音互動都會依照新設定回應。</p><div class="line-story-current">目前關係：<strong>'+lineEscape(lineStoryRelationshipLabel(settings.relationship))+'</strong></div></div><form class="line-story-form" id="lineStorySettingsForm"> <section class="line-story-section"><div class="line-story-section-title">01 · 我的身份</div><label class="line-story-label" for="lineStoryPlayerName">妳希望他怎麼稱呼妳？</label><input class="line-story-input" id="lineStoryPlayerName" maxlength="40" value="'+lineEscape(settings.playerName)+'" placeholder="可以留空，讓他自然稱呼妳"><label class="line-story-label" for="lineStoryPronoun">第二人稱</label><select class="line-story-select" id="lineStoryPronoun"><option value="妳" '+(settings.playerPronoun==="妳"?"selected":"")+'>妳</option><option value="你" '+(settings.playerPronoun==="你"?"selected":"")+'>你</option><option value="TA" '+(settings.playerPronoun==="TA"?"selected":"")+'>避免性別化稱呼</option></select><label class="line-story-label" for="lineStoryIdentity">妳的身份</label><select class="line-story-select" id="lineStoryIdentity">'+LINE_STORY_IDENTITIES.map(item=>'<option value="'+lineEscape(item)+'" '+(identityValue===item?"selected":"")+'>'+lineEscape(item)+'</option>').join("")+'</select><label class="line-story-label" for="lineStoryIdentityCustom">自訂身份（選填）</label><input class="line-story-input" id="lineStoryIdentityCustom" maxlength="100" value="'+lineEscape(identityKnown?"":settings.playerIdentity)+'" placeholder="例如：唱片公司老闆的女兒、攝影師"><label class="line-story-label" for="lineStoryPlayerProfile">身份補充</label><textarea class="line-story-textarea" id="lineStoryPlayerProfile" maxlength="1200" placeholder="年齡、職業、性格、背景、你希望他知道的事……">'+lineEscape(settings.playerProfile)+'</textarea></section> <section class="line-story-section"><div class="line-story-section-title">02 · 怪獸的人設</div><label class="line-story-label" for="lineStoryMonsterPersona">妳想補充或調整他的性格嗎？</label><textarea class="line-story-textarea tall" id="lineStoryMonsterPersona" maxlength="1600" placeholder="例如：這條故事裡他比較慢熱，遇到感情問題不會逃避，但不太會直接說甜言蜜語。留空則沿用原本的溫尚翊人設卡。">'+lineEscape(settings.monsterPersona)+'</textarea></section> <section class="line-story-section"><div class="line-story-section-title">03 · 我們的關係</div><label class="line-story-label" for="lineStoryRelationship">目前關係</label><select class="line-story-select" id="lineStoryRelationship">'+optionList(LINE_STORY_RELATIONSHIPS,settings.relationship)+'</select><label class="line-story-label" for="lineStoryRelationshipCustom">自訂關係（選填）</label><input class="line-story-input" id="lineStoryRelationshipCustom" maxlength="240" value="'+lineEscape(settings.relationshipCustom)+'" placeholder="選擇自訂關係時，在這裡說明"><label class="line-story-label" for="lineStoryRelationshipHistory">關係歷史／分手原因／未解心結</label><textarea class="line-story-textarea tall" id="lineStoryRelationshipHistory" maxlength="1200" placeholder="例如：我們曾經交往五年，因為一次誤會分手，三年後在演唱會後台重逢……">'+lineEscape(settings.relationshipHistory)+'</textarea></section> <section class="line-story-section"><div class="line-story-section-title">04 · 故事世界</div><label class="line-story-label" for="lineStoryWorld">故事背景</label><select class="line-story-select" id="lineStoryWorld">'+optionList(LINE_STORY_WORLDS,settings.storyWorld)+'</select><label class="line-story-label" for="lineStoryWorldCustom">自訂世界（選填）</label><input class="line-story-input" id="lineStoryWorldCustom" maxlength="160" value="'+lineEscape(settings.storyWorldCustom)+'" placeholder="例如：平行時空的台北、架空音樂產業"><label class="line-story-label" for="lineStoryBackground">世界觀與共同背景</label><textarea class="line-story-textarea tall" id="lineStoryBackground" maxlength="1600" placeholder="時間、地點、人物背景、你們怎麼認識……">'+lineEscape(settings.storyBackground)+'</textarea></section> <section class="line-story-section"><div class="line-story-section-title">05 · 目前劇情</div><label class="line-story-label" for="lineStoryCurrentPlot">現在故事進行到哪裡？接下來想怎麼發展？</label><textarea class="line-story-textarea tall" id="lineStoryCurrentPlot" maxlength="1600" placeholder="例如：剛重逢不久，兩個人都還有心結；先從工作上的再次合作開始，不要太快復合。">'+lineEscape(settings.currentPlot)+'</textarea><label class="line-story-label" for="lineStoryTone">故事風格</label><select class="line-story-select" id="lineStoryTone">'+optionList(LINE_STORY_TONES,settings.tone)+'</select><label class="line-story-label" for="lineStoryToneCustom">自訂風格（選填）</label><input class="line-story-input" id="lineStoryToneCustom" maxlength="240" value="'+lineEscape(settings.toneCustom)+'" placeholder="例如：細膩、曖昧、帶一點黑色幽默"><label class="line-story-label" for="lineStoryOutputMode">互動方式</label><select class="line-story-select" id="lineStoryOutputMode"><option value="line" '+(settings.outputMode==="line"?"selected":"")+'>LINE 日常聊天（只傳訊息）</option><option value="story" '+(settings.outputMode==="story"?"selected":"")+'>沉浸式劇情（旁白＋動作＋對話）</option></select></section> <section class="line-story-section"><div class="line-story-section-title">06 · 其他界線與偏好</div><label class="line-story-label" for="lineStoryBoundaries">還有什麼一定要遵守？</label><textarea class="line-story-textarea" id="lineStoryBoundaries" maxlength="1000" placeholder="例如：不要 OOC；不要替我決定行動；不接受冷暴力；節奏慢一點……">'+lineEscape(settings.boundaries)+'</textarea></section> <section class="line-story-section"><div class="line-story-section-title">07 · 上傳自己的設定文件</div><p class="line-story-doc-intro">可以把自己寫好的模擬器說明、人設卡、世界觀、人物關係、劇情大綱或對話規則上傳進來。系統會讀取文件文字，作為 LINE 角色的參考資料。</p><label class="line-story-doc-upload" for="lineStoryDocumentInput">＋　選擇文件（可多選）</label><input id="lineStoryDocumentInput" type="file" accept=".txt,.md,.markdown,.json,.csv,.pdf,.docx" multiple hidden>'+lineStoryDocumentsHtml()+'<p class="line-story-doc-footnote">支援 TXT、MD、JSON、CSV、PDF、DOCX；每份最多 12 MB、最多 8 份。文件內容只在本機解析並保存在這台裝置的瀏覽器，不會上傳到網站檔案庫。聊天時會把已勾選的文字內容送入 AI 上下文。</p></section> <div class="line-story-actions"><button class="line-story-save" type="submit">儲存並套用設定</button><button class="line-story-reset" type="button" data-line-action="reset-story-settings">恢復原本設定</button></div><div class="line-story-note">設定只會影響之後新生成的回覆，不會刪除或改寫舊聊天記錄。新設定會優先於舊故事中的身份和關係；預設仍保留原本的「戀愛中」版本。設定只作用於怪獸，不會改動瑪莎的人設。</div> </form></div>';
   }
-  function openLineStorySettings(){
+  async function openLineStorySettings(){
     if(lineActiveCharacterId!=="monster"){showToast("角色與劇情設定目前只適用於怪獸");return}
     lineStorySettingsPreviousView=lineView;
     lineView="story-settings";
+    await hydrateLineStoryDocuments();
     renderLine();
   }
   function saveLineStorySettings(){
