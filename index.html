@@ -104,7 +104,7 @@ button{border:0;cursor:pointer}
 .home-calendar-days span.today{width:20px;height:20px;justify-self:center;align-self:center;border-radius:50%;background:#17191d;color:#fff;font-weight:700}
 .home-calendar-widget:active,.home-note-widget:active{transform:scale(.985)}
 
-.app-grid{position:absolute;top:334px;left:18px;right:18px;display:flex;overflow:hidden;touch-action:pan-y;column-gap:0}.app-grid-page{flex:0 0 100%;width:100%;min-width:100%;display:grid;grid-template-columns:repeat(4,1fr);align-content:start;column-gap:9px;row-gap:18px;transition:transform .22s ease}.app-grid-page .app-icon-wrap{min-height:86px}
+.app-grid{position:absolute;top:334px;left:18px;right:18px;bottom:142px;display:block;overflow:hidden;touch-action:pan-y}.app-grid-page{position:absolute;inset:0;width:100%;height:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:86px;align-content:start;column-gap:9px;row-gap:18px;transition:transform .22s ease;will-change:transform}.app-grid-page .app-icon-wrap{min-height:86px}
 .app-icon-wrap{appearance:none;-webkit-appearance:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-width:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:#fff;text-shadow:0 1px 4px #0006;cursor:pointer;outline:none}
 .app-icon{width:60px;height:60px;border-radius:16px;display:grid;place-items:center;box-shadow:0 3px 9px #0003;overflow:hidden;position:relative;background:transparent;flex:0 0 auto}
 .app-icon svg{width:100%;height:100%;display:block}
@@ -1144,10 +1144,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   const HOME_PAGE_SIZE=8;
   function renderHomePages(){
     const pages=[];for(let i=0;i<homeAppList.length;i+=HOME_PAGE_SIZE)pages.push(homeAppList.slice(i,i+HOME_PAGE_SIZE));
-    $("#appGrid").innerHTML=pages.map((items,index)=>'<div class="app-grid-page" data-home-page-panel="'+index+'" style="transform:translateX('+((index-homePageIndex)*100)+'%)">'+items.map(a=>iconWrap(a,false)).join("")+'</div>').join("");
+    $("#appGrid").innerHTML=pages.map((items,index)=>'<div class="app-grid-page" data-home-page-panel="'+index+'" style="transform:translate3d('+((index-homePageIndex)*100)+'%,0,0)">'+items.map(a=>iconWrap(a,false)).join("")+'</div>').join("");
     $("#homePageDots").innerHTML=pages.map((_,i)=>'<button type="button" data-home-page="'+i+'" aria-label="第'+(i+1)+'頁" class="'+(i===homePageIndex?'active':'')+'"></button>').join("");
   }
-  function setHomePage(index){const count=Math.ceil(homeAppList.length/HOME_PAGE_SIZE);homePageIndex=Math.max(0,Math.min(count-1,index));$("#appGrid").querySelectorAll("[data-home-page-panel]").forEach(el=>{el.style.transform='translateX('+((Number(el.dataset.homePagePanel)-homePageIndex)*100)+'%)'});$("#homePageDots").querySelectorAll("button").forEach((el,i)=>el.classList.toggle("active",i===homePageIndex));const widgets=$("#homeWidgets");if(widgets)widgets.style.display=homePageIndex===0?"":"none";}
+  function setHomePage(index){const count=Math.ceil(homeAppList.length/HOME_PAGE_SIZE);homePageIndex=Math.max(0,Math.min(count-1,index));$("#appGrid").querySelectorAll("[data-home-page-panel]").forEach(el=>{el.style.transform='translate3d('+((Number(el.dataset.homePagePanel)-homePageIndex)*100)+'%,0,0)'});$("#homePageDots").querySelectorAll("button").forEach((el,i)=>el.classList.toggle("active",i===homePageIndex));const widgets=$("#homeWidgets");if(widgets)widgets.style.display=homePageIndex===0?"":"none";}
   renderHomePages();
   setHomePage(homePageIndex);
   $("#homePageDots").addEventListener("click",e=>{const b=e.target.closest("[data-home-page]");if(b)setHomePage(Number(b.dataset.homePage))});
