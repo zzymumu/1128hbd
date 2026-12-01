@@ -77,9 +77,8 @@ button{border:0;cursor:pointer}
 .passcode-delete{position:absolute;bottom:48px;right:28px;color:white;background:transparent;font-size:14px}
 .home-screen{position:absolute;inset:0;display:none;z-index:3;color:white;touch-action:pan-y}
 .home-page-viewport{position:absolute;inset:0 0 132px;overflow:hidden;touch-action:pan-y;z-index:1}
-.home-page-track{height:100%;display:flex;width:200%;transform:translate3d(0,0,0);will-change:transform}
-.home-page-panel{position:relative;flex:0 0 50%;width:50%;height:100%;overflow:hidden}
-.home-page-panel .home-wallpaper{position:absolute;inset:0}
+.home-page-track{height:100%;display:flex;width:200%;transform:translate3d(0,0,0);will-change:transform;position:relative;background-image:url("/1128hbd/assets/wallpapers/monster-default.jpg");background-size:50% 100%;background-position:left top;background-repeat:repeat-x}.home-page-track:before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#00000008 0%,#00000000 38%,#02061138 100%);z-index:0}.home-page-panel>*{z-index:1}
+.home-page-panel{position:relative;flex:0 0 50%;width:50%;height:100%;overflow:hidden;z-index:1}
 .home-page-panel .app-grid{position:absolute;left:18px;right:18px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:86px;align-content:start;justify-items:center;column-gap:9px;row-gap:18px;overflow:visible;padding:0;margin:0}.home-page-panel .app-grid{top:334px;bottom:0}.home-page-panel .app-grid-second{top:72px;bottom:0}.home-page-panel .app-grid .app-icon-wrap{width:100%;min-height:86px}.home-page-panel .home-widgets{top:58px}
 .home-page-panel .app-grid{top:334px;bottom:0}
 .home-page-panel .app-grid-second{top:72px;bottom:0}
@@ -365,10 +364,10 @@ button{border:0;cursor:pointer}
 
 
 /* Birthday wallpaper: one shared image for lock screen and home screen */
-.wallpaper,.home-wallpaper{background-image:url("/1128hbd/assets/wallpapers/monster-default.jpg");background-size:cover;background-position:center;background-repeat:no-repeat}
+.wallpaper{background-image:url("/1128hbd/assets/wallpapers/monster-default.jpg");background-size:cover;background-position:center;background-repeat:no-repeat}
 .wallpaper:before{display:none}
 .wallpaper:after{background:linear-gradient(180deg,#00000008 0%,#00000000 38%,#02061155 100%)}
-.home-wallpaper:after{background:linear-gradient(180deg,#00000008 0%,#00000000 38%,#02061138 100%);backdrop-filter:saturate(1.05)}
+.home-page-track:before{backdrop-filter:saturate(1.05)}
 .line-root{display:flex;flex-direction:column;flex:1;min-height:0;background:#fff}
 .line-root>.line-top{flex:0 0 54px}
 .line-home-section{padding:0 18px 18px}
@@ -1069,13 +1068,11 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         <div class="home-page-viewport" id="homePageViewport">
           <div class="home-page-track" id="homePageTrack">
             <div class="home-page-panel" data-home-panel="0">
-              <div class="home-wallpaper"></div>
               <div class="home-widgets" id="homeWidgets" aria-label="桌面小工具"></div>
               <div class="app-grid" id="appGrid"></div>
               <div class="page-dots" id="homePageDots" aria-label="桌面頁面"></div>
             </div>
             <div class="home-page-panel" data-home-panel="1">
-              <div class="home-wallpaper"></div>
               <div class="app-grid app-grid-second" id="appGridSecond"></div>
             </div>
           </div>
@@ -4914,7 +4911,7 @@ function linePageHtml(){
     }catch(error){console.warn("IndexedDB wallpaper delete skipped:",error)}
     try{localStorage.removeItem("1128hbd-wallpaper-"+target)}catch(error){console.warn("Local wallpaper delete skipped:",error)}
   }
-  function wallpaperElement(target){return document.querySelector(target==="lock"?".wallpaper":".home-wallpaper")}
+  function wallpaperElement(target){return document.querySelector(target==="lock"?".wallpaper":".home-page-track")}
   function applyWallpaperBlob(target,blob){
     const element=wallpaperElement(target);
     if(!element)return;
@@ -4922,9 +4919,9 @@ function linePageHtml(){
     if(wallpaperObjectUrls[target])URL.revokeObjectURL(wallpaperObjectUrls[target]);
     wallpaperObjectUrls[target]=url;
     element.style.backgroundImage='url("'+url+'")';
-    element.style.backgroundSize="cover";
-    element.style.backgroundPosition="center center";
-    element.style.backgroundRepeat="no-repeat";
+    element.style.backgroundSize=target==="home"?"50% 100%":"cover";
+    element.style.backgroundPosition=target==="home"?"left top":"center center";
+    element.style.backgroundRepeat=target==="home"?"repeat-x":"no-repeat";
     if(!activeApp&&!phoneCallMode&&((target==="home"&&homeScreen.classList.contains("visible"))||(target==="lock"&&!homeScreen.classList.contains("visible"))))updateStatusForWallpaper(target);
   }
   async function restoreSavedWallpapers(){
