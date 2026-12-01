@@ -971,6 +971,29 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   .dock{bottom:calc(18px + env(safe-area-inset-bottom))}
   .page-dots{bottom:calc(108px + env(safe-area-inset-bottom))}
 }
+
+.line-story-page{flex:1;min-height:0;overflow:auto;background:#f6f7f8;padding:15px 14px 30px}
+.line-story-intro{padding:17px 16px;border-radius:15px;background:linear-gradient(135deg,#fff,#f3f6fb);border:1px solid #e8edf3;margin-bottom:13px}
+.line-story-intro>strong{display:block;font-size:16px;color:#26313b}
+.line-story-intro p{margin:7px 0 0;color:#77818d;font-size:12px;line-height:1.65}
+.line-story-current{margin-top:12px;padding:9px 11px;border-radius:9px;background:#f0f4fa;color:#657487;font-size:11px}
+.line-story-current strong{color:#34577d}
+.line-story-form{display:flex;flex-direction:column;gap:11px}
+.line-story-section{padding:15px;background:#fff;border:1px solid #edf0f1;border-radius:14px;box-shadow:0 2px 8px #20232908}
+.line-story-section-title{font-size:13px;font-weight:750;color:#394552;margin-bottom:11px}
+.line-story-label{display:block;margin:10px 0 6px;font-size:12px;color:#65717e;font-weight:650}
+.line-story-input,.line-story-select,.line-story-textarea{display:block;width:100%;border:1px solid #e0e5eb;border-radius:9px;background:#fbfcfe;color:#26313b;font-size:13px;outline:none}
+.line-story-input,.line-story-select{height:41px;padding:0 11px}
+.line-story-textarea{min-height:76px;resize:vertical;padding:10px 11px;line-height:1.6}
+.line-story-textarea.tall{min-height:112px}
+.line-story-input:focus,.line-story-select:focus,.line-story-textarea:focus{border-color:#6e9ac7;box-shadow:0 0 0 2px #6e9ac71c}
+.line-story-actions{display:flex;gap:9px}
+.line-story-save,.line-story-reset{height:43px;border-radius:10px;font-size:13px;font-weight:700}
+.line-story-save{flex:1;background:#06c755;color:#fff}
+.line-story-reset{padding:0 13px;background:#edf0f3;color:#5d6670}
+.line-story-note{padding:3px 4px;color:#929aa4;font-size:10px;line-height:1.65}
+.line-story-open{background:#f1f5fb;color:#355b83}
+
 </style>
 </head>
 <body>
@@ -1457,13 +1480,29 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     {id:"masa",name:"瑪莎",nickname:"瑪莎",avatar:"/1128hbd/assets/avatars/masa.png.jpg",initial:"莎",color:"#d9d4b5"}
   ];
   const LINE_MEMORY_CATEGORIES=[{id:"profile",label:"個人資訊"},{id:"relationship",label:"戀愛關係"},{id:"preference",label:"喜好與習慣"},{id:"shared",label:"共同經歷"}];
+  const LINE_STORY_RELATIONSHIPS=[
+    {id:"strangers",label:"陌生人"},{id:"acquaintances",label:"認識但不熟"},{id:"friends",label:"普通朋友"},
+    {id:"close_friends",label:"非常要好的朋友"},{id:"childhood_friends",label:"青梅竹馬"},
+    {id:"crush",label:"暗戀／單向好感"},{id:"ambiguous",label:"曖昧中"},{id:"dating",label:"戀愛中"},
+    {id:"long_term",label:"穩定交往多年"},{id:"conflict",label:"戀愛中／冷戰"},{id:"exes",label:"已分手的前任"},
+    {id:"reunion",label:"破鏡重圓／重新靠近"},{id:"married",label:"夫妻／已婚"},{id:"custom",label:"自訂關係"}
+  ];
+  const LINE_STORY_WORLDS=[
+    {id:"modern",label:"現代平行世界"},{id:"campus",label:"校園／學生生活"},{id:"entertainment",label:"娛樂圈／音樂產業"},
+    {id:"workplace",label:"職場／工作場合"},{id:"1990s",label:"1990 年代背景"},{id:"fantasy",label:"架空／奇幻世界"},{id:"custom",label:"自訂世界"}
+  ];
+  const LINE_STORY_TONES=[
+    {id:"natural",label:"自然生活化"},{id:"slow_burn",label:"慢熱曖昧"},{id:"sweet",label:"甜蜜親近"},
+    {id:"dramatic",label:"戲劇張力"},{id:"comedy",label:"輕鬆幽默"},{id:"realistic",label:"寫實克制"},{id:"custom",label:"自訂風格"}
+  ];
+  const LINE_STORY_IDENTITIES=["普通大學生","音樂製作人","娛樂公司經紀人","記者／媒體工作者","演員","五月天歌迷","青梅竹馬","同事／工作夥伴","自訂身份"];
   const LINE_TIMELINE_TYPES=[{id:"anniversary",label:"紀念日",icon:"♡"},{id:"first",label:"第一次",icon:"✦"},{id:"trip",label:"一起出遊",icon:"⌁"},{id:"daily",label:"日常小事",icon:"☁"},{id:"photo",label:"共同相簿",icon:"▧"},{id:"song",label:"共同歌單",icon:"♫"}];
   let lineView="tabs",linePreviousTab="home",lineFriendProfilePreviousView="chat",lineSending=false,linePendingMessage=null;
   let lineCallActive=false,lineCallSending=false,lineCallStartedAt=0,lineCallTimer=null,lineCallDraft="",lineCallStatus="通話中",lineCallLastReply="",lineCallAudioData=null,lineCallAudio=null,lineCallAudioPlaying=false,lineCallAudioContext=null,lineCallAudioSource=null,lineCallAudioUnlockPromise=Promise.resolve(false),lineCallPlaybackId=0,lineCallTurnId=0,lineCallConversation=[];
   let lineIncomingCallActive=false,lineIncomingCallTimer=null,lineIncomingCallRingTimer=null,lineIncomingCallTestMode=false;
   let lineNoteTimer=null,lineNoteSending=false,lineNoteSettingsPreviousView="friend-profile";
   let lineActiveCharacterId="monster",lineHistoryDbPromise=null,lineHistoryLoaded=false,lineHistoryLoading=null,lineHistoryFallback=false,lineScrollPositions={},lineForceScrollBottom=false;
-  let lineMemoryPreviousView="friend-profile",lineMemoryEditingId=null,lineCallSettingsPreviousView="friend-profile",lineLifeStatusPreviousView="friend-profile";
+  let lineMemoryPreviousView="friend-profile",lineMemoryEditingId=null,lineCallSettingsPreviousView="friend-profile",lineLifeStatusPreviousView="friend-profile",lineStorySettingsPreviousView="friend-profile";
   const LINE_VOOM_DB_NAME="1128hbd-line-voom";
   let lineVoomDbPromise=null,lineVoomLoaded=false,lineVoomLoading=null,lineVoomPosts=[];
   let lineVoomComposerOpen=false,lineVoomDraft="",lineVoomPendingImages=[],lineVoomPosting=false;
@@ -1780,6 +1819,43 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     }));
     return saved.concat(timeline,lineMonsterLifeContextForPrompt());
   }
+  function normalizeLineStorySettings(raw){
+    const value=raw&&typeof raw==="object"?raw:{};
+    const clean=(key,max)=>typeof value[key]==="string"?value[key].replace(/[\\u0000-\\u001f]/g," ").trim().slice(0,max):"";
+    const relationships=new Set(LINE_STORY_RELATIONSHIPS.map(item=>item.id));
+    const worlds=new Set(LINE_STORY_WORLDS.map(item=>item.id));
+    const tones=new Set(LINE_STORY_TONES.map(item=>item.id));
+    return {
+      playerName:clean("playerName",40),
+      playerPronoun:["妳","你","TA"].includes(value.playerPronoun)?value.playerPronoun:"妳",
+      playerIdentity:clean("playerIdentity",100),
+      playerProfile:clean("playerProfile",1200),
+      relationship:relationships.has(value.relationship)?value.relationship:"dating",
+      relationshipCustom:clean("relationshipCustom",240),
+      relationshipHistory:clean("relationshipHistory",1200),
+      storyWorld:worlds.has(value.storyWorld)?value.storyWorld:"modern",
+      storyWorldCustom:clean("storyWorldCustom",160),
+      storyBackground:clean("storyBackground",1600),
+      monsterPersona:clean("monsterPersona",1600),
+      currentPlot:clean("currentPlot",1600),
+      tone:tones.has(value.tone)?value.tone:"natural",
+      toneCustom:clean("toneCustom",240),
+      outputMode:value.outputMode==="story"?"story":"line",
+      boundaries:clean("boundaries",1000)
+    };
+  }
+  function lineStorySettingsForApi(){
+    return normalizeLineStorySettings(lineStore.storySettings);
+  }
+  function lineStoryRelationshipLabel(value){
+    const settings=normalizeLineStorySettings(lineStore.storySettings);
+    const selected=LINE_STORY_RELATIONSHIPS.find(item=>item.id===(value||settings.relationship));
+    return selected?.id==="custom"?(settings.relationshipCustom||"自訂關係"):selected?.label||"戀愛中";
+  }
+  function lineStorySettingsSummary(){
+    const settings=normalizeLineStorySettings(lineStore.storySettings);
+    return (settings.playerIdentity||"尚未設定身份")+" · "+lineStoryRelationshipLabel(settings.relationship);
+  }
   function normalizeLineCallSettings(raw){
     const value=raw&&typeof raw==="object"?raw:{};
     const validTime=input=>typeof input==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(input);
@@ -1829,7 +1905,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       chats:chats,
       memories:normalizeLineMemories(saved.memories),
       callSettings:normalizeLineCallSettings(saved.callSettings),
-      noteSettings:normalizeLineNoteSettings(saved.noteSettings)
+      noteSettings:normalizeLineNoteSettings(saved.noteSettings),
+      storySettings:normalizeLineStorySettings(saved.storySettings)
     };
   }
   let lineStore=loadLineStore();
@@ -1883,7 +1960,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       if(lineHistoryFallback)chats[character.id].messages=state.messages||[];
     });
     try{
-      localStorage.setItem(LINE_STORAGE_KEY,JSON.stringify({avatar:lineStore.avatar||"",activeCharacterId:lineActiveCharacterId,chats:chats,memories:normalizeLineMemories(lineStore.memories),callSettings:normalizeLineCallSettings(lineStore.callSettings),noteSettings:normalizeLineNoteSettings(lineStore.noteSettings)}));
+      localStorage.setItem(LINE_STORAGE_KEY,JSON.stringify({avatar:lineStore.avatar||"",activeCharacterId:lineActiveCharacterId,chats:chats,memories:normalizeLineMemories(lineStore.memories),callSettings:normalizeLineCallSettings(lineStore.callSettings),noteSettings:normalizeLineNoteSettings(lineStore.noteSettings),storySettings:normalizeLineStorySettings(lineStore.storySettings)}));
       return true;
     }catch(error){showToast("LINE 設定儲存空間不足");return false}
   }
@@ -2737,6 +2814,60 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     lineStore.memories=normalizeLineMemories(memories);
     return true;
   }
+  function lineStorySettingsPage(){
+    const settings=normalizeLineStorySettings(lineStore.storySettings);
+    const optionList=(items,selected)=>items.map(item=>'<option value="'+lineEscape(item.id)+'" '+(item.id===selected?"selected":"")+'>'+lineEscape(item.label)+'</option>').join("");
+    const identityKnown=LINE_STORY_IDENTITIES.includes(settings.playerIdentity);
+    const identityValue=identityKnown?settings.playerIdentity:"自訂身份";
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">角色與劇情設定</span></div><div class="line-story-page"><div class="line-story-intro"><strong>這條故事，由妳決定。</strong><p>設定妳是誰、你們目前的關係，以及故事發生的世界。儲存後，怪獸的 LINE 文字聊天、VOOM 和語音互動都會依照新設定回應。</p><div class="line-story-current">目前關係：<strong>'+lineEscape(lineStoryRelationshipLabel(settings.relationship))+'</strong></div></div><form class="line-story-form" id="lineStorySettingsForm">
+      <section class="line-story-section"><div class="line-story-section-title">01 · 我的身份</div><label class="line-story-label" for="lineStoryPlayerName">妳希望他怎麼稱呼妳？</label><input class="line-story-input" id="lineStoryPlayerName" maxlength="40" value="'+lineEscape(settings.playerName)+'" placeholder="可以留空，讓他自然稱呼妳"><label class="line-story-label" for="lineStoryPronoun">第二人稱</label><select class="line-story-select" id="lineStoryPronoun"><option value="妳" '+(settings.playerPronoun==="妳"?"selected":"")+'>妳</option><option value="你" '+(settings.playerPronoun==="你"?"selected":"")+'>你</option><option value="TA" '+(settings.playerPronoun==="TA"?"selected":"")+'>避免性別化稱呼</option></select><label class="line-story-label" for="lineStoryIdentity">妳的身份</label><select class="line-story-select" id="lineStoryIdentity">'+LINE_STORY_IDENTITIES.map(item=>'<option value="'+lineEscape(item)+'" '+(identityValue===item?"selected":"")+'>'+lineEscape(item)+'</option>').join("")+'</select><label class="line-story-label" for="lineStoryIdentityCustom">自訂身份（選填）</label><input class="line-story-input" id="lineStoryIdentityCustom" maxlength="100" value="'+lineEscape(identityKnown?"":settings.playerIdentity)+'" placeholder="例如：唱片公司老闆的女兒、攝影師"><label class="line-story-label" for="lineStoryPlayerProfile">身份補充</label><textarea class="line-story-textarea" id="lineStoryPlayerProfile" maxlength="1200" placeholder="年齡、職業、性格、背景、你希望他知道的事……">'+lineEscape(settings.playerProfile)+'</textarea></section>
+      <section class="line-story-section"><div class="line-story-section-title">02 · 怪獸的人設</div><label class="line-story-label" for="lineStoryMonsterPersona">妳想補充或調整他的性格嗎？</label><textarea class="line-story-textarea tall" id="lineStoryMonsterPersona" maxlength="1600" placeholder="例如：這條故事裡他比較慢熱，遇到感情問題不會逃避，但不太會直接說甜言蜜語。留空則沿用原本的溫尚翊人設卡。">'+lineEscape(settings.monsterPersona)+'</textarea></section>
+      <section class="line-story-section"><div class="line-story-section-title">03 · 我們的關係</div><label class="line-story-label" for="lineStoryRelationship">目前關係</label><select class="line-story-select" id="lineStoryRelationship">'+optionList(LINE_STORY_RELATIONSHIPS,settings.relationship)+'</select><label class="line-story-label" for="lineStoryRelationshipCustom">自訂關係（選填）</label><input class="line-story-input" id="lineStoryRelationshipCustom" maxlength="240" value="'+lineEscape(settings.relationshipCustom)+'" placeholder="選擇自訂關係時，在這裡說明"><label class="line-story-label" for="lineStoryRelationshipHistory">關係歷史／分手原因／未解心結</label><textarea class="line-story-textarea tall" id="lineStoryRelationshipHistory" maxlength="1200" placeholder="例如：我們曾經交往五年，因為一次誤會分手，三年後在演唱會後台重逢……">'+lineEscape(settings.relationshipHistory)+'</textarea></section>
+      <section class="line-story-section"><div class="line-story-section-title">04 · 故事世界</div><label class="line-story-label" for="lineStoryWorld">故事背景</label><select class="line-story-select" id="lineStoryWorld">'+optionList(LINE_STORY_WORLDS,settings.storyWorld)+'</select><label class="line-story-label" for="lineStoryWorldCustom">自訂世界（選填）</label><input class="line-story-input" id="lineStoryWorldCustom" maxlength="160" value="'+lineEscape(settings.storyWorldCustom)+'" placeholder="例如：平行時空的台北、架空音樂產業"><label class="line-story-label" for="lineStoryBackground">世界觀與共同背景</label><textarea class="line-story-textarea tall" id="lineStoryBackground" maxlength="1600" placeholder="時間、地點、人物背景、你們怎麼認識……">'+lineEscape(settings.storyBackground)+'</textarea></section>
+      <section class="line-story-section"><div class="line-story-section-title">05 · 目前劇情</div><label class="line-story-label" for="lineStoryCurrentPlot">現在故事進行到哪裡？接下來想怎麼發展？</label><textarea class="line-story-textarea tall" id="lineStoryCurrentPlot" maxlength="1600" placeholder="例如：剛重逢不久，兩個人都還有心結；先從工作上的再次合作開始，不要太快復合。">'+lineEscape(settings.currentPlot)+'</textarea><label class="line-story-label" for="lineStoryTone">故事風格</label><select class="line-story-select" id="lineStoryTone">'+optionList(LINE_STORY_TONES,settings.tone)+'</select><label class="line-story-label" for="lineStoryToneCustom">自訂風格（選填）</label><input class="line-story-input" id="lineStoryToneCustom" maxlength="240" value="'+lineEscape(settings.toneCustom)+'" placeholder="例如：細膩、曖昧、帶一點黑色幽默"><label class="line-story-label" for="lineStoryOutputMode">互動方式</label><select class="line-story-select" id="lineStoryOutputMode"><option value="line" '+(settings.outputMode==="line"?"selected":"")+'>LINE 日常聊天（只傳訊息）</option><option value="story" '+(settings.outputMode==="story"?"selected":"")+'>沉浸式劇情（旁白＋動作＋對話）</option></select></section>
+      <section class="line-story-section"><div class="line-story-section-title">06 · 其他界線與偏好</div><label class="line-story-label" for="lineStoryBoundaries">還有什麼一定要遵守？</label><textarea class="line-story-textarea" id="lineStoryBoundaries" maxlength="1000" placeholder="例如：不要 OOC；不要替我決定行動；不接受冷暴力；節奏慢一點……">'+lineEscape(settings.boundaries)+'</textarea></section>
+      <div class="line-story-actions"><button class="line-story-save" type="submit">儲存並套用設定</button><button class="line-story-reset" type="button" data-line-action="reset-story-settings">恢復原本設定</button></div><div class="line-story-note">設定只會影響之後新生成的回覆，不會刪除或改寫舊聊天記錄。新設定會優先於舊故事中的身份和關係；預設仍保留原本的「戀愛中」版本。設定只作用於怪獸，不會改動瑪莎的人設。</div>
+    </form></div>';
+  }
+  function openLineStorySettings(){
+    if(lineActiveCharacterId!=="monster"){showToast("角色與劇情設定目前只適用於怪獸");return}
+    lineStorySettingsPreviousView=lineView;
+    lineView="story-settings";
+    renderLine();
+  }
+  function saveLineStorySettings(){
+    const identityChoice=$("#lineStoryIdentity")?.value||"";
+    const identityCustom=String($("#lineStoryIdentityCustom")?.value||"").trim();
+    lineStore.storySettings=normalizeLineStorySettings({
+      playerName:$("#lineStoryPlayerName")?.value||"",
+      playerPronoun:$("#lineStoryPronoun")?.value||"妳",
+      playerIdentity:identityChoice==="自訂身份"?identityCustom:identityChoice,
+      playerProfile:$("#lineStoryPlayerProfile")?.value||"",
+      monsterPersona:$("#lineStoryMonsterPersona")?.value||"",
+      relationship:$("#lineStoryRelationship")?.value||"dating",
+      relationshipCustom:$("#lineStoryRelationshipCustom")?.value||"",
+      relationshipHistory:$("#lineStoryRelationshipHistory")?.value||"",
+      storyWorld:$("#lineStoryWorld")?.value||"modern",
+      storyWorldCustom:$("#lineStoryWorldCustom")?.value||"",
+      storyBackground:$("#lineStoryBackground")?.value||"",
+      currentPlot:$("#lineStoryCurrentPlot")?.value||"",
+      tone:$("#lineStoryTone")?.value||"natural",
+      toneCustom:$("#lineStoryToneCustom")?.value||"",
+      outputMode:$("#lineStoryOutputMode")?.value||"line",
+      boundaries:$("#lineStoryBoundaries")?.value||""
+    });
+    if(!saveLineMetadata()){showToast("設定暫時無法儲存，請確認手機儲存空間");return}
+    lineView="friend-profile";
+    renderLine();
+    showToast("角色與劇情設定已儲存，下一次回覆就會套用 ♡");
+  }
+  function resetLineStorySettings(){
+    if(!window.confirm("要恢復原本的 1128 設定嗎？這不會刪除聊天記錄。"))return;
+    lineStore.storySettings=normalizeLineStorySettings({});
+    saveLineMetadata();
+    renderLine();
+    showToast("已恢復原本的角色與劇情設定");
+  }
   function lineFriendProfilePage(){
     const character=getLineCharacter(lineActiveCharacterId);
     const avatarSrc=lineCharacterAvatarSrc(character.id);
@@ -2748,7 +2879,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       : "";
     const caption=character.id==="masa"?"你們是很好的朋友":"LINE 名稱："+character.name;
     const currentStatus=character.id==="monster"?lineMonsterCurrentStatus():null;
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero">'+avatar+avatarSettings+'<div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div>'+(character.id==="monster"?"":'<div class="line-profile-caption">'+lineEscape(caption)+'</div>')+'</div>'+(character.id==="monster"?'<button class="line-memory-open line-life-status-open" type="button" data-line-action="open-life-status"><span class="line-memory-open-icon">◷</span><span class="line-memory-open-copy"><strong>怪獸的生活狀態</strong><small>現在：'+lineEscape(currentStatus.title)+' · '+lineEscape(currentStatus.short)+'</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-timeline"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同紀念日</strong><small>把重要日子和小小回憶收進時間軸 · '+lineTimelineEvents.length+' 件</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-memories"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同記憶</strong><small>妳們之間重要的事 · '+normalizeLineMemories(lineStore.memories).length+' 條</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-album"><span class="line-memory-open-icon">▧</span><span class="line-memory-open-copy"><strong>共同相簿</strong><small>一起收藏照片 · 只有妳分享後怪獸才看得到</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-playlist"><span class="line-memory-open-icon">♫</span><span class="line-memory-open-copy"><strong>共同歌單</strong><small>一起分享喜歡的歌 · '+linePlaylistSongs.length+' 首收藏</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-call-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.79a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.89.34 1.83.58 2.79.7A2 2 0 0 1 22 16.92z"/></svg></span><span class="line-memory-open-copy"><strong>主動來電設定</strong><small>勿擾時間 · 來電頻率</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-note-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M14 3.5v4h4M8 12h8M8 16h8"/></svg></span><span class="line-memory-open-copy"><strong>每日小紙條</strong><small>偶爾分享生活 · 文字或語音</small></span><span class="line-memory-open-arrow">›</span></button>':"")+'<form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變對方的角色身份或聊天記憶。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero">'+avatar+avatarSettings+'<div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div>'+(character.id==="monster"?"":'<div class="line-profile-caption">'+lineEscape(caption)+'</div>')+'</div>'+(character.id==="monster"?'<button class="line-memory-open line-life-status-open" type="button" data-line-action="open-life-status"><span class="line-memory-open-icon">◷</span><span class="line-memory-open-copy"><strong>怪獸的生活狀態</strong><small>現在：'+lineEscape(currentStatus.title)+' · '+lineEscape(currentStatus.short)+'</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open line-story-open" type="button" data-line-action="open-story-settings"><span class="line-memory-open-icon">✎</span><span class="line-memory-open-copy"><strong>角色與劇情設定</strong><small>'+lineEscape(lineStorySettingsSummary())+'</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-timeline"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同紀念日</strong><small>把重要日子和小小回憶收進時間軸 · '+lineTimelineEvents.length+' 件</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-memories"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同記憶</strong><small>妳們之間重要的事 · '+normalizeLineMemories(lineStore.memories).length+' 條</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-album"><span class="line-memory-open-icon">▧</span><span class="line-memory-open-copy"><strong>共同相簿</strong><small>一起收藏照片 · 只有妳分享後怪獸才看得到</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-playlist"><span class="line-memory-open-icon">♫</span><span class="line-memory-open-copy"><strong>共同歌單</strong><small>一起分享喜歡的歌 · '+linePlaylistSongs.length+' 首收藏</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-call-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.79a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.89.34 1.83.58 2.79.7A2 2 0 0 1 22 16.92z"/></svg></span><span class="line-memory-open-copy"><strong>主動來電設定</strong><small>勿擾時間 · 來電頻率</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-note-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M14 3.5v4h4M8 12h8M8 16h8"/></svg></span><span class="line-memory-open-copy"><strong>每日小紙條</strong><small>偶爾分享生活 · 文字或語音</small></span><span class="line-memory-open-arrow">›</span></button>':"")+'<form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變對方的角色身份或聊天記憶。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
   }
   function lineMessageTime(value){
     return new Intl.DateTimeFormat("zh-TW",{hour:"numeric",minute:"2-digit",hourCycle:"h23"}).format(new Date(value||Date.now()));
@@ -2843,6 +2974,7 @@ function lineChatPage(){
 function linePageHtml(){
     if(lineView==="profile")return lineProfilePage();
     if(lineView==="friend-profile")return lineFriendProfilePage();
+    if(lineView==="story-settings")return lineStorySettingsPage();
     if(lineView==="memories")return lineMemoriesPage();
     if(lineView==="timeline")return lineTimelinePage();
     if(lineView==="life-status")return lineLifeStatusPage();
@@ -3023,6 +3155,7 @@ function linePageHtml(){
   }
   function backLinePage(){
     if(lineView==="chat"&&linePlaylistReturnOnBack){linePlaylistReturnOnBack=false;lineView="shared-playlist";renderLine();return}
+    if(lineView==="story-settings"){lineView=lineStorySettingsPreviousView||"friend-profile";renderLine();return}
     if(lineView==="memories"){lineMemoryEditingId=null;lineView=lineMemoryPreviousView||"friend-profile";renderLine();return}
     if(lineView==="timeline"){lineTimelineFormOpen=false;lineTimelineEditingId=null;lineView=lineTimelinePreviousView||"friend-profile";renderLine();return}
     if(lineView==="life-status"){lineView=lineLifeStatusPreviousView||"friend-profile";renderLine();return}
@@ -5467,6 +5600,8 @@ function mergeLineApiContent(first,next){
         if(name==="open-profile"){openLineProfile();return}
         if(name==="open-friend-profile"){openLineFriendProfile();return}
         if(name==="open-memories"){openLineMemories();return}
+        if(name==="open-story-settings"){openLineStorySettings();return}
+        if(name==="reset-story-settings"){resetLineStorySettings();return}
         if(name==="open-timeline"){openLineTimeline();return}
         if(name==="open-life-status"){openLineLifeStatus();return}
         if(name==="add-timeline-event"){openLineTimelineForm();return}
@@ -5529,6 +5664,7 @@ function mergeLineApiContent(first,next){
     if(e.target&&e.target.matches("[data-voom-comment-form]")){e.preventDefault();addLineVoomComment(e.target.dataset.postId,e.target);return}
     if(e.target&&e.target.id==="linePlaylistForm"){e.preventDefault();saveLinePlaylistSong();return}
     if(e.target&&e.target.id==="lineCallComposer"){e.preventDefault();sendLineCallMessage();return}
+    if(e.target&&e.target.id==="lineStorySettingsForm"){e.preventDefault();saveLineStorySettings();return}
     if(e.target&&e.target.id==="lineMemoryForm"){e.preventDefault();saveLineMemory();return}
     if(e.target&&e.target.id==="lineTimelineForm"){e.preventDefault();saveLineTimelineEvent();return}
     if(e.target&&e.target.id==="calendarEventForm"){e.preventDefault();saveCalendarEvent();return}
