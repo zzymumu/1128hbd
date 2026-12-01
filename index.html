@@ -1132,7 +1132,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     music:"assets/ios18-icons-hd/music.png"
   };
   function iconWrap(app,dock){
-    const artwork=rasterIcons[app.icon]
+    let artwork=rasterIcons[app.icon]
       ?'<img src="'+rasterIcons[app.icon]+'" alt="" draggable="false">'
       :iconSvg[app.icon];
     if(app.id==="instagram")artwork='<span style="font-size:35px;line-height:1">📸</span>';
