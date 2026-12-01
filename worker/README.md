@@ -1,36 +1,57 @@
 # 1128hbd LINE AI Worker
 
-This is the server-side chat endpoint for the 1128 birthday phone simulator.
+This is the server-side prompt and response adapter for the 1128 birthday phone simulator.
 
-## Character and model behavior
+## Player-owned AI API (BYOK)
 
-- The LINE character is a fictional boyfriend version of Wen Shangyi, not the real person.
-- Text-only turns use `deepseek-v4-pro` for natural Taiwanese Traditional Chinese chat.
-- Turns containing a player-sent photo use `deepseek-flash` vision so the character can respond to visible details.
-- Built-in stickers are passed as their meaning and label so the character can react naturally.
-- The endpoint accepts up to 50 player messages and up to 100 alternating chat-history messages.
+- Each player configures their own API provider, API key, model, and optional vision model in the simulator's iPhone **Settings → AI Model Settings**.
+- Supported providers: DeepSeek, OpenAI, and custom HTTPS OpenAI-compatible Chat Completions endpoints.
+- The Worker does not read or fall back to a maintainer-owned `DEEPSEEK_API_KEY`. A request without a valid player API configuration is rejected.
+- Player API credentials are sent to this Worker only with the request, used to call the selected provider, and are not written to Worker secrets, GitHub, or application storage. Do not add request-body logging.
+- Players store their configuration in their own browser. The simulator does not sync API keys between devices.
+- Image turns use the configured vision model when supplied; otherwise they use the player's selected chat model. The selected model must support image input.
+
+## Player-owned voice API
+
+- Text chat works without voice credentials.
+- A player who wants generated voice replies can optionally enter their own GuluGulu/FuwaFuwa TTS API key and voice ID in **AI Model Settings**.
+- The Worker does not use a maintainer-owned TTS key or voice ID. Voice generation is skipped when the player has not supplied both values.
+- Voice-list requests, when used, must include the player's own TTS API key.
+
+## Uploaded simulator documents
+
+- Players can upload TXT, Markdown, JSON, CSV, PDF, and DOCX files in **LINE → Friend Profile → Character & Story Settings**.
+- Files are parsed in the browser and their extracted text is stored in that player's IndexedDB. The original files are not uploaded to the Worker or stored in GitHub.
+- Only enabled document text is sent with a chat request as reference context. The Worker limits the combined extracted text to 36,000 characters and does not persist it.
+- Uploaded documents can contain character cards, relationship history, world-building, story outlines, and simulator rules. Current explicit player settings take precedence when there is a conflict.
+
+## Existing behavior
+
+- The Worker builds character prompts, applies story settings and memories, normalizes responses to Traditional Chinese, and preserves the existing chat, VOOM, call, and daily-note response formats.
 - Story progression, dates, affection values, and game saves stay outside the AI endpoint.
+- The endpoint accepts up to 50 player messages and up to 100 alternating chat-history messages.
 
-The photo album itself is stored in IndexedDB in each player's browser. A photo is sent to the AI service only when the player explicitly chooses it in LINE and confirms sending it; the album is not uploaded or synchronized to a server.
+## Deployment
 
-## One-time deployment setup
-
-1. Keep the existing Cloudflare Worker named `1128hbd-line-ai`.
-2. In that Worker, keep `DEEPSEEK_API_KEY` configured as a Cloudflare secret. Never put this key in the website or GitHub.
-3. Create a Cloudflare API token with permission to edit Workers Scripts for the account.
-4. In this GitHub repository, open **Settings → Secrets and variables → Actions** and add:
+1. Keep the Cloudflare Worker named `1128hbd-line-ai`.
+2. Create a Cloudflare API token with permission to edit Workers Scripts for the account.
+3. In this GitHub repository, open **Settings → Secrets and variables → Actions** and add:
    - `CLOUDFLARE_API_TOKEN`: the Cloudflare API token
    - `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID
-5. After that, changes to `worker/index.js` automatically deploy the Worker through **Deploy LINE AI Worker**. You can also run that workflow manually from the Actions tab.
+4. Changes to `worker/index.js` automatically deploy the Worker through **Deploy LINE AI Worker**. You can also run that workflow manually from the Actions tab.
 
-If those two GitHub secrets are not configured yet, the Worker deployment workflow safely skips deployment. The GitHub Pages website can still deploy independently.
+If those two GitHub secrets are not configured, the Worker deployment workflow safely skips deployment. The GitHub Pages website can still deploy independently.
 
 ## Health check
 
-After the Worker has been deployed, its health endpoint should return `ok: true`:
+After deployment, the health endpoint should return `ok: true`:
 
 `https://1128hbd-line-ai.332128272.workers.dev/health`
 
 The chat endpoint used by the website is:
 
 `https://1128hbd-line-ai.332128272.workers.dev/chat`
+
+The API connection test endpoint is:
+
+`https://1128hbd-line-ai.332128272.workers.dev/test-api`
