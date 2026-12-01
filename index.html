@@ -1151,6 +1151,37 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   #lockScreen .lock-time{font-size:clamp(76px,22vw,90px)}
 }
 
+
+/* Visible iOS 26-style lock clock: scoped only to the clock and lock note. */
+#lockScreen #lockTime.lock-time{
+  font-size:clamp(106px,28vw,122px)!important;
+  line-height:.92!important;
+  font-weight:200!important;
+  letter-spacing:-7px!important;
+  color:rgba(255,255,255,.7)!important;
+  background-image:linear-gradient(180deg,
+    rgba(255,255,255,.99) 0%,
+    rgba(255,255,255,.79) 22%,
+    rgba(255,255,255,.43) 49%,
+    rgba(255,255,255,.72) 74%,
+    rgba(255,255,255,.98) 100%)!important;
+  background-size:100% 100%!important;
+  -webkit-background-clip:text!important;
+  background-clip:text!important;
+  -webkit-text-fill-color:transparent!important;
+  -webkit-text-stroke:.85px rgba(255,255,255,.52)!important;
+  filter:drop-shadow(0 2px 1px rgba(255,255,255,.22))
+         drop-shadow(0 8px 18px rgba(0,0,0,.22))!important;
+  transform:scaleX(1.045);
+  transform-origin:center center;
+  text-shadow:none!important;
+}
+#lockScreen .lock-note{top:278px!important}
+@media(max-height:760px){
+  #lockScreen #lockTime.lock-time{font-size:clamp(90px,25vw,108px)!important}
+  #lockScreen .lock-note{top:238px!important}
+}
+
 </style>
 </head>
 <body>
