@@ -1506,6 +1506,111 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     {id:"dramatic",label:"戲劇張力"},{id:"comedy",label:"輕鬆幽默"},{id:"realistic",label:"寫實克制"},{id:"custom",label:"自訂風格"}
   ];
   const LINE_STORY_IDENTITIES=["普通大學生","音樂製作人","娛樂公司經紀人","記者／媒體工作者","演員","五月天歌迷","青梅竹馬","同事／工作夥伴","自訂身份"];
+  const PLAYER_API_STORAGE_KEY="1128hbd_player_api_v1";
+  const LINE_STORY_DOC_DB_NAME="1128hbd-story-documents";
+  let lineStoryDocsDbPromise=null,lineStoryDocumentsLoaded=false,lineStoryDocumentsLoading=null,lineStoryDocuments=[];
+  function normalizePlayerApiSettings(raw){
+    const value=raw&&typeof raw==="object"?raw:{};
+    const provider=["deepseek","openai","custom"].includes(value.provider)?value.provider:"deepseek";
+    const clean=(key,max)=>typeof value[key]==="string"?value[key].trim().slice(0,max):"";
+    return {
+      provider,
+      apiKey:clean("apiKey",512),
+      baseUrl:provider==="deepseek"?"https://api.deepseek.com":provider==="openai"?"https://api.openai.com/v1":clean("baseUrl",500),
+      model:clean("model",120)||(provider==="deepseek"?"deepseek-v4-pro":""),
+      visionModel:clean("visionModel",120),
+      ttsApiKey:clean("ttsApiKey",512),
+      ttsVoiceId:clean("ttsVoiceId",180)
+    };
+  }
+  function loadPlayerApiSettings(){
+    try{return normalizePlayerApiSettings(JSON.parse(localStorage.getItem(PLAYER_API_STORAGE_KEY)||"{}"))}
+    catch(_){return normalizePlayerApiSettings({})}
+  }
+  function hasPlayerApiSettings(){
+    const config=loadPlayerApiSettings();
+    return !!(config.provider&&config.apiKey&&config.model);
+  }
+  function savePlayerApiSettingsRecord(config){
+    try{
+      localStorage.setItem(PLAYER_API_STORAGE_KEY,JSON.stringify(normalizePlayerApiSettings(config)));
+      return true;
+    }catch(error){
+      showToast("API 設定無法儲存，請檢查這台裝置的瀏覽器儲存空間");
+      return false;
+    }
+  }
+  async function lineApiRequestContext(){
+    const apiConfig=loadPlayerApiSettings();
+    if(!apiConfig.apiKey||!apiConfig.model)throw new Error("請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key 和模型名稱");
+    await hydrateLineStoryDocuments();
+    const uploadedDocuments=[];
+    let total=0;
+    for(const item of lineStoryDocuments.filter(doc=>doc&&doc.enabled!==false)){
+      if(total>=36000)break;
+      const text=String(item.text||"").slice(0,Math.min(20000,36000-total));
+      if(!text.trim())continue;
+      uploadedDocuments.push({name:String(item.name||"玩家設定文件").slice(0,100),text});
+      total+=text.length;
+    }
+    return {apiConfig,uploadedDocuments};
+  }
+  function playerApiFormConfig(){
+    return normalizePlayerApiSettings({
+      provider:$("#playerApiProvider")?.value||"deepseek",
+      apiKey:$("#playerApiKey")?.value||"",
+      baseUrl:$("#playerApiBaseUrl")?.value||"",
+      model:$("#playerApiModel")?.value||"",
+      visionModel:$("#playerApiVisionModel")?.value||"",
+      ttsApiKey:$("#playerTtsApiKey")?.value||"",
+      ttsVoiceId:$("#playerTtsVoiceId")?.value||""
+    });
+  }
+  function renderAISettings(){
+    const config=loadPlayerApiSettings();
+    const configured=!!(config.apiKey&&config.model);
+    const body='<div class="line-story-page"><div class="line-story-intro"><strong>使用自己的 AI API</strong><p>每位玩家可以設定自己的模型與 API Key。聊天費用由玩家自己的服務商帳戶計算，不會使用網站管理者的模型 Key。</p><div class="line-story-current">目前狀態：<strong>'+(configured?"已設定自己的 API":"尚未設定 API")+'</strong></div></div><form class="line-story-form" id="playerApiForm"><section class="line-story-section"><div class="line-story-section-title">01 · 模型服務</div><label class="line-story-label" for="playerApiProvider">API 服務商</label><select class="line-story-select" id="playerApiProvider"><option value="deepseek" '+(config.provider==="deepseek"?"selected":"")+'>DeepSeek</option><option value="openai" '+(config.provider==="openai"?"selected":"")+'>OpenAI</option><option value="custom" '+(config.provider==="custom"?"selected":"")+'>自訂 OpenAI 相容接口</option></select><label class="line-story-label" for="playerApiBaseUrl">API Base URL（自訂服務商使用）</label><input class="line-story-input" id="playerApiBaseUrl" value="'+lineEscape(config.baseUrl)+'" placeholder="https://api.example.com/v1" '+(config.provider!=="custom"?"readonly":"")+'><label class="line-story-label" for="playerApiModel">模型名稱</label><input class="line-story-input" id="playerApiModel" maxlength="120" value="'+lineEscape(config.model)+'" placeholder="'+(config.provider==="deepseek"?"deepseek-v4-pro":"填寫服務商提供的模型 ID")+'" required><label class="line-story-label" for="playerApiVisionModel">圖片理解模型（選填）</label><input class="line-story-input" id="playerApiVisionModel" maxlength="120" value="'+lineEscape(config.visionModel)+'" placeholder="留空則沿用上面的模型"><label class="line-story-label" for="playerApiKey">API Key</label><div style="display:flex;gap:8px;align-items:center"><input class="line-story-input" style="flex:1;min-width:0" id="playerApiKey" type="password" autocomplete="off" value="'+lineEscape(config.apiKey)+'" placeholder="貼上自己的 API Key" required><button type="button" class="line-story-reset" data-ai-api-action="toggle-key">顯示</button></div></section><section class="line-story-section"><div class="line-story-section-title">02 · 自己的語音服務（選填）</div><label class="line-story-label" for="playerTtsApiKey">GuluGulu／FuwaFuwa 語音 API Key</label><input class="line-story-input" id="playerTtsApiKey" type="password" autocomplete="off" value="'+lineEscape(config.ttsApiKey)+'" placeholder="不使用語音可留空"><label class="line-story-label" for="playerTtsVoiceId">語音音色 ID</label><input class="line-story-input" id="playerTtsVoiceId" value="'+lineEscape(config.ttsVoiceId)+'" placeholder="填入自己帳戶中的 voice ID"><p class="line-story-note">語音 Key 和音色 ID 是獨立設定；不填寫時仍可正常使用文字聊天。</p></section><div class="line-story-actions"><button class="line-story-save" type="submit">儲存 API 設定</button><button class="line-story-reset" type="button" data-ai-api-action="test">測試連線</button></div><button type="button" class="line-story-reset" style="height:40px" data-ai-api-action="clear">清除本機 API 設定</button><div class="line-story-note">安全說明：API Key 只保存在這台裝置的瀏覽器本機；發送聊天時會透過 1128 的 Worker 暫時轉送到你選擇的服務商，不會寫入 GitHub 或保存為 Worker 設定。請使用可撤銷、可限額的專用 API Key。自訂接口需使用 HTTPS 和 OpenAI 相容的 Chat Completions 格式。圖片聊天需選擇支援視覺輸入的模型。</div></form></div>';
+    appWindow.innerHTML=appShell("AI 模型設定",body,'<button class="nav-action" data-ai-api-action="back">設定</button>');
+    $("#playerApiProvider")?.addEventListener("change",()=>{
+      const provider=$("#playerApiProvider").value;
+      const base=$("#playerApiBaseUrl"),model=$("#playerApiModel");
+      if(provider==="deepseek"){base.value="https://api.deepseek.com";base.readOnly=true;if(!model.value)model.value="deepseek-v4-pro"}
+      else if(provider==="openai"){base.value="https://api.openai.com/v1";base.readOnly=true}
+      else{base.value="";base.readOnly=false}
+    });
+  }
+  async function testPlayerApiConnection(){
+    const config=playerApiFormConfig();
+    if(!config.apiKey||!config.model){showToast("請先填入 API Key 和模型名稱");return}
+    if(config.provider==="custom"&&!config.baseUrl){showToast("請填入自訂 API Base URL");return}
+    const button=appWindow.querySelector('[data-ai-api-action="test"]');
+    if(button){button.disabled=true;button.textContent="測試中…"}
+    try{
+      const response=await fetch(LINE_API_URL.replace(/\/chat$/,"/test-api"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({apiConfig:config})});
+      let data={};try{data=await response.json()}catch(_){}
+      if(!response.ok)throw new Error(data.error||"API 連線失敗，請檢查設定");
+      showToast("連線成功！模型："+(data.model||config.model));
+    }catch(error){showToast(error.message||"API 連線失敗，請稍後再試")}
+    finally{if(button){button.disabled=false;button.textContent="測試連線"}}
+  }
+  function savePlayerApiSettings(){
+    const config=playerApiFormConfig();
+    if(!config.apiKey||!config.model){showToast("請填入 API Key 和模型名稱");return}
+    if(config.provider==="custom"){
+      try{const url=new URL(config.baseUrl);if(url.protocol!=="https:"||url.username||url.password)throw new Error()}
+      catch(_){showToast("自訂 API 地址必須是有效的 HTTPS URL");return}
+    }
+    if(!savePlayerApiSettingsRecord(config))return;
+    renderAISettings();
+    showToast("自己的 API 設定已儲存 ♡");
+  }
+  function clearPlayerApiSettings(){
+    if(!window.confirm("要清除這台裝置儲存的 API Key 和模型設定嗎？聊天記錄與人設不會受到影響。"))return;
+    try{localStorage.removeItem(PLAYER_API_STORAGE_KEY)}catch(_){}
+    renderAISettings();
+    showToast("本機 API 設定已清除");
+  }
+
   const LINE_TIMELINE_TYPES=[{id:"anniversary",label:"紀念日",icon:"♡"},{id:"first",label:"第一次",icon:"✦"},{id:"trip",label:"一起出遊",icon:"⌁"},{id:"daily",label:"日常小事",icon:"☁"},{id:"photo",label:"共同相簿",icon:"▧"},{id:"song",label:"共同歌單",icon:"♫"}];
   let lineView="tabs",linePreviousTab="home",lineFriendProfilePreviousView="chat",lineSending=false,linePendingMessage=null;
   let lineCallActive=false,lineCallSending=false,lineCallStartedAt=0,lineCallTimer=null,lineCallDraft="",lineCallStatus="通話中",lineCallLastReply="",lineCallAudioData=null,lineCallAudio=null,lineCallAudioPlaying=false,lineCallAudioContext=null,lineCallAudioSource=null,lineCallAudioUnlockPromise=Promise.resolve(false),lineCallPlaybackId=0,lineCallTurnId=0,lineCallConversation=[];
