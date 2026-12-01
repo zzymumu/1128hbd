@@ -1147,8 +1147,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     $("#appGrid").innerHTML=pages.map((items,index)=>'<div class="app-grid-page" data-home-page-panel="'+index+'" style="transform:translateX('+((index-homePageIndex)*100)+'%)">'+items.map(a=>iconWrap(a,false)).join("")+'</div>').join("");
     $("#homePageDots").innerHTML=pages.map((_,i)=>'<button type="button" data-home-page="'+i+'" aria-label="第'+(i+1)+'頁" class="'+(i===homePageIndex?'active':'')+'"></button>').join("");
   }
-  function setHomePage(index){const count=Math.ceil(homeAppList.length/HOME_PAGE_SIZE);homePageIndex=Math.max(0,Math.min(count-1,index));$("#appGrid").querySelectorAll("[data-home-page-panel]").forEach(el=>{el.style.transform='translateX('+((Number(el.dataset.homePagePanel)-homePageIndex)*100)+'%)'});$("#homePageDots").querySelectorAll("button").forEach((el,i)=>el.classList.toggle("active",i===homePageIndex));}
+  function setHomePage(index){const count=Math.ceil(homeAppList.length/HOME_PAGE_SIZE);homePageIndex=Math.max(0,Math.min(count-1,index));$("#appGrid").querySelectorAll("[data-home-page-panel]").forEach(el=>{el.style.transform='translateX('+((Number(el.dataset.homePagePanel)-homePageIndex)*100)+'%)'});$("#homePageDots").querySelectorAll("button").forEach((el,i)=>el.classList.toggle("active",i===homePageIndex));const widgets=$("#homeWidgets");if(widgets)widgets.style.display=homePageIndex===0?"":"none";}
   renderHomePages();
+  setHomePage(homePageIndex);
   $("#homePageDots").addEventListener("click",e=>{const b=e.target.closest("[data-home-page]");if(b)setHomePage(Number(b.dataset.homePage))});
   let homeTouchX=null,homeTouchY=null,homePointerId=null;
   function beginHomeSwipe(x,y,id){homeTouchX=x;homeTouchY=y;homePointerId=id??null;}
