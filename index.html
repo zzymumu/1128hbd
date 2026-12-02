@@ -5565,7 +5565,7 @@ function linePageHtml(){
     const source=lineGroupMessages.filter(message=>message&&message.deliveryStatus!=="failed"&&message.deliveryStatus!=="pending"&&message.deliveryStatus!=="sending").slice(-48);
     const lines=source.map(message=>{
       const speaker=message.role==="user"?"妳":lineGroupMemberDisplayName(message.speakerId);
-      const content=lineGroupPromptMessageText(message).replace(/\\s+/g," ").trim().slice(0,240);
+      const content=lineGroupPromptMessageText(message).replace(/\s+/g," ").trim().slice(0,240);
       return content?speaker+"："+content:"";
     }).filter(Boolean);
     return lines.join("\n").slice(-8000);
