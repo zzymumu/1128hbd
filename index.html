@@ -2733,7 +2733,7 @@ button.line-group-member-row{cursor:pointer}
   }
   let lineMessageActionPending=null;
   function lineMessageCanBeDeleted(message){
-    return !!message&&message.role==="user"&&!["failed","sending","pending"].includes(message.deliveryStatus);
+    return !!message&&message.role==="user"&&!lineSending&&!lineGroupSending&&!["failed","sending","pending"].includes(message.deliveryStatus);
   }
   function openLineMessageActionMenu(scope,index){
     if($("#lineMessageActionMenu"))return;
