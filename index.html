@@ -1325,6 +1325,11 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
 .line-group-message-row.theirs .line-group-message-content-row{justify-content:flex-start}
 .line-group-message-row.theirs .line-group-avatar-button{width:32px;height:32px;margin:0!important;flex:0 0 32px}
 .line-group-message-row.mine .line-group-message-avatar{display:block;margin:0!important;flex:0 0 32px}
+/* Incoming group messages keep the member avatar on the left, beside the bubble. */
+.line-group-message-row.theirs .line-group-message-stack{width:auto;max-width:calc(100% - 39px);flex:0 1 auto}
+.line-group-message-row.theirs .line-group-avatar-button{margin:15px 0 0!important;width:32px;height:32px;flex:0 0 32px}
+.line-group-message-row.theirs .line-group-message-bubble{max-width:100%}
+
 
 
 
@@ -4735,9 +4740,10 @@ function lineChatPage(){
         '<div class="line-group-message-meta">'+status+meta+'</div></div></div>';
     }
     const clickableAvatar='<button type="button" class="line-group-avatar-button" data-line-action="open-group-member-profile" data-member-id="'+lineEscape(message.speakerId)+'">'+avatar+'</button>';
-    return '<div class="line-group-message-row theirs"><div class="line-group-message-stack">'+
+    return '<div class="line-group-message-row theirs">'+clickableAvatar+
+      '<div class="line-group-message-stack">'+
       '<button type="button" class="line-group-sender line-group-sender-button" data-line-action="open-group-member-profile" data-member-id="'+lineEscape(message.speakerId)+'">'+lineEscape(lineGroupMemberName(message.speakerId))+'</button>'+
-      '<div class="line-group-message-content-row">'+bubble+clickableAvatar+'</div>'+
+      bubble+
       '<div class="line-group-message-meta">'+meta+'</div></div></div>';
   }
   function lineGroupChatPage(){
