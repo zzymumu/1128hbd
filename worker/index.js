@@ -545,7 +545,7 @@ function hasCompletedLineTransferClaim(value) {
 async function repairMissingLineTransferMarker(apiConfig, model, messages, originalReply) {
   const history = (Array.isArray(messages) ? messages.slice(-8) : []).map(item => {
     const content = Array.isArray(item.content)
-      ? item.content.filter(part => part && part.type === "text").map(part => String(part.text || "")).join("\\n")
+      ? item.content.filter(part => part && part.type === "text").map(part => String(part.text || "")).join("\n")
       : typeof item.content === "string" ? item.content : "";
     return { role: item.role === "assistant" ? "assistant" : "user", content: content.slice(-2400) };
   }).filter(item => item.content.trim());
