@@ -3086,7 +3086,7 @@ function lineParseTransferAmount(value){
   }
   let lineMessageActionPending=null;
   function lineMessageCanBeDeleted(message){
-    return !!message&&["user","assistant"].includes(message.role)&&!lineSending&&!lineGroupSending&&!["failed","sending","pending"].includes(message.deliveryStatus);
+    return !!message&&["user","assistant"].includes(message.role)&&!lineSending&&!lineGroupSending&&![ "sending","pending" ].includes(message.deliveryStatus);
   }
   function openLineMessageActionMenu(scope,index){
     if($("#lineMessageActionMenu"))return;
