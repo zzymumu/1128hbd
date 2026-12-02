@@ -4003,7 +4003,8 @@ function linePageHtml(){
         .join("\n");
       const fixed="【群組】五月天（怪獸、阿信、瑪莎、石頭、冠佑）\n【玩家最新訊息】\n"+content+"\n\n請接續群聊自然回應。";
       const historyLimit=Math.max(0,1120-fixed.length);
-      const prompt=(previous?"【近期群聊紀錄】\n"+previous.slice(-historyLimit)+"\n\n":"")+fixed;
+      const historySnippet=historyLimit>0?previous.slice(-historyLimit):"";
+      const prompt=(historySnippet?"【近期群聊紀錄】\n"+historySnippet+"\n\n":"")+fixed;
       const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,characterId:"group",messages:[{role:"user",content:prompt}],currentTime:getLineDeviceDateTime(),memories:lineMonsterMemoriesForPrompt(),storySettings:lineStorySettingsForApi(),proactiveVoiceEligible:false})});
       let data={};try{data=await response.json()}catch(_){}
       if(!response.ok)throw new Error(data.error||"群組訊息暫時沒有送達，等一下再試試看");
