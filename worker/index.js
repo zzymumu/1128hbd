@@ -1076,7 +1076,7 @@ export default {
       "- 回覆文字要像台灣 LINE 短訊息，簡短自然，符合該角色語氣；接受或婉拒都不要寫成客服通知。",
       "- 只輸出一個合法 JSON 物件，不要 Markdown、不要額外說明。格式：{\"friendRequest\":{\"speaker\":\"" + friendRequestTargetId + "\",\"accepted\":true,\"text\":\"好啊，之後也可以直接找我聊天\"}}。accepted 必須是 true 或 false。",
       "- 不要輸出 messages，不要替玩家發言，也不要讓其他團員代替目標成員回覆。"
-    ].join("\\n") : "";
+    ].join("\n") : "";
     const characterId = groupMode ? "group" : body.characterId === "masa" ? "masa" : "monster";
     const latestText = latestUserText(body.messages);
     const explicitVoiceRequest = characterId === "monster" && isExplicitVoiceRequest(latestText);
@@ -1110,7 +1110,7 @@ export default {
       "- 只自然回應最新一則 user 訊息；不要複述歷史格式、系統描述或任何內部上下文。"
     ].join("\n") : "";
     const systemPrompt = (groupMode
-      ? baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories) + (groupFriendRequestPrompt ? "\\n\\n" + groupFriendRequestPrompt : "")
+      ? baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories) + (groupFriendRequestPrompt ? "\n\n" + groupFriendRequestPrompt : "")
       : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : baseSystemPrompt) + uploadedDocumentsPrompt + TAIWAN_LANGUAGE_RULE;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 100) {
