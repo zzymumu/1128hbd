@@ -2068,7 +2068,7 @@ button.line-group-member-row{cursor:pointer}
   let lineSocialSession=loadLineSocialSession(),lineSocialProfile=lineSocialSession?.profile||null,lineSocialRecoveryCode="";
   let lineSocialFriends=[],lineSocialIncoming=[],lineSocialOutgoing=[],lineSocialConversations=[];
   let lineSocialActiveConversationId="",lineSocialMessages=[],lineSocialPollingTimer=null,lineSocialPollingBusy=false,lineSocialSending=false,lineSocialSelectedMembers=new Set();
-  let lineSocialFriendsLoaded=false,lineSocialConversationLoaded=false,lineSocialCurrentViewReturn="tabs",lineSocialAutoLoadAttempted=false;
+  let lineSocialFriendsLoaded=false,lineSocialConversationLoaded=false,lineSocialCurrentViewReturn="tabs",lineSocialAutoLoadAttempted=false,lineSocialStorageReady=null;
 
   let lineCallActive=false,lineCallSending=false,lineCallStartedAt=0,lineCallTimer=null,lineCallDraft="",lineCallStatus="通話中",lineCallLastReply="",lineCallAudioData=null,lineCallAudio=null,lineCallAudioPlaying=false,lineCallAudioContext=null,lineCallAudioSource=null,lineCallAudioUnlockPromise=Promise.resolve(false),lineCallPlaybackId=0,lineCallTurnId=0,lineCallConversation=[];
   let lineIncomingCallActive=false,lineIncomingCallTimer=null,lineIncomingCallRingTimer=null,lineIncomingCallTestMode=false;
@@ -2889,6 +2889,18 @@ button.line-group-member-row{cursor:pointer}
 
 
 
+  async function lineSocialCheckStorage(){
+    try{
+      const response=await fetch("https://1128hbd-line-ai.332128272.workers.dev/health",{cache:"no-store"});
+      const data=await response.json().catch(()=>({}));
+      lineSocialStorageReady=response.ok&&data.socialStorageConfigured===true;
+    }catch(_){lineSocialStorageReady=false}
+    return lineSocialStorageReady===true;
+  }
+  async function lineSocialOpenAccount(){
+    if(!await lineSocialCheckStorage()){showToast("玩家社交資料庫正在初始化，完成後就能建立帳號");return}
+    lineView="social-account";renderLine();
+  }
   async function lineSocialApi(path,options){
     if(!lineSocialSession?.token)throw new Error("請先建立或登入玩家 LINE 帳號");
     const config=options||{};
@@ -2916,6 +2928,7 @@ button.line-group-member-row{cursor:pointer}
     saveLineSocialSession();
   }
   async function lineSocialCreateAccount(){
+    if(!await lineSocialCheckStorage()){showToast("玩家社交資料庫正在初始化，請稍後再試");return}
     const input=$("#lineSocialNewName");
     const displayName=String(input?.value||"").trim().slice(0,24)||"玩家";
     try{
@@ -2961,6 +2974,7 @@ button.line-group-member-row{cursor:pointer}
   }
   async function lineSocialOpenFriends(){
     lineSocialCurrentViewReturn="tabs";
+    if(!await lineSocialCheckStorage()){showToast("玩家社交資料庫正在初始化，完成後就能使用好友功能");return}
     if(!lineSocialSession?.token){lineView="social-account";renderLine();return}
     lineView="social-friends";renderLine();
     await lineSocialRefresh();if(lineView==="social-friends")renderLine();
@@ -6949,7 +6963,7 @@ function mergeLineApiContent(first,next){
       const socialAction=e.target.closest("[data-social-action]");
       if(socialAction){
         const action=socialAction.dataset.socialAction;
-        if(action==="open-account"){lineView="social-account";renderLine();return}
+        if(action==="open-account"){lineSocialOpenAccount();return}
         if(action==="open-friends"){lineSocialOpenFriends();return}
         if(action==="copy-id"){lineSocialCopy(lineSocialProfile?.friendCode||"","LINE ID 已複製");return}
         if(action==="copy-recovery"){lineSocialCopy(lineSocialRecoveryCode,"恢復碼已複製");return}
