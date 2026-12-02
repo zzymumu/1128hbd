@@ -2728,21 +2728,31 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
     return /(?:我.{0,8}(?:已經|已|剛剛|剛才)?(?:轉|匯|打款)(?:了|好|過去|完成|成功|囉|啦)|我.{0,8}(?:轉|匯)(?:了)?一[筆笔](?:了|囉|啦|好)|(?:已經|已|剛剛|剛才)(?:轉帳|轉給(?:妳|你|她)?|匯款|匯給(?:妳|你|她)?)(?:了|好|完成|成功)?|(?:已經|已|剛剛|剛才)(?:轉|匯)(?:了)?一[筆笔](?:了|囉|啦|好)?|(?:轉了|匯了|轉好|匯好|轉過去了|匯過去了)|(?:轉給|匯給)(?:妳|你|她)(?:了|囉|啦|好)|(?:轉帳|匯款)(?:已完成|完成|成功))/.test(text);
   }
   function lineParseChineseTransferAmount(value){
+    const raw=String(value||"").replace(/,/g,"").replace(/\s+/g,"");
     const digits={"零":0,"〇":0,"一":1,"二":2,"兩":2,"两":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9};
     const units={"十":10,"百":100,"千":1000,"萬":10000,"万":10000};
     let total=0,section=0,number=0;
-    for(const char of String(value||"")){
-      if(Object.prototype.hasOwnProperty.call(digits,char)){number=digits[char];continue}
+    for(let index=0;index<raw.length;){
+      if(/[0-9.]/.test(raw[index])){
+        let end=index+1;
+        while(end<raw.length&&/[0-9.]/.test(raw[end]))end++;
+        const parsed=Number(raw.slice(index,end));
+        if(!Number.isFinite(parsed))return 0;
+        number=parsed;index=end;continue;
+      }
+      const char=raw[index];
+      if(Object.prototype.hasOwnProperty.call(digits,char)){number=digits[char];index++;continue}
       const unit=units[char];if(!unit)return 0;
       if(unit===10000){section+=number;total+=(section||1)*unit;section=0;number=0}
       else{section+=(number||(unit===10?1:0))*unit;number=0}
+      index++;
     }
     const result=total+section+number;
     return Number.isSafeInteger(result)&&result>0&&result<=999999999?result:0;
   }
 function lineParseExplicitTransferAmount(value){
     const text=String(value||"");
-    const numberToken="(?:[0-9][0-9,]{0,10}|[零〇一二兩两三四五六七八九十百千萬万]+)";
+    const numberToken="(?:(?:[0-9][0-9,]*(?:\\.[0-9]+)?|[零〇一二兩两三四五六七八九]+)(?:[十百千萬万](?:[0-9][0-9,]*(?:\\.[0-9]+)?|[零〇一二兩两三四五六七八九]+)?)*|[十百千萬万]+)";
     const measureGuard="(?![筆笔次回件個个張张份項项])";
     const currency="(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?";
     const transferAction="(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)";
@@ -2763,7 +2773,8 @@ function lineParseExplicitTransferAmount(value){
   }
   function lineParseStandaloneTransferAmount(value){
     const text=String(value||"").trim().replace(/\s+/g," ");
-    const match=text.match(/^(?:(?:NT\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)\s*)?([0-9][0-9,]{0,10}|[零〇一二兩两三四五六七八九十百千萬万]+)\s*(?:元|塊錢|塊|块钱|块|台幣|臺幣)?(?:\s*(?:就好|就可以|就行|可以|吧|啦|喔|好|好了))?[。！!，,]?$/i);
+    const numberToken="(?:(?:[0-9][0-9,]*(?:\\.[0-9]+)?|[零〇一二兩两三四五六七八九]+)(?:[十百千萬万](?:[0-9][0-9,]*(?:\\.[0-9]+)?|[零〇一二兩两三四五六七八九]+)?)*|[十百千萬万]+)";
+    const match=text.match(new RegExp("^(?:(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)\\s*)?("+numberToken+")\\s*(?:元|塊錢|塊|块钱|块|台幣|臺幣)?(?:\\s*(?:就好|就可以|就行|可以|吧|啦|喔|好|好了))?[。！!，,]?$","i"));
     if(!match)return 0;
     const raw=String(match[1]).replace(/,/g,"");
     const amount=/^\d+$/.test(raw)?Number(raw):lineParseChineseTransferAmount(raw);
@@ -2771,7 +2782,7 @@ function lineParseExplicitTransferAmount(value){
   }
 function lineParseTransferAmount(value){
     const text=String(value||"");
-    const numberToken="(?:[0-9][0-9,]{0,10}|[零〇一二兩两三四五六七八九十百千萬万]+)";
+    const numberToken="(?:(?:[0-9][0-9,]*(?:\\.[0-9]+)?|[零〇一二兩两三四五六七八九]+)(?:[十百千萬万](?:[0-9][0-9,]*(?:\\.[0-9]+)?|[零〇一二兩两三四五六七八九]+)?)*|[十百千萬万]+)";
     const transferAction="(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)";
     const gap="[^0-9零〇一二兩两三四五六七八九十百千萬万]{0,12}";
     const measureGuard="(?![筆笔次回件個个張张份項项])";
