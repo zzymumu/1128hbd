@@ -2974,30 +2974,47 @@ button.line-group-member-row{cursor:pointer}
     }
     return data;
   }
+  function lineSocialAvatarFingerprint(value){
+    const input=String(value||"");
+    let hash=2166136261;
+    for(let i=0;i<input.length;i++){hash^=input.charCodeAt(i);hash=Math.imul(hash,16777619)}
+    return (hash>>>0).toString(36)+":"+input.length;
+  }
   function lineSocialSaveProfile(profile,token){
     lineSocialProfile=profile||null;
-    if(token)lineSocialSession={token,profile:lineSocialProfile};
-    else if(lineSocialSession)lineSocialSession.profile=lineSocialProfile;
+    if(token){
+      const sameAccount=lineSocialSession?.profile?.id&&lineSocialSession.profile.id===lineSocialProfile?.id;
+      lineSocialSession={token,profile:lineSocialProfile,avatarSyncedFingerprint:sameAccount?(lineSocialSession.avatarSyncedFingerprint||""):""};
+    }else if(lineSocialSession)lineSocialSession.profile=lineSocialProfile;
     saveLineSocialSession();
   }
   async function lineSocialSyncOwnAvatar(profile){
     if(!lineSocialSession?.token||!profile)return profile;
     let localAvatar=String(lineStore.avatar||"");
     const remoteAvatar=String(profile.avatar||"");
-    if(localAvatar&&localAvatar!==remoteAvatar){
+    let localFingerprint=lineSocialAvatarFingerprint(localAvatar);
+    const remoteFingerprint=lineSocialAvatarFingerprint(remoteAvatar);
+    const syncedFingerprint=String(lineSocialSession.avatarSyncedFingerprint||"");
+    const localChanged=!!localAvatar&&(!syncedFingerprint||localFingerprint!==syncedFingerprint);
+    if(localChanged){
       if(localAvatar.length>100000){
         const blob=await (await fetch(localAvatar)).blob();
         const file=new File([blob],"line-avatar.jpg",{type:blob.type||"image/jpeg"});
         localAvatar=await lineSocialImageDataUrl(file);
         lineStore.avatar=localAvatar;
         await saveLineState();
+        localFingerprint=lineSocialAvatarFingerprint(localAvatar);
       }
       const updated=await lineSocialApi("/profile",{method:"POST",body:{displayName:profile.displayName||"玩家",avatar:localAvatar}});
+      lineSocialSession.avatarSyncedFingerprint=localFingerprint;
+      saveLineSocialSession();
       return updated.profile||profile;
     }
-    if(!localAvatar&&remoteAvatar){
+    if(remoteFingerprint!==syncedFingerprint){
       lineStore.avatar=remoteAvatar;
       await saveLineState();
+      lineSocialSession.avatarSyncedFingerprint=remoteFingerprint;
+      saveLineSocialSession();
     }
     return profile;
   }
@@ -4824,6 +4841,8 @@ function linePageHtml(){
         try{
           const data=await lineSocialApi("/profile",{method:"POST",body:{displayName:lineSocialProfile?.displayName||"玩家",avatar}});
           lineSocialSaveProfile(data.profile);
+          lineSocialSession.avatarSyncedFingerprint=lineSocialAvatarFingerprint(avatar);
+          saveLineSocialSession();
           await lineSocialRefresh({silent:true});
           renderLine();
           showToast("LINE 頭像已更新，好友與群組會同步看到這張照片");
