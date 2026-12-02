@@ -1452,6 +1452,11 @@ button.line-group-member-row{cursor:pointer}
 .line-social-select-row input{width:18px;height:18px;accent-color:#06c755}
 .line-social-chat-title{flex:1;min-width:0;border:0;background:transparent;text-align:left;font-size:14px;font-weight:750;color:#202329}
 .line-social-chat-title small{display:block;font-size:9px;font-weight:500;color:#929aa2;margin-top:2px}
+.line-chat-header .line-social-group-chat-avatar{width:34px;height:34px;flex:0 0 34px;font-size:14px;margin-left:2px}
+.line-social-group-avatar-panel{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 12px;margin:0 0 13px;border:1px solid #e9ecef;border-radius:15px;background:#fff}
+.line-social-page .line-social-group-large-avatar{width:76px;height:76px;flex:0 0 76px;font-size:30px}
+.line-social-group-avatar-panel .line-social-secondary{max-width:220px}
+.line-social-group-avatar-panel small{font-size:10px;color:#929aa2}
 .line-social-chat-page{flex:1;min-height:0;display:flex;flex-direction:column;background:#f3f5f7}
 .line-social-message-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:15px 12px 18px}
 .line-social-message-row{display:flex;align-items:flex-end;gap:7px;max-width:88%}
@@ -3339,8 +3344,9 @@ button.line-group-member-row{cursor:pointer}
     const conversation=lineSocialCurrentConversation();
     const title=conversation?.title||"玩家聊天室";
     const group=conversation?.type==="group";
+    const groupAvatar=group?lineSocialAvatarHtml({avatar:conversation.avatar||"👥",displayName:title},"line-social-avatar line-social-group-chat-avatar"):"";
     const messages=lineSocialMessages.map(lineSocialMessageRow).join("");
-    return '<div class="line-chat-header"><button data-social-action="back-chats" aria-label="返回">'+lineIcons.back+'</button><button class="line-social-chat-title" data-social-action="'+(group?"open-group-info":"show-chat-members")+'">'+lineEscape(title)+(group?'<small>'+((conversation.members||[]).length)+' 位成員</small>':'')+'</button>'+(group?'<button data-social-action="open-add-group-members" aria-label="新增群組成員">'+lineIcons.add+'</button><button data-social-action="open-group-info">ⓘ</button>':'')+'</div>'+
+    return '<div class="line-chat-header"><button data-social-action="back-chats" aria-label="返回">'+lineIcons.back+'</button>'+groupAvatar+'<button class="line-social-chat-title" data-social-action="'+(group?"open-group-info":"show-chat-members")+'">'+lineEscape(title)+(group?'<small>'+((conversation.members||[]).length)+' 位成員</small>':'')+'</button>'+(group?'<button data-social-action="open-add-group-members" aria-label="新增群組成員">'+lineIcons.add+'</button><button data-social-action="open-group-info">ⓘ</button>':'')+'</div>'+
       '<div class="line-social-chat-page"><div class="line-social-message-list" id="lineSocialMessages">'+(messages||'<div class="line-social-empty-chat">傳送第一則訊息，開始聊天吧</div>')+'</div><form id="lineSocialComposer" class="line-social-composer"><input id="lineSocialMessageInput" maxlength="2000" placeholder="傳送訊息…" autocomplete="off" '+(lineSocialSending?"disabled":"")+'><button type="submit" '+(lineSocialSending?"disabled":"")+'>'+(lineSocialSending?"…":"送出")+'</button></form></div>';
   }
   function lineSocialCreateGroupPage(){
@@ -3390,8 +3396,10 @@ button.line-group-member-row{cursor:pointer}
     const conversation=lineSocialCurrentConversation();
     if(!conversation||conversation.type!=="group")return '<div class="line-chat-header"><button data-social-action="back-chats">返回</button><span class="line-chat-title">群組資料</span></div><div class="line-social-page">找不到群組資料</div>';
     const isAdmin=["owner","admin"].includes(conversation.role);
+    const isOwner=conversation.ownerId===lineSocialProfile?.id;
+    const avatarPanel='<div class="line-social-group-avatar-panel"><strong>群組頭像</strong>'+lineSocialAvatarHtml({avatar:conversation.avatar||"👥",displayName:conversation.title},"line-social-avatar line-social-group-large-avatar")+(isOwner?'<button type="button" class="line-social-secondary" data-social-action="pick-group-avatar">更換群組頭像</button><input id="lineSocialGroupAvatarInput" type="file" accept="image/*" hidden>':'<small>只有群組建立者可以更換群組頭像</small>')+'</div>';
     const members=(conversation.members||[]).map(member=>'<div class="line-social-person-row">'+lineSocialAvatarHtml(member)+'<span class="line-social-person-copy"><strong>'+lineEscape(member.displayName)+(member.id===conversation.ownerId?'（建立者）':'')+'</strong><small>'+lineEscape(member.role==="owner"?"群組管理員":member.role==="admin"?"管理員":"成員")+'</small></span>'+(isAdmin&&member.id!==lineSocialProfile?.id?'<button class="line-social-remove" data-social-action="remove-member" data-member-id="'+lineEscape(member.id)+'">移除</button>':'')+'</div>').join("");
-    return '<div class="line-chat-header"><button data-social-action="back-social-chat">'+lineIcons.back+'</button><span class="line-chat-title">群組資料</span></div><div class="line-social-page"><form id="lineSocialRenameGroupForm" class="line-social-card"><label>群組名稱</label><input id="lineSocialRenameGroupTitle" maxlength="32" value="'+lineEscape(conversation.title)+'" '+(!isAdmin?"disabled":"")+'><button class="line-social-secondary" type="submit" '+(!isAdmin?"disabled":"")+' >更新群組名稱</button></form><div class="line-social-section-title">群組成員 <span>'+(conversation.members||[]).length+'</span></div><button class="line-social-primary" data-social-action="open-add-group-members">＋ 新增 LINE 好友</button>'+(members||'<div class="line-social-empty-small">目前沒有成員</div>')+'<button class="line-social-primary" data-social-action="create-group-invite" '+(!isAdmin?"disabled":"")+' >產生邀請連結</button><button class="line-social-secondary" data-social-action="leave-group">退出群組</button></div>';
+    return '<div class="line-chat-header"><button data-social-action="back-social-chat">'+lineIcons.back+'</button><span class="line-chat-title">群組資料</span></div><div class="line-social-page">'+avatarPanel+'<form id="lineSocialRenameGroupForm" class="line-social-card"><label>群組名稱</label><input id="lineSocialRenameGroupTitle" maxlength="32" value="'+lineEscape(conversation.title)+'" '+(!isAdmin?"disabled":"")+'><button class="line-social-secondary" type="submit" '+(!isAdmin?"disabled":"")+' >更新群組名稱</button></form><div class="line-social-section-title">群組成員 <span>'+(conversation.members||[]).length+'</span></div><button class="line-social-primary" data-social-action="open-add-group-members">＋ 新增 LINE 好友</button>'+(members||'<div class="line-social-empty-small">目前沒有成員</div>')+'<button class="line-social-primary" data-social-action="create-group-invite" '+(!isAdmin?"disabled":"")+' >產生邀請連結</button><button class="line-social-secondary" data-social-action="leave-group">退出群組</button></div>';
   }
   function lineSocialFriendsListSection(){
     if(!lineSocialSession?.token)return '<div class="line-social-promo"><strong>玩家好友與群聊</strong><span>建立玩家帳號，和其他玩家互相加好友、私訊或拉群組</span><button data-social-action="open-account">開始使用</button></div>';
@@ -3612,6 +3620,19 @@ button.line-group-member-row{cursor:pointer}
       await lineSocialApi("/groups/rename",{method:"POST",body:{conversationId:conversation.id,title}});
       await lineSocialRefresh();renderLine();showToast("群組名稱已更新");
     }catch(error){showToast(error.message||"群組名稱更新失敗")}
+  }
+  async function lineSocialChangeGroupAvatar(file){
+    if(!file)return;
+    const conversation=lineSocialCurrentConversation();
+    if(!conversation||conversation.type!=="group"){showToast("找不到群組");return}
+    if(conversation.ownerId!==lineSocialProfile?.id){showToast("只有群組建立者可以更換群組頭像");return}
+    try{
+      const avatar=await lineSocialImageDataUrl(file);
+      await lineSocialApi("/groups/avatar",{method:"POST",body:{conversationId:conversation.id,avatar}});
+      await lineSocialRefresh({silent:true});
+      renderLine();
+      showToast("群組頭像已更新，所有成員都會看到新照片");
+    }catch(error){showToast(error.message||"群組頭像更新失敗")}
   }
   async function lineSocialRemoveMember(memberId){
     const conversation=lineSocialCurrentConversation();if(!conversation)return;
@@ -7460,6 +7481,7 @@ function mergeLineApiContent(first,next){
         if(action==="back-add-group-members"){lineSocialBackFromAddGroupMembers();return}
         if(action==="confirm-add-group-members"){lineSocialAddGroupMembers();return}
         if(action==="create-group-invite"){lineSocialCreateGroupInvite();return}
+        if(action==="pick-group-avatar"){$("#lineSocialGroupAvatarInput")?.click();return}
         if(action==="remove-member"){lineSocialRemoveMember(socialAction.dataset.memberId||"");return}
         if(action==="leave-group"){lineSocialLeaveGroup();return}
         if(action==="show-chat-members"){showToast("好友資料與群組成員功能即將開放");return}
@@ -7579,6 +7601,7 @@ function mergeLineApiContent(first,next){
     if(e.target&&e.target.id==="linePhotoInput"){handleLinePhotoFile(e.target.files&&e.target.files[0]);e.target.value="";return}
     if(e.target&&e.target.id==="lineStickerInput"){handleLineStickerFiles(e.target.files);e.target.value="";return}
     if(e.target&&e.target.id==="lineAvatarInput"){handleLineAvatar(e.target.files&&e.target.files[0]);e.target.value="";return}
+    if(e.target&&e.target.id==="lineSocialGroupAvatarInput"){lineSocialChangeGroupAvatar(e.target.files&&e.target.files[0]);e.target.value="";return}
     if(e.target&&e.target.id==="lineMonsterAvatarInput"){handleLineMonsterAvatarFile(e.target.files&&e.target.files[0]);e.target.value="";return}
     if(e.target&&e.target.id==="lineVoomImageInput"){handleLineVoomFiles(e.target.files);e.target.value="";return}
   });
