@@ -2740,6 +2740,22 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
     const result=total+section+number;
     return Number.isSafeInteger(result)&&result>0&&result<=999999999?result:0;
   }
+function lineParseExplicitTransferAmount(value){
+    const text=String(value||"");
+    const numberToken="(?:[0-9][0-9,]{0,10}|[零〇一二兩三四五六七八九十百千萬]+)";
+    const currency="(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?";
+    const direct=new RegExp("(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)\\s*"+currency+"\\s*("+numberToken+")","gi");
+    const reverse=new RegExp("(^|[^0-9零〇一二兩三四五六七八九十百千萬])("+numberToken+")\\s*(?:元|塊錢|塊)?\\s*(?:已經|已|剛剛|剛才|剛)?\\s*(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)","gi");
+    const candidates=[];
+    for(const match of text.matchAll(direct))candidates.push(match[1]);
+    for(const match of text.matchAll(reverse))candidates.push(match[2]);
+    for(const raw of candidates){
+      const normalized=String(raw).replace(/,/g,"");
+      const amount=/^\\d+$/.test(normalized)?Number(normalized):lineParseChineseTransferAmount(normalized);
+      if(Number.isSafeInteger(amount)&&amount>0&&amount<=999999999)return amount;
+    }
+    return 0;
+  }
 function lineParseTransferAmount(value){
     const text=String(value||"");
     const numberToken="(?:[0-9][0-9,]{0,10}|[零〇一二兩三四五六七八九十百千萬]+)";
@@ -2780,7 +2796,7 @@ function lineParseTransferAmount(value){
       if(message&&message.role==="user"){recentAmount=0;continue}
       if(!message||message.role!=="assistant"||message.type==="transfer"||typeof message.content!=="string")continue;
       const content=message.content;
-      const explicitAmount=lineParseTransferAmount(content);
+      const explicitAmount=lineParseExplicitTransferAmount(content)||lineParseTransferAmount(content);
       if(explicitAmount)recentAmount=explicitAmount;
       if(!lineTransferClaimText(content))continue;
       const sourceTime=Number(message.time)||0;
