@@ -5177,7 +5177,7 @@ function lineParseTransferAmount(value){
     const entries=lineWorldbookEntries.filter(entry=>entry.enabled&&lineWorldbookScopeMatches(entry,characterId));
     const searchText=lineWorldbookSearchText(messages);
     const matched=entries.filter(entry=>lineWorldbookEntryMatches(entry,searchText))
-      .sort((a,b)=>b.priority-a.priority||(b.updatedAt||0)-(a.updatedAt||0));
+      .sort((a,b)=>(Number(b.alwaysOn)-Number(a.alwaysOn))||b.priority-a.priority||(b.updatedAt||0)-(a.updatedAt||0));
     const selected=[],selectedIds=new Set();
     let totalChars=0;
     const add=(entry,reason)=>{
@@ -5246,6 +5246,8 @@ function lineParseTransferAmount(value){
     const content=String($("#lineWorldbookContent")?.value||"").trim();
     if(!title){showToast("先替這條世界書取個名字吧");return}
     if(!content){showToast("寫下這條世界書的內容再儲存喔");return}
+    const keys=lineWorldbookCleanList($("#lineWorldbookKeys")?.value,20,60);
+    if(!keys.length&&!$("#lineWorldbookAlwaysOn")?.checked){showToast("請至少填一個主關鍵字，或勾選「常駐載入」");return}
     const existing=lineWorldbookEntries.find(item=>item.id===lineWorldbookEditingId)||null;
     if(!existing&&lineWorldbookEntries.length>=100){showToast("世界書最多保存 100 條，請先整理舊條目");return}
     const characterIds=Array.from(appWindow.querySelectorAll("[data-line-worldbook-character]:checked")).map(input=>input.value);
@@ -5254,7 +5256,7 @@ function lineParseTransferAmount(value){
     const entry=normalizeLineWorldbookEntry({
       id:existing?.id||"worldbook-"+now+"-"+Math.random().toString(36).slice(2,8),
       title,
-      keys:lineWorldbookCleanList($("#lineWorldbookKeys")?.value,20,60),
+      keys,
       secondaryKeys:lineWorldbookCleanList($("#lineWorldbookSecondaryKeys")?.value,20,60),
       keywordMode:$("#lineWorldbookKeywordMode")?.value||"any",
       characterIds:characterIds.length?characterIds:["all"],
@@ -5305,6 +5307,7 @@ function lineParseTransferAmount(value){
   async function importLineWorldbookFile(file){
     if(!file)return;
     try{
+      if(file.size>3*1024*1024)throw new Error("世界書 JSON 檔案請小於 3 MB");
       const parsed=JSON.parse(await file.text());
       let source=Array.isArray(parsed)?parsed:Array.isArray(parsed?.entries)?parsed.entries:parsed?.entries&&typeof parsed.entries==="object"?Object.values(parsed.entries):null;
       if(!source&&parsed&&typeof parsed==="object"&&(parsed.content||parsed.text))source=[parsed];
@@ -8641,6 +8644,12 @@ function mergeLineApiContent(first,next){
     }
     if(e.target&&e.target.id==="lineStoryDocumentInput"){handleLineStoryDocumentFiles(e.target.files);e.target.value="";return}
     if(e.target&&e.target.id==="lineWorldbookImportInput"){importLineWorldbookFile(e.target.files&&e.target.files[0]);e.target.value="";return}
+    if(e.target&&e.target.matches("[data-line-worldbook-character]")){
+      const checks=Array.from(appWindow.querySelectorAll("[data-line-worldbook-character]"));
+      if(e.target.value==="all"&&e.target.checked)checks.filter(item=>item.value!=="all").forEach(item=>item.checked=false);
+      else if(e.target.value!=="all"&&e.target.checked){const all=checks.find(item=>item.value==="all");if(all)all.checked=false}
+      return;
+    }
     if(e.target&&e.target.matches("[data-line-doc-toggle]")){toggleLineStoryDocument(e.target.dataset.lineDocToggle,e.target.checked);return}
     if(e.target&&e.target.id==="photosInput"){handlePhotoFiles(e.target.files);e.target.value="";return}
     if(e.target&&e.target.id==="lineSharedAlbumInput"){handlePhotoFiles(e.target.files,"shared");e.target.value="";return}
