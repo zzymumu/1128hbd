@@ -2121,7 +2121,7 @@ button.line-group-member-row{cursor:pointer}
   let lineSocialSession=loadLineSocialSession(),lineSocialProfile=lineSocialSession?.profile||null,lineSocialRecoveryCode="";
   let lineSocialFriends=[],lineSocialIncoming=[],lineSocialOutgoing=[],lineSocialConversations=[];
   let lineSocialSearchResult=null,lineSocialSearchQuery="",lineSocialSearchStatus="idle",lineSocialAddMenuOpen=false;
-  let lineSocialActiveConversationId="",lineSocialMessages=[],lineSocialPollingTimer=null,lineSocialPollingBusy=false,lineSocialSending=false,lineSocialSelectedMembers=new Set(),lineSocialAddGroupMembersSelected=new Set();
+  let lineSocialActiveConversationId="",lineSocialMessages=[],lineSocialPollingTimer=null,lineSocialPollingBusy=false,lineSocialSending=false,lineSocialSelectedMembers=new Set(),lineSocialAddGroupMembersSelected=new Set(),lineSocialAddGroupMembersPreviousView="social-group-info";
   let lineSocialInboxTimer=null,lineSocialInboxPollingBusy=false,lineSocialInboxSnapshotReady=false,lineSocialServiceWorkerReady=null;
   let lineSocialLastUnreadMessageIds=new Map(),lineSocialLastIncomingRequestIds=new Set();
   let lineSocialFriendsLoaded=false,lineSocialConversationLoaded=false,lineSocialCurrentViewReturn="tabs",lineSocialAutoLoadAttempted=false,lineSocialStorageReady=null;
@@ -3340,7 +3340,7 @@ button.line-group-member-row{cursor:pointer}
     const title=conversation?.title||"玩家聊天室";
     const group=conversation?.type==="group";
     const messages=lineSocialMessages.map(lineSocialMessageRow).join("");
-    return '<div class="line-chat-header"><button data-social-action="back-chats" aria-label="返回">'+lineIcons.back+'</button><button class="line-social-chat-title" data-social-action="'+(group?"open-group-info":"show-chat-members")+'">'+lineEscape(title)+(group?'<small>'+((conversation.members||[]).length)+' 位成員</small>':'')+'</button>'+(group?'<button data-social-action="open-group-info">ⓘ</button>':'')+'</div>'+
+    return '<div class="line-chat-header"><button data-social-action="back-chats" aria-label="返回">'+lineIcons.back+'</button><button class="line-social-chat-title" data-social-action="'+(group?"open-group-info":"show-chat-members")+'">'+lineEscape(title)+(group?'<small>'+((conversation.members||[]).length)+' 位成員</small>':'')+'</button>'+(group?'<button data-social-action="open-add-group-members" aria-label="新增群組成員">'+lineIcons.add+'</button><button data-social-action="open-group-info">ⓘ</button>':'')+'</div>'+
       '<div class="line-social-chat-page"><div class="line-social-message-list" id="lineSocialMessages">'+(messages||'<div class="line-social-empty-chat">傳送第一則訊息，開始聊天吧</div>')+'</div><form id="lineSocialComposer" class="line-social-composer"><input id="lineSocialMessageInput" maxlength="2000" placeholder="傳送訊息…" autocomplete="off" '+(lineSocialSending?"disabled":"")+'><button type="submit" '+(lineSocialSending?"disabled":"")+'>'+(lineSocialSending?"…":"送出")+'</button></form></div>';
   }
   function lineSocialCreateGroupPage(){
@@ -3349,19 +3349,27 @@ button.line-group-member-row{cursor:pointer}
   }
   function lineSocialAddGroupMembersPage(){
     const conversation=lineSocialCurrentConversation();
-    if(!conversation||conversation.type!=="group")return '<div class="line-chat-header"><button data-social-action="back-group-info">'+lineIcons.back+'</button><span class="line-chat-title">新增群組成員</span></div><div class="line-social-page">找不到群組</div>';
+    if(!conversation||conversation.type!=="group")return '<div class="line-chat-header"><button data-social-action="back-add-group-members">'+lineIcons.back+'</button><span class="line-chat-title">新增群組成員</span></div><div class="line-social-page">找不到群組</div>';
     const currentIds=new Set((conversation.members||[]).map(member=>member.id));
     const available=lineSocialFriends.filter(friend=>!currentIds.has(friend.id));
     const rows=available.map(person=>'<label class="line-social-select-row">'+lineSocialAvatarHtml(person)+'<span><strong>'+lineEscape(person.displayName)+'</strong><small>LINE 好友</small></span><input type="checkbox" data-social-add-group-member-check value="'+lineEscape(person.id)+'"></label>').join("");
-    return '<div class="line-chat-header"><button data-social-action="back-group-info" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">新增群組成員</span></div><div class="line-social-page"><div class="line-social-section-title">選擇要加入的 LINE 好友 <span>'+available.length+'</span></div>'+(rows||'<div class="line-social-empty-small">目前沒有可以新增的 LINE 好友</div>')+'<button id="lineSocialAddGroupMembersButton" class="line-social-primary" data-social-action="confirm-add-group-members" disabled>加入群組</button></div>';
+    return '<div class="line-chat-header"><button data-social-action="back-add-group-members" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">新增群組成員</span></div><div class="line-social-page"><div class="line-social-section-title">選擇要加入的 LINE 好友 <span>'+available.length+'</span></div>'+(rows||'<div class="line-social-empty-small">目前沒有可以新增的 LINE 好友</div>')+'<button id="lineSocialAddGroupMembersButton" class="line-social-primary" data-social-action="confirm-add-group-members" disabled>加入群組</button></div>';
   }
   async function lineSocialOpenAddGroupMembers(){
     const conversation=lineSocialCurrentConversation();
     if(!conversation||conversation.type!=="group"){showToast("找不到群組");return}
+    lineSocialAddGroupMembersPreviousView=lineView==="social-chat"?"social-chat":"social-group-info";
+    lineSocialStopPolling();
     try{await lineSocialRefresh({silent:true})}catch(_){}
     lineSocialAddGroupMembersSelected.clear();
     lineView="social-add-group-members";
     renderLine();
+  }
+  function lineSocialBackFromAddGroupMembers(){
+    lineSocialAddGroupMembersSelected.clear();
+    lineView=lineSocialAddGroupMembersPreviousView==="social-chat"?"social-chat":"social-group-info";
+    renderLine();
+    if(lineView==="social-chat")lineSocialStartPolling();
   }
   async function lineSocialAddGroupMembers(){
     const conversation=lineSocialCurrentConversation();
@@ -3372,8 +3380,9 @@ button.line-group-member-row{cursor:pointer}
       const result=await lineSocialApi("/groups/add",{method:"POST",body:{conversationId:conversation.id,memberIds}});
       lineSocialAddGroupMembersSelected.clear();
       await lineSocialRefresh({silent:true});
-      lineView="social-group-info";
+      lineView=lineSocialAddGroupMembersPreviousView==="social-chat"?"social-chat":"social-group-info";
       renderLine();
+      if(lineView==="social-chat")lineSocialStartPolling();
       showToast(result.added?"已新增 "+result.added+" 位好友"+(result.alreadyMember?"，"+result.alreadyMember+" 位已在群組":""):"所選好友已經都在群組裡");
     }catch(error){showToast(error.message||"新增群組成員失敗")}
   }
@@ -4860,7 +4869,7 @@ function linePageHtml(){
   function backLinePage(){
     if(lineView==="social-chat"){lineSocialStopPolling();lineSocialActiveConversationId="";lineView="tabs";activeLineTab="chat";renderLine();return}
     if(lineView==="social-group-info"){lineView="social-chat";renderLine();lineSocialStartPolling();return}
-    if(lineView==="social-add-group-members"){lineSocialAddGroupMembersSelected.clear();lineView="social-group-info";renderLine();return}
+    if(lineView==="social-add-group-members"){lineSocialBackFromAddGroupMembers();return}
     if(["social-account","social-recovery","social-friends","social-requests","social-add-friend","social-create-group"].includes(lineView)){lineSocialAddMenuOpen=false;lineView="tabs";activeLineTab="home";renderLine();return}
     if(lineView==="group-chat"){lineView="tabs";lineStickerPanelOpen=false;linePhotoPickerOpen=false;activeLineTab=linePreviousTab;renderLine();return}
     if(lineView==="group-info"){lineView=lineGroupInfoPreviousView||"group-chat";renderLine();return}
@@ -7448,7 +7457,7 @@ function mergeLineApiContent(first,next){
         if(action==="open-group-info"){lineSocialStopPolling();lineView="social-group-info";renderLine();return}
         if(action==="back-social-chat"){lineView="social-chat";renderLine();lineSocialStartPolling();return}
         if(action==="open-add-group-members"){lineSocialOpenAddGroupMembers();return}
-        if(action==="back-group-info"){lineSocialAddGroupMembersSelected.clear();lineView="social-group-info";renderLine();return}
+        if(action==="back-add-group-members"){lineSocialBackFromAddGroupMembers();return}
         if(action==="confirm-add-group-members"){lineSocialAddGroupMembers();return}
         if(action==="create-group-invite"){lineSocialCreateGroupInvite();return}
         if(action==="remove-member"){lineSocialRemoveMember(socialAction.dataset.memberId||"");return}
