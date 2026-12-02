@@ -2995,7 +2995,7 @@ button.line-group-member-row{cursor:pointer}
       const updated=await lineSocialApi("/profile",{method:"POST",body:{displayName:profile.displayName||"玩家",avatar:localAvatar}});
       return updated.profile||profile;
     }
-    if(!localAvatar&&/^data:image\/(?:jpeg|png|webp);base64,/.test(remoteAvatar)){
+    if(!localAvatar&&remoteAvatar){
       lineStore.avatar=remoteAvatar;
       await saveLineState();
     }
@@ -3452,17 +3452,6 @@ button.line-group-member-row{cursor:pointer}
       lineSocialSaveProfile(data.profile);await lineSocialRefresh();renderLine();showToast("LINE 暱稱已更新");
     }catch(error){showToast(error.message||"暱稱更新失敗")}
   }
-  async function lineSocialChooseAvatar(avatar){
-    const allowed=["🌷","🌙","🐱","🐰","🐻","🍓","☁️","⭐","🐼","🌼","🦋","🧸"];
-    if(!allowed.includes(avatar))return;
-    try{
-      const data=await lineSocialApi("/profile",{method:"POST",body:{displayName:lineSocialProfile?.displayName||"玩家",avatar}});
-      lineSocialSaveProfile(data.profile);
-      await lineSocialRefresh();
-      renderLine();
-      showToast("玩家頭像已更新");
-    }catch(error){showToast(error.message||"頭像更新失敗")}
-  }
   async function lineSocialImageDataUrl(file){
     if(!file||!String(file.type||"").startsWith("image/"))throw new Error("請選擇一張圖片");
     if(file.size>12*1024*1024)throw new Error("照片太大了，請選擇 12 MB 以下的圖片");
@@ -3503,26 +3492,6 @@ button.line-group-member-row{cursor:pointer}
     }finally{cleanup()}
     if(result.length>100000)throw new Error("照片壓縮後仍然太大，請換一張圖片");
     return result;
-  }
-  async function lineSocialUploadAvatar(file){
-    if(!file)return;
-    try{
-      const avatar=await lineSocialImageDataUrl(file);
-      const data=await lineSocialApi("/profile",{method:"POST",body:{displayName:lineSocialProfile?.displayName||"玩家",avatar}});
-      lineSocialSaveProfile(data.profile);
-      await lineSocialRefresh();
-      renderLine();
-      showToast("LINE 頭像已更新，好友會看到最新照片");
-    }catch(error){showToast(error.message||"頭像上傳失敗")}
-  }
-  async function lineSocialResetAvatar(){
-    try{
-      const data=await lineSocialApi("/profile",{method:"POST",body:{displayName:lineSocialProfile?.displayName||"玩家",avatar:""}});
-      lineSocialSaveProfile(data.profile);
-      await lineSocialRefresh();
-      renderLine();
-      showToast("已恢復預設頭像");
-    }catch(error){showToast(error.message||"頭像更新失敗")}
   }
   async function lineSocialCreateGroup(){
     const title=String($("#lineSocialGroupTitle")?.value||"").trim();
