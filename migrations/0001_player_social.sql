@@ -1,5 +1,3 @@
-PRAGMA foreign_keys = ON;
-
 CREATE TABLE IF NOT EXISTS players (
   id TEXT PRIMARY KEY,
   friend_code TEXT NOT NULL UNIQUE,
