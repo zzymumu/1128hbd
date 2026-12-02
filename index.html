@@ -3002,22 +3002,110 @@ button.line-group-member-row{cursor:pointer}
       lineView="social-friends";renderLine();showToast("已登入原本的玩家 LINE 帳號");
     }catch(error){showToast(error.message||"帳號恢復失敗")}
   }
-  async function lineSocialRefresh(){
+  function lineSocialNotify(title,body,tag){
+    if(typeof window.Notification==="function"&&window.Notification.permission==="granted"&&(document.hidden||activeApp!=="line")){
+      try{
+        const notice=new window.Notification(title,{body:String(body||"有新訊息"),tag:String(tag||"line-social")});
+        notice.onclick=()=>{try{window.focus();notice.close()}catch(_){}};
+        return;
+      }catch(error){console.warn("LINE browser notification unavailable:",error)}
+    }
+    if(activeApp==="line")showToast(title+" · "+String(body||"有新訊息"));
+  }
+  function lineSocialApplyInboxSnapshot(friendsData,conversationsData,options){
+    const config=options||{};
+    const nextFriends=friendsData.friends||[];
+    const nextIncoming=friendsData.incoming||[];
+    const nextOutgoing=friendsData.outgoing||[];
+    const nextConversations=conversationsData.conversations||[];
+    const before=JSON.stringify({
+      friends:lineSocialFriends.map(item=>[item.id,item.displayName,item.avatar]),
+      incoming:lineSocialIncoming.map(item=>item.requestId),
+      outgoing:lineSocialOutgoing.map(item=>item.requestId),
+      conversations:lineSocialConversations.map(item=>[item.id,item.lastMessageId,item.unreadCount,item.lastMessage,item.updatedAt])
+    });
+    if(config.notifyIncoming&&lineSocialInboxSnapshotReady){
+      for(const item of nextConversations){
+        const unreadId=String(item.latestUnreadMessageId||"");
+        const previousId=lineSocialLastUnreadMessageIds.get(item.id)||"";
+        if(!unreadId||unreadId===previousId||Number(item.unreadCount||0)<1)continue;
+        if(activeApp==="line"&&lineView==="social-chat"&&lineSocialActiveConversationId===item.id)continue;
+        const title=item.title||(item.type==="group"?"玩家群組":"LINE 好友");
+        const body=item.lastSenderId===lineSocialProfile?.id?"有新訊息尚未讀取":(item.lastMessage||"傳來一則新訊息");
+        lineSocialNotify("LINE · "+title,body,"line-message-"+item.id);
+      }
+      for(const request of nextIncoming){
+        if(!request.requestId||lineSocialLastIncomingRequestIds.has(request.requestId))continue;
+        lineSocialNotify("LINE 好友邀請",String(request.displayName||"新玩家")+" 向你傳送好友邀請","line-request-"+request.requestId);
+      }
+    }
+    lineSocialFriends=nextFriends;
+    lineSocialIncoming=nextIncoming;
+    lineSocialOutgoing=nextOutgoing;
+    lineSocialConversations=nextConversations;
+    lineSocialLastUnreadMessageIds=new Map(nextConversations.map(item=>[item.id,String(item.latestUnreadMessageId||"")]));
+    lineSocialLastIncomingRequestIds=new Set(nextIncoming.map(item=>item.requestId).filter(Boolean));
+    lineSocialInboxSnapshotReady=true;
+    lineSocialFriendsLoaded=true;lineSocialConversationLoaded=true;
+    const after=JSON.stringify({
+      friends:lineSocialFriends.map(item=>[item.id,item.displayName,item.avatar]),
+      incoming:lineSocialIncoming.map(item=>item.requestId),
+      outgoing:lineSocialOutgoing.map(item=>item.requestId),
+      conversations:lineSocialConversations.map(item=>[item.id,item.lastMessageId,item.unreadCount,item.lastMessage,item.updatedAt])
+    });
+    return before!==after;
+  }
+  function lineSocialStartInboxPolling(){
+    if(!lineSocialSession?.token||lineSocialInboxTimer)return;
+    lineSocialInboxTimer=setInterval(lineSocialPollInbox,10000);
+  }
+  function lineSocialUpdateLiveBadges(){
+    const unread=lineSocialTotalUnreadCount();
+    const tab=appWindow.querySelector('.line-tab[data-line-tab="chat"]');
+    if(tab){
+      let badge=tab.querySelector(".line-tab-badge");
+      if(unread&&!badge){badge=document.createElement("i");badge.className="line-tab-badge";tab.appendChild(badge)}
+      if(badge){if(unread)badge.textContent=lineSocialBadgeText(unread);else badge.remove()}
+    }
+    appWindow.querySelectorAll('[data-social-action="open-add-menu"],[data-social-action="open-add-friend"]').forEach(button=>{
+      let badge=button.querySelector(".line-social-add-badge");
+      const count=lineSocialIncoming.length;
+      if(count&&!badge){badge=document.createElement("span");badge.className="line-social-add-badge";button.appendChild(badge)}
+      if(badge){if(count)badge.textContent=lineSocialBadgeText(count);else badge.remove()}
+    });
+  }
+  async function lineSocialPollInbox(){
+    if(!lineSocialSession?.token||lineSocialInboxPollingBusy)return;
+    lineSocialInboxPollingBusy=true;
+    try{
+      const [friends,conversations]=await Promise.all([lineSocialApi("/friends"),lineSocialApi("/conversations")]);
+      const changed=lineSocialApplyInboxSnapshot(friends,conversations,{notifyIncoming:true});
+      if(changed&&activeApp==="line"){
+        if((lineView==="tabs"&&(activeLineTab==="home"||activeLineTab==="chat"))||lineView==="social-requests"||lineView==="social-friends"){
+          const current=appWindow.querySelector(".app-content,.line-social-page");
+          const scrollTop=current?.scrollTop||0;
+          renderLine();
+          const next=appWindow.querySelector(".app-content,.line-social-page");
+          if(next)next.scrollTop=scrollTop;
+        }else lineSocialUpdateLiveBadges();
+      }
+    }catch(error){console.warn("LINE inbox sync skipped:",error)}
+    finally{lineSocialInboxPollingBusy=false}
+  }
+  async function lineSocialRefresh(options){
     if(!lineSocialSession?.token)return false;
+    const config=options||{};
     try{
       const [me,friends,conversations]=await Promise.all([
         lineSocialApi("/me"),lineSocialApi("/friends"),lineSocialApi("/conversations")
       ]);
       lineSocialSaveProfile(me.profile);
-      lineSocialFriends=friends.friends||[];
-      lineSocialIncoming=friends.incoming||[];
-      lineSocialOutgoing=friends.outgoing||[];
-      lineSocialConversations=conversations.conversations||[];
-      lineSocialFriendsLoaded=true;lineSocialConversationLoaded=true;
-      return true;
+      const changed=lineSocialApplyInboxSnapshot(friends,conversations,{notifyIncoming:config.notifyIncoming===true});
+      lineSocialStartInboxPolling();
+      return changed;
     }catch(error){
       if(!lineSocialSession?.token){lineView="social-account";showToast("登入狀態已失效，請使用恢復碼登入");}
-      else showToast(error.message||"玩家好友資料暫時無法載入");
+      else if(!config.silent)showToast(error.message||"玩家好友資料暫時無法載入");
       return false;
     }
   }
@@ -3201,8 +3289,10 @@ button.line-group-member-row{cursor:pointer}
     lineSocialActiveConversationId=conversationId;
     lineSocialMessages=[];
     lineView="social-chat";renderLine();
-    try{await lineSocialLoadMessages("")}
-    catch(error){showToast(error.message||"聊天室訊息暫時無法載入")}
+    try{
+      await lineSocialLoadMessages("");
+      await lineSocialRefresh({silent:true});
+    }catch(error){showToast(error.message||"聊天室訊息暫時無法載入")}
     if(lineView==="social-chat"&&lineSocialActiveConversationId===conversationId)lineSocialStartPolling();
   }
   async function lineSocialLoadMessages(afterId){
@@ -7413,7 +7503,7 @@ function mergeLineApiContent(first,next){
 
   refreshWallpaperStatus();
   restoreSavedWallpapers().then(()=>refreshWallpaperStatus());
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden){scheduleLineIncomingCall();scheduleLineDailyNote()}});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden){lineSocialPollInbox();scheduleLineIncomingCall();scheduleLineDailyNote()}});
   hydrateLineHistories().then(()=>scheduleLineIncomingCall());
 })();
 </script>
