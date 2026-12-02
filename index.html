@@ -2104,7 +2104,7 @@ button.line-group-member-row{cursor:pointer}
   let lineSocialFriends=[],lineSocialIncoming=[],lineSocialOutgoing=[],lineSocialConversations=[];
   let lineSocialSearchResult=null,lineSocialSearchQuery="",lineSocialSearchStatus="idle",lineSocialAddMenuOpen=false;
   let lineSocialActiveConversationId="",lineSocialMessages=[],lineSocialPollingTimer=null,lineSocialPollingBusy=false,lineSocialSending=false,lineSocialSelectedMembers=new Set();
-  let lineSocialInboxTimer=null,lineSocialInboxPollingBusy=false,lineSocialInboxSnapshotReady=false;
+  let lineSocialInboxTimer=null,lineSocialInboxPollingBusy=false,lineSocialInboxSnapshotReady=false,lineSocialServiceWorkerReady=null;
   let lineSocialLastUnreadMessageIds=new Map(),lineSocialLastIncomingRequestIds=new Set();
   let lineSocialFriendsLoaded=false,lineSocialConversationLoaded=false,lineSocialCurrentViewReturn="tabs",lineSocialAutoLoadAttempted=false,lineSocialStorageReady=null;
 
@@ -3003,10 +3003,27 @@ button.line-group-member-row{cursor:pointer}
       lineView="tabs";activeLineTab="home";renderLine();showToast("已登入原本的玩家 LINE 帳號");
     }catch(error){showToast(error.message||"帳號恢復失敗")}
   }
+  function lineSocialRegisterServiceWorker(){
+    if(!("serviceWorker" in navigator))return Promise.resolve(null);
+    if(lineSocialServiceWorkerReady)return lineSocialServiceWorkerReady;
+    lineSocialServiceWorkerReady=navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(error=>{
+      console.warn("LINE notification service worker unavailable:",error);
+      return null;
+    });
+    return lineSocialServiceWorkerReady;
+  }
   function lineSocialNotify(title,body,tag){
     if(typeof window.Notification==="function"&&window.Notification.permission==="granted"&&(document.hidden||activeApp!=="line")){
+      const options={body:String(body||"有新訊息"),tag:String(tag||"line-social"),renotify:true};
+      if("serviceWorker" in navigator){
+        lineSocialRegisterServiceWorker().then(registration=>{
+          if(registration&&typeof registration.showNotification==="function")return registration.showNotification(title,options);
+          try{const notice=new window.Notification(title,options);notice.onclick=()=>{try{window.focus();notice.close()}catch(_){}}}catch(error){console.warn("LINE browser notification unavailable:",error)}
+        }).catch(error=>console.warn("LINE system notification failed:",error));
+        return;
+      }
       try{
-        const notice=new window.Notification(title,{body:String(body||"有新訊息"),tag:String(tag||"line-social")});
+        const notice=new window.Notification(title,options);
         notice.onclick=()=>{try{window.focus();notice.close()}catch(_){}};
         return;
       }catch(error){console.warn("LINE browser notification unavailable:",error)}
@@ -3161,6 +3178,7 @@ button.line-group-member-row{cursor:pointer}
   async function lineSocialEnableNotifications(){
     if(typeof window.Notification!=="function"){showToast("目前瀏覽器不支援系統通知");return}
     try{
+      await lineSocialRegisterServiceWorker();
       const permission=await window.Notification.requestPermission();
       if(permission==="granted")showToast("新訊息通知已開啟");
       else showToast(permission==="denied"?"通知被瀏覽器封鎖了，請到網站設定中允許":"尚未開啟通知");
@@ -7503,6 +7521,7 @@ function mergeLineApiContent(first,next){
   appWindow.addEventListener("touchstart",e=>{startY=e.touches[0].clientY},{passive:true});
   appWindow.addEventListener("touchend",e=>{if(startY!==null&&startY-e.changedTouches[0].clientY>75&&e.changedTouches[0].clientY>window.innerHeight-90)goHome();startY=null},{passive:true});
 
+  lineSocialRegisterServiceWorker();
   refreshWallpaperStatus();
   restoreSavedWallpapers().then(()=>refreshWallpaperStatus());
   document.addEventListener("visibilitychange",()=>{if(!document.hidden){lineSocialPollInbox();scheduleLineIncomingCall();scheduleLineDailyNote()}});
