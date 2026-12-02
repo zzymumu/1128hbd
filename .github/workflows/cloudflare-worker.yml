@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "worker/index.js"
+      - "migrations/**"
       - ".github/workflows/cloudflare-worker.yml"
   workflow_dispatch:
 
@@ -25,10 +26,52 @@ jobs:
         if: ${{ env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == '' }}
         run: echo "::notice::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in repository Actions secrets to enable automatic Worker deployment."
 
+      - name: Set up Node.js
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Wrangler
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: npm install --global wrangler@4
+
+      - name: Provision player social D1 database
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          DB_NAME="1128hbd-player-social"
+          API="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/d1/database"
+          LIST="$(curl --fail --silent --show-error -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "${API}")"
+          DB_ID="$(printf '%s' "${LIST}" | jq -r --arg name "${DB_NAME}" '.result[]? | select(.name == $name) | .uuid' | head -n 1)"
+          if [ -z "${DB_ID}" ] || [ "${DB_ID}" = "null" ]; then
+            PAYLOAD="$(jq -n --arg name "${DB_NAME}" '{name: $name}')"
+            CREATED="$(curl --fail --silent --show-error -X POST "${API}" -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json" --data "${PAYLOAD}")"
+            printf '%s' "${CREATED}" | jq -e '.success == true' >/dev/null
+            DB_ID="$(printf '%s' "${CREATED}" | jq -r '.result.uuid')"
+          fi
+          test -n "${DB_ID}"
+          cat > wrangler.toml <<EOF
+          name = "1128hbd-line-ai"
+          main = "worker/index.js"
+          compatibility_date = "2026-11-28"
+
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "${DB_NAME}"
+          database_id = "${DB_ID}"
+          EOF
+          echo "Provisioned D1 binding for ${DB_NAME}"
+
+      - name: Apply player social database migration
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: wrangler d1 execute 1128hbd-player-social --remote --file=migrations/0001_player_social.sql --yes --config wrangler.toml
+
       - name: Deploy LINE AI Worker
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ env.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy worker/index.js --name 1128hbd-line-ai --compatibility-date 2026-11-28
+          command: deploy --config wrangler.toml
