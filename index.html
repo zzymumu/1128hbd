@@ -4311,7 +4311,7 @@ function linePageHtml(){
     return turns>=6;
   }
   function renderLine(){
-    if(lineSocialSession?.token&&!lineSocialAutoLoadAttempted){lineSocialAutoLoadAttempted=true;lineSocialRefresh().then(()=>{if(activeApp==="line"&&lineView==="tabs")renderLine()})}
+    if(lineSocialSession?.token&&!lineSocialAutoLoadAttempted){lineSocialAutoLoadAttempted=true;lineSocialRefresh().then(()=>{if(activeApp==="line")renderLine()})}
     revokeLineVoomObjectUrls();
     if(!lineMonsterAvatarLoaded&&!lineMonsterAvatarLoading)hydrateLineMonsterAvatar();
     if(lineView==="tabs"&&activeLineTab==="voom"&&!lineVoomLoaded&&!lineVoomLoading)hydrateLineVoomPosts();
