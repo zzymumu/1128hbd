@@ -2610,13 +2610,39 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     const displayName=String(chat.remark||"").trim()||character.name;
     return '<button class="line-friend-row" data-line-action="open-chat" data-character-id="'+characterId+'">'+lineCharacterAvatarHtml(characterId,"line-friend-avatar")+'<span class="line-friend-copy"><span class="line-friend-name">'+lineEscape(displayName)+'</span><span class="line-friend-sub">'+lineEscape(subtitle||"傳送訊息，開始聊天吧")+'</span></span><span style="color:#c4c7cc;font-size:22px">›</span></button>';
   }
+
+  function lineGroupMember(id){
+    return LINE_GROUP_MEMBERS.find(member=>member.id===id)||LINE_GROUP_MEMBERS[0];
+  }
+  function lineGroupMemberName(id){
+    return lineGroupMember(id).nickname;
+  }
+  function lineGroupMemberAvatarHtml(id,className){
+    const member=lineGroupMember(id);
+    const avatar=id==="monster"?(lineMonsterAvatarUrl||member.avatar):member.avatar;
+    if(avatar)return '<img class="'+className+'" src="'+lineEscape(avatar)+'" alt="'+lineEscape(member.name)+'">';
+    return '<span class="'+className+' line-character-avatar-placeholder" style="background:'+member.color+'">'+lineEscape(member.initial)+'</span>';
+  }
+  function lineGroupAvatarStackHtml(className){
+    return '<span class="line-group-avatar-stack '+(className||'')+'">'+LINE_GROUP_MEMBERS.map(member=>lineGroupMemberAvatarHtml(member.id,"line-group-stack-avatar")).join("")+'</span>';
+  }
+  function lineGroupLastPreview(){
+    const last=lineGroupMessages.slice().reverse().find(message=>message.deliveryStatus!=="failed");
+    if(!last)return "怪獸、阿信、瑪莎、石頭、冠佑都在這裡";
+    const who=last.role==="user"?"你":lineGroupMemberName(last.speakerId);
+    return who+"："+String(last.content||"").replace(/\s+/g," ").slice(0,48);
+  }
+  function lineGroupFriendRow(){
+    return '<button class="line-friend-row" data-line-action="open-group-chat">'+lineGroupAvatarStackHtml("line-group-row-avatar")+'<span class="line-friend-copy"><span class="line-friend-name">五月天</span><span class="line-friend-sub">'+lineEscape(lineGroupLastPreview())+'</span></span><span style="color:#c4c7cc;font-size:22px">›</span></button>';
+  }
+
   function lineHomePage(){
     return lineTop("好友",'<button data-toast="搜尋好友">'+lineIcons.search+'</button><button data-toast="新增好友">'+lineIcons.add+'</button><button data-toast="QR Code">'+lineIcons.qr+'</button>')+
-      '<div class="app-content"><div class="line-search">'+lineIcons.search+'<span>搜尋</span></div><div class="line-home-section"><div class="line-section-title">我的個人資料</div><button class="line-profile" data-line-action="open-profile">'+linePlayerAvatar()+'<span class="line-profile-copy"><span class="line-profile-name">我的個人資料</span><span class="line-profile-sub">'+(lineStore.avatar?"編輯個人資料":"點擊設定你的 LINE 頭像")+'</span></span><span style="color:#c4c7cc;font-size:22px">›</span></button><div class="line-section-title" style="margin-top:22px">好友</div>'+lineFriendRow("monster","有空來聊聊天")+lineFriendRow("masa","你們是很好的朋友，隨時可以找他吐槽")+'<div class="line-section-title" style="margin-top:22px">服務</div><div class="line-row"><span class="line-row-icon">▦</span>貼圖小舖<span class="chev">›</span></div><div class="line-row"><span class="line-row-icon">♫</span>LINE MUSIC<span class="chev">›</span></div></div></div>'+lineTabsHtml();
+      '<div class="app-content"><div class="line-search">'+lineIcons.search+'<span>搜尋</span></div><div class="line-home-section"><div class="line-section-title">我的個人資料</div><button class="line-profile" data-line-action="open-profile">'+linePlayerAvatar()+'<span class="line-profile-copy"><span class="line-profile-name">我的個人資料</span><span class="line-profile-sub">'+(lineStore.avatar?"編輯個人資料":"點擊設定你的 LINE 頭像")+'</span></span><span style="color:#c4c7cc;font-size:22px">›</span></button><div class="line-section-title" style="margin-top:22px">群組</div>'+lineGroupFriendRow()+'<div class="line-section-title" style="margin-top:22px">好友</div>'+lineFriendRow("monster","有空來聊聊天")+lineFriendRow("masa","你們是很好的朋友，隨時可以找他吐槽")+'<div class="line-section-title" style="margin-top:22px">服務</div><div class="line-row"><span class="line-row-icon">▦</span>貼圖小舖<span class="chev">›</span></div><div class="line-row"><span class="line-row-icon">♫</span>LINE MUSIC<span class="chev">›</span></div></div></div>'+lineTabsHtml();
   }
   function lineChatListPage(){
     return lineTop("聊天",'<button data-toast="搜尋聊天">'+lineIcons.search+'</button><button data-toast="新增聊天">'+lineIcons.add+'</button>')+
-      '<div class="app-content"><div class="line-search">'+lineIcons.search+'<span>搜尋</span></div><div class="line-list">'+lineFriendRow("monster","還沒有訊息，傳個訊息開始聊天吧")+lineFriendRow("masa","還沒有訊息，隨時可以找他聊聊")+'</div></div>'+lineTabsHtml();
+      '<div class="app-content"><div class="line-search">'+lineIcons.search+'<span>搜尋</span></div><div class="line-list">'+lineGroupFriendRow()+lineFriendRow("monster","還沒有訊息，傳個訊息開始聊天吧")+lineFriendRow("masa","還沒有訊息，隨時可以找他聊聊")+'</div></div>'+lineTabsHtml();
   }
 
   function openLineVoomDB(){
@@ -3579,6 +3605,30 @@ function lineChatPage(){
     const stickerPanel=lineStickerPanelOpen?'<div class="line-sticker-panel"><div class="line-sticker-panel-head"><span class="line-sticker-panel-title">選擇一張貼圖</span><button type="button" data-line-action="add-custom-sticker">＋ 自訂貼圖</button></div><div class="line-sticker-grid">'+LINE_STICKERS.map(sticker=>'<button type="button" class="line-sticker-choice" data-line-sticker="'+sticker.id+'"><span>'+sticker.emoji+'</span><small>'+sticker.label+'</small></button>').join("")+'</div>'+(customStickerTiles?'<div class="line-custom-sticker-grid">'+customStickerTiles+'</div>':'<div class="line-custom-sticker-empty">還沒有自訂貼圖，點右上角把喜歡的圖片加入吧</div>')+'</div>':"";
     return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button>'+lineCharacterAvatarHtml(lineActiveCharacterId,"line-chat-mini-avatar")+'<button class="line-chat-title-button" data-line-action="open-friend-profile" aria-label="好友資料">'+(lineActiveCharacterId==="monster"?'<span class="line-chat-title-name">'+lineEscape(lineDisplayName())+'</span><small class="line-chat-title-status">'+lineEscape(lineMonsterCurrentStatus().title)+'</small>':lineEscape(lineDisplayName()))+'</button><button data-line-action="start-voice-call" aria-label="語音通話">'+lineIcons.call+'</button><button data-line-action="clear-chat" aria-label="清除聊天記錄" title="清除聊天記錄" style="font-size:13px;font-weight:600;color:#e45b5b;padding:5px 3px">清除</button><button data-line-action="open-friend-profile" aria-label="好友資料" style="font-size:23px;line-height:1;padding:0 4px">⋯</button></div><div class="line-chat-messages" id="lineChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+pending+typing+'</div>'+stickerPanel+'<form class="line-chat-composer" id="lineComposer"><button type="button" data-line-action="toggle-stickers" aria-label="貼圖">'+lineIcons.add+'</button><button type="button" data-line-action="pick-photo" aria-label="照片">'+lineIcons.photo+'</button><button type="button" class="line-chat-mic '+(lineVoiceRecording?"recording":"")+'" data-line-action="record-voice" aria-label="'+(lineVoiceRecording?"結束錄音":"錄製語音")+'" '+(lineSending||lineVoiceStarting||lineVoiceFinalizing?"disabled":"")+'>'+(lineVoiceRecording?lineIcons.stop:lineIcons.mic)+'</button><input class="line-chat-input" id="lineMessageInput" type="text" maxlength="1200" autocomplete="off" placeholder="'+(lineVoiceRecording?"錄音中，點紅色按鈕結束":lineVoiceStarting?"正在啟動麥克風…":lineVoiceFinalizing?"正在整理語音…":"輸入訊息")+'" '+(lineSending||lineVoiceRecording||lineVoiceStarting||lineVoiceFinalizing?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineSending||lineVoiceRecording||lineVoiceStarting||lineVoiceFinalizing?"disabled":"")+'>送出</button><input id="linePhotoInput" type="file" accept="image/*" hidden><input id="lineStickerInput" type="file" accept="image/*" multiple hidden></form>'+linePhotoPickerHtml();
   }
+
+  function lineGroupMessageRow(message,index){
+    const mine=message.role==="user";
+    const avatar=mine
+      ? (lineStore.avatar?'<img class="line-group-message-avatar" src="'+lineEscape(lineStore.avatar)+'" alt="我的 LINE 頭像">':'<span class="line-group-message-avatar line-group-user-placeholder">我</span>')
+      : lineGroupMemberAvatarHtml(message.speakerId,"line-group-message-avatar");
+    const meta=lineMessageTime(message.time);
+    const status=mine&&message.deliveryStatus==="failed"?"未送達　":"";
+    if(mine){
+      return '<div class="line-group-message-row mine">'+
+        '<div class="line-group-message-stack"><div class="line-group-message-bubble">'+lineEscape(message.content)+'</div><div class="line-group-message-meta">'+status+meta+'</div></div>'+avatar+
+        '</div>';
+    }
+    return '<div class="line-group-message-row theirs">'+avatar+
+      '<div class="line-group-message-stack"><div class="line-group-sender">'+lineEscape(lineGroupMemberName(message.speakerId))+'</div><div class="line-group-message-bubble">'+lineEscape(message.content)+'</div><div class="line-group-message-meta">'+meta+'</div></div>'+
+      '</div>';
+  }
+  function lineGroupChatPage(){
+    const messages=lineGroupMessages.map((message,index)=>lineGroupMessageRow(message,index)).join("");
+    const typing=lineGroupSending?'<div class="line-group-typing">有人正在輸入⋯</div>':"";
+    const empty=messages?"":'<div class="line-chat-empty">五個人都在這裡！<br>今天想跟大家聊什麼？</div>';
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button>'+lineGroupAvatarStackHtml("line-group-header-avatar")+'<div class="line-group-title-copy"><span class="line-group-title-main">五月天</span><small>5 位成員</small></div><button data-line-action="clear-group-chat" aria-label="清除群聊記錄" title="清除群聊記錄" style="font-size:13px;font-weight:600;color:#e45b5b;padding:5px 3px">清除</button></div><div class="line-chat-messages line-group-chat-messages" id="lineGroupChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+typing+'</div><form class="line-chat-composer line-group-composer" id="lineGroupComposer"><input class="line-chat-input" id="lineGroupMessageInput" type="text" maxlength="800" autocomplete="off" placeholder="'+(lineGroupSending?"大家正在回覆⋯":"傳訊息給大家")+'" '+(lineGroupSending?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineGroupSending?"disabled":"")+'>送出</button></form>';
+  }
+
 function linePageHtml(){
     if(lineView==="profile")return lineProfilePage();
     if(lineView==="friend-profile")return lineFriendProfilePage();
@@ -3591,6 +3641,7 @@ function linePageHtml(){
     if(lineView==="shared-album")return lineSharedAlbumPage();
     if(lineView==="shared-playlist")return lineSharedPlaylistPage();
     if(lineView==="chat")return lineChatPage();
+    if(lineView==="group-chat")return lineGroupChatPage();
     if(activeLineTab==="home")return lineHomePage();
     if(activeLineTab==="chat")return lineChatListPage();
     return lineOtherTabPage();
