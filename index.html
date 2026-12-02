@@ -1309,6 +1309,23 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
 .line-social-composer .line-mention-option:active{background:#f4f7f5!important}
 .line-mention-highlight{color:#159447;font-weight:700;background:transparent;border-radius:0;padding:0}
 .line-group-composer .line-chat-input{min-width:0}
+/* Fix LINE mention picker buttons inheriting the composer's tiny icon-button layout. */
+.line-mention-picker{width:min(286px,calc(100vw - 40px));max-height:min(320px,45vh);overflow-y:auto;overscroll-behavior:contain}
+.line-mention-picker .line-mention-option{display:flex!important;flex:0 0 44px!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;box-sizing:border-box!important;width:100%!important;height:44px!important;min-height:44px!important;padding:6px 10px!important;border:0!important;border-radius:11px!important;background:transparent!important;color:#30363b!important;text-align:left!important;font-size:13px!important;font-weight:500!important;box-shadow:none!important}
+.line-mention-picker .line-mention-option:active{background:#f4f7f5!important}
+.line-mention-picker .line-mention-option>span:nth-child(2){flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.line-mention-picker .line-mention-option small{margin-left:auto;white-space:nowrap;color:#8b9690;font-size:10px;font-weight:500}
+.line-mention-picker .line-mention-initial{display:grid;flex:0 0 28px;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#f0f4f1;color:#557661;font-size:11px;font-weight:700}
+.line-group-message-row{align-items:flex-start}
+.line-group-message-stack{display:flex;flex:0 1 auto;flex-direction:column;align-items:flex-start;gap:3px;width:fit-content;max-width:88%;min-width:0}
+.line-group-message-content-row{display:flex;align-items:center;gap:7px;width:100%;max-width:100%;min-width:0}
+.line-group-message-bubble{flex:0 1 auto;max-width:calc(100% - 39px)}
+.line-group-message-row.mine .line-group-message-stack{align-items:flex-end}
+.line-group-message-row.mine .line-group-message-content-row{justify-content:flex-end}
+.line-group-message-row.theirs .line-group-message-content-row{justify-content:flex-start}
+.line-group-message-row.theirs .line-group-avatar-button{width:32px;height:32px;margin:0!important;flex:0 0 32px}
+.line-group-message-row.mine .line-group-message-avatar{display:block;margin:0!important;flex:0 0 32px}
+
 
 
 /* Six-member LINE group details and friend-request flow. */
@@ -4701,7 +4718,26 @@ function lineChatPage(){
       return '<div class="line-custom-sticker-item"><button type="button" class="line-sticker-choice line-custom-sticker-choice" data-line-custom-sticker="'+lineEscape(record.id)+'"><img src="'+url+'" alt="'+lineEscape(record.name||"自訂貼圖")+'"><small>'+lineEscape(record.name||"自訂貼圖")+'</small></button><button type="button" class="line-custom-sticker-remove" data-line-custom-sticker-delete="'+lineEscape(record.id)+'" aria-label="刪除貼圖">×</button></div>';
     }).join("");
     const stickerPanel=lineStickerPanelOpen?'<div class="line-sticker-panel"><div class="line-sticker-panel-head"><span class="line-sticker-panel-title">選擇一張貼圖</span><button type="button" data-line-action="add-custom-sticker">＋ 自訂貼圖</button></div><div class="line-sticker-grid">'+LINE_STICKERS.map(sticker=>'<button type="button" class="line-sticker-choice" data-line-sticker="'+sticker.id+'"><span>'+sticker.emoji+'</span><small>'+sticker.label+'</small></button>').join("")+'</div>'+(customStickerTiles?'<div class="line-custom-sticker-grid">'+customStickerTiles+'</div>':'<div class="line-custom-sticker-empty">還沒有自訂貼圖，點右上角把喜歡的圖片加入吧</div>')+'</div>':"";
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button>'+lineCharacterAvatarHtml(lineActiveCharacterId,"line-chat-mini-avatar")+'<button class="line-chat-title-button" data-line-action="open-friend-profile" aria-label="好友資料">'+(lineActiveCharacterId==="monster"?'<span class="line-chat-title-name">'+lineEscape(lineDisplayName())+'</span><small class="line-chat-title-status">'+lineEscape(lineMonsterCurrentStatus().title)+'</small>':lineEscape(lineDisplayName()))+'</button>'+(lineActiveCharacterId==="monster"?'<button data-line-action="start-voice-call" aria-label="語音通話">'+lineIcons.call+'</button>':"")+'<button data-line-action="clear-chat" aria-label="清除聊天記錄" title="清除聊天記錄" style="font-size:13px;font-weight:600;color:#e45b5b;padding:5px 3px">清除</button><button data-line-action="open-friend-profile" aria-label="好友資料" style="font-size:23px;line-height:1;padding:0 4px">⋯</button></div><div class="line-chat-messages'+(lineActiveCharacterId==="monster"?"":" line-chat-messages-other")+'" id="lineChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+pending+typing+'</div>'+stickerPanel+'<form class="line-chat-composer" id="lineComposer"><button type="button" data-line-action="toggle-stickers" aria-label="貼圖">'+lineIcons.add+'</button><button type="button" data-line-action="pick-photo" aria-label="照片">'+lineIcons.photo+'</button><button type="button" class="line-chat-mic '+(lineVoiceRecording?"recording":"")+'" data-line-action="record-voice" aria-label="'+(lineVoiceRecording?"結束錄音":"錄製語音")+'" '+(lineSending||lineVoiceStarting||lineVoiceFinalizing?"disabled":"")+'>'+(lineVoiceRecording?lineIcons.stop:lineIcons.mic)+'</button><input class="line-chat-input" id="lineMessageInput" type="text" maxlength="1200" autocomplete="off" placeholder="'+(lineVoiceRecording?"錄音中，點紅色按鈕結束":lineVoiceStarting?"正在啟動麥克風…":lineVoiceFinalizing?"正在整理語音…":"輸入訊息")+'" '+(lineSending||lineVoiceRecording||lineVoiceStarting||lineVoiceFinalizing?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineSending||lineVoiceRecording||lineVoiceStarting||lineVoiceFinalizing?"disabled":"")+'>送出</button><input id="linePhotoInput" type="file" accept="image/*" hidden><input id="lineStickerInput" type="file" accept="image/*" multiple hidden></form>'+linePhotoPickerHtml();
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button>'+lineCharacterAvatarHtml(lineActiveCharacterId,"line-chat-mini-avatar")+'<button class=  function lineGroupMessageRow(message,index){
+    const mine=message.role==="user";
+    const avatar=mine
+      ? (lineStore.avatar?'<img class="line-group-message-avatar" src="'+lineEscape(lineStore.avatar)+'" alt="我的 LINE 頭像">':'<span class="line-group-message-avatar line-group-user-placeholder">我</span>')
+      : lineGroupMemberAvatarHtml(message.speakerId,"line-group-message-avatar");
+    const meta=lineMessageTime(message.time);
+    const status=mine&&message.deliveryStatus==="failed"?"未送達　":"";
+    const bubble='<div class="line-group-message-bubble">'+lineRenderMentionText(message.content)+'</div>';
+    if(mine){
+      return '<div class="line-group-message-row mine"><div class="line-group-message-stack">'+
+        '<div class="line-group-message-content-row">'+bubble+avatar+'</div>'+
+        '<div class="line-group-message-meta">'+status+meta+'</div></div></div>';
+    }
+    const clickableAvatar='<button type="button" class="line-group-avatar-button" data-line-action="open-group-member-profile" data-member-id="'+lineEscape(message.speakerId)+'">'+avatar+'</button>';
+    return '<div class="line-group-message-row theirs"><div class="line-group-message-stack">'+
+      '<button type="button" class="line-group-sender line-group-sender-button" data-line-action="open-group-member-profile" data-member-id="'+lineEscape(message.speakerId)+'">'+lineEscape(lineGroupMemberName(message.speakerId))+'</button>'+
+      '<div class="line-group-message-content-row">'+bubble+clickableAvatar+'</div>'+
+      '<div class="line-group-message-meta">'+meta+'</div></div></div>';
+  }
+ine-chat-input" id="lineMessageInput" type="text" maxlength="1200" autocomplete="off" placeholder="'+(lineVoiceRecording?"錄音中，點紅色按鈕結束":lineVoiceStarting?"正在啟動麥克風…":lineVoiceFinalizing?"正在整理語音…":"輸入訊息")+'" '+(lineSending||lineVoiceRecording||lineVoiceStarting||lineVoiceFinalizing?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineSending||lineVoiceRecording||lineVoiceStarting||lineVoiceFinalizing?"disabled":"")+'>送出</button><input id="linePhotoInput" type="file" accept="image/*" hidden><input id="lineStickerInput" type="file" accept="image/*" multiple hidden></form>'+linePhotoPickerHtml();
   }
 
   function lineGroupMessageRow(message,index){
