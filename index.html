@@ -1292,6 +1292,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
 .line-group-sender{font-size:10px;color:#53616b;padding:0 4px}
 .line-group-message-bubble{box-sizing:border-box;width:fit-content;max-width:100%;min-width:0;padding:9px 12px;border-radius:15px;background:#fff;color:#202329;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 1px 1px #52677718}
 .line-group-message-row.mine .line-group-message-bubble{background:#9eea68}
+.line-group-message-row.mine .line-group-message-bubble.line-image-bubble{background:transparent;box-shadow:none;padding:0}
 .line-group-message-meta{font-size:9px;color:#52616a;white-space:nowrap;padding:0 3px}
 .line-group-typing{width:max-content;margin:0 0 12px 39px;padding:8px 12px;border-radius:14px;background:#ffffffd9;color:#87929a;font-size:11px}
 .line-group-composer{gap:9px}
@@ -2219,18 +2220,30 @@ button.line-group-member-row{cursor:pointer}
 
   function normalizeLineGroupMessages(raw){
     const allowed=new Set(LINE_GROUP_MEMBERS.map(member=>member.id));
-    return (Array.isArray(raw)?raw:[]).filter(item=>item&&typeof item==="object"&&["user","assistant"].includes(item.role)&&typeof item.content==="string")
-      .slice(-500).map((item,index)=>{
-        const role=item.role==="user"?"user":"assistant";
-        const speakerId=role==="user"?"user":allowed.has(item.speakerId)?item.speakerId:"monster";
-        const content=String(item.content||"").trim().slice(0,1200);
-        return {
-          id:typeof item.id==="string"?item.id:"group-"+index+"-"+String(item.time||Date.now()),
-          role,speakerId,content,
-          time:Number.isFinite(Number(item.time))?Number(item.time):Date.now(),
-          deliveryStatus:["pending","sent","failed"].includes(item.deliveryStatus)?item.deliveryStatus:"sent"
-        };
-      }).filter(item=>item.content);
+    return (Array.isArray(raw)?raw:[]).filter(item=>item&&typeof item==="object"&&["user","assistant"].includes(item.role)&&(
+      typeof item.content==="string"||
+      (item.type==="image"&&typeof item.imageData==="string")||
+      (item.type==="sticker"&&(typeof item.stickerImageData==="string"||typeof item.stickerEmoji==="string"))
+    )).slice(-500).map((item,index)=>{
+      const role=item.role==="user"?"user":"assistant";
+      const speakerId=role==="user"?"user":allowed.has(item.speakerId)?item.speakerId:"monster";
+      const type=item.type==="image"||item.type==="sticker"?item.type:"text";
+      const imageData=type==="image"&&/^data:image\/[a-z0-9.+-]+;base64,/i.test(item.imageData||"")&&item.imageData.length<=1800000?item.imageData:"";
+      const stickerImageData=type==="sticker"&&/^data:image\/[a-z0-9.+-]+;base64,/i.test(item.stickerImageData||"")&&item.stickerImageData.length<=1800000?item.stickerImageData:"";
+      if(type==="image"&&!imageData)return null;
+      if(type==="sticker"&&!stickerImageData&&!item.stickerEmoji)return null;
+      return {
+        id:typeof item.id==="string"?item.id:"group-"+index+"-"+String(item.time||Date.now()),
+        role,speakerId,content:String(item.content||"").trim().slice(0,1200),
+        ...(type!=="text"?{type}:{}),
+        ...(imageData?{imageData}:{}),
+        ...(stickerImageData?{stickerImageData}:{}),
+        ...(typeof item.stickerEmoji==="string"?{stickerEmoji:item.stickerEmoji.slice(0,12)}:{}),
+        ...(typeof item.stickerLabel==="string"?{stickerLabel:item.stickerLabel.slice(0,80)}:{}),
+        time:Number.isFinite(Number(item.time))?Number(item.time):Date.now(),
+        deliveryStatus:["pending","sent","failed"].includes(item.deliveryStatus)?item.deliveryStatus:"sent"
+      };
+    }).filter(item=>item&&(item.content||item.imageData||item.stickerImageData||item.stickerEmoji));
   }
 
   function safeReadLineStorage(key){
@@ -4733,7 +4746,20 @@ function lineChatPage(){
       : lineGroupMemberAvatarHtml(message.speakerId,"line-group-message-avatar");
     const meta=lineMessageTime(message.time);
     const status=mine&&message.deliveryStatus==="failed"?"未送達　":"";
-    const bubble='<div class="line-group-message-bubble">'+lineRenderMentionText(message.content)+'</div>';
+    let bubbleClass="",bubbleContent="";
+    if(message.type==="image"&&typeof message.imageData==="string"&&/^data:image\//i.test(message.imageData)){
+      bubbleClass=" line-image-bubble";
+      bubbleContent='<div class="line-image-content"><img src="'+lineEscape(message.imageData)+'" alt="群組照片"></div>'+(message.content?'<div class="line-image-caption">'+lineEscape(message.content)+'</div>':"");
+    }else if(message.type==="sticker"&&typeof message.stickerImageData==="string"&&/^data:image\//i.test(message.stickerImageData)){
+      bubbleClass=" line-sticker-bubble line-custom-sticker-bubble";
+      bubbleContent='<img class="line-custom-sticker-image" src="'+lineEscape(message.stickerImageData)+'" alt="自訂貼圖">';
+    }else if(message.type==="sticker"){
+      bubbleClass=" line-sticker-bubble";
+      bubbleContent='<span class="line-sticker-emoji">'+lineEscape(message.stickerEmoji||"🙂")+'</span><span class="line-sticker-label">'+lineEscape(message.stickerLabel||"貼圖")+'</span>';
+    }else{
+      bubbleContent=lineRenderMentionText(message.content);
+    }
+    const bubble='<div class="line-group-message-bubble'+bubbleClass+'">'+bubbleContent+'</div>';
     if(mine){
       return '<div class="line-group-message-row mine"><div class="line-group-message-stack">'+
         '<div class="line-group-message-content-row">'+bubble+avatar+'</div>'+
@@ -4750,7 +4776,12 @@ function lineChatPage(){
     const messages=lineGroupMessages.map((message,index)=>lineGroupMessageRow(message,index)).join("");
     const typing=lineGroupSending?'<div class="line-group-typing">有人正在輸入⋯</div>':"";
     const empty=messages?"":'<div class="line-chat-empty">五個人都在這裡！<br>今天想跟大家聊什麼？</div>';
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><button class="line-group-open-info" data-line-action="open-group-info">'+lineGroupAvatarStackHtml("line-group-header-avatar")+'<span class="line-group-title-copy"><span class="line-group-title-main">五月天</span><small>6 位成員</small></span><span class="line-group-info-chevron">›</span></button><button data-line-action="clear-group-chat" aria-label="清除群聊記錄" title="清除群聊記錄" style="font-size:13px;font-weight:600;color:#e45b5b;padding:5px 3px">清除</button></div><div class="line-chat-messages line-group-chat-messages" id="lineGroupChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+typing+'</div><form class="line-chat-composer line-group-composer" id="lineGroupComposer"><div class="line-mention-picker" id="lineGroupMentionPicker" hidden></div><button type="button" class="line-mention-trigger" data-mention-trigger="mayday" aria-label="艾特群組成員" '+(lineGroupSending?"disabled":"")+'>@</button><input class="line-chat-input" id="lineGroupMessageInput" type="text" maxlength="800" autocomplete="off" placeholder="'+(lineGroupSending?"大家正在回覆⋯":"傳訊息給大家")+'" '+(lineGroupSending?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineGroupSending?"disabled":"")+'>送出</button></form>';
+    const customStickerTiles=lineCustomStickerRecords.map(record=>{
+      const url=URL.createObjectURL(record.blob);lineCustomStickerUrls.push(url);
+      return '<div class="line-custom-sticker-item"><button type="button" class="line-sticker-choice line-custom-sticker-choice" data-line-custom-sticker="'+lineEscape(record.id)+'"><img src="'+url+'" alt="'+lineEscape(record.name||"自訂貼圖")+'"><small>'+lineEscape(record.name||"自訂貼圖")+'</small></button><button type="button" class="line-custom-sticker-remove" data-line-custom-sticker-delete="'+lineEscape(record.id)+'" aria-label="刪除貼圖">×</button></div>';
+    }).join("");
+    const stickerPanel=lineStickerPanelOpen?'<div class="line-sticker-panel"><div class="line-sticker-panel-head"><span class="line-sticker-panel-title">選擇一張貼圖</span><button type="button" data-line-action="add-custom-sticker">＋ 自訂貼圖</button></div><div class="line-sticker-grid">'+LINE_STICKERS.map(sticker=>'<button type="button" class="line-sticker-choice" data-line-sticker="'+sticker.id+'"><span>'+sticker.emoji+'</span><small>'+sticker.label+'</small></button>').join("")+'</div>'+(customStickerTiles?'<div class="line-custom-sticker-grid">'+customStickerTiles+'</div>':'<div class="line-custom-sticker-empty">還沒有自訂貼圖，點右上角把喜歡的圖片加入吧</div>')+'</div>':"";
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><button class="line-group-open-info" data-line-action="open-group-info">'+lineGroupAvatarStackHtml("line-group-header-avatar")+'<span class="line-group-title-copy"><span class="line-group-title-main">五月天</span><small>6 位成員</small></span><span class="line-group-info-chevron">›</span></button><button data-line-action="clear-group-chat" aria-label="清除群聊記錄" title="清除群聊記錄" style="font-size:13px;font-weight:600;color:#e45b5b;padding:5px 3px">清除</button></div><div class="line-chat-messages line-group-chat-messages" id="lineGroupChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+typing+'</div>'+stickerPanel+'<form class="line-chat-composer line-group-composer" id="lineGroupComposer"><div class="line-mention-picker" id="lineGroupMentionPicker" hidden></div><button type="button" data-line-action="toggle-stickers" aria-label="貼圖" '+(lineGroupSending?"disabled":"")+'>'+lineIcons.add+'</button><button type="button" data-line-action="pick-photo" aria-label="照片" '+(lineGroupSending?"disabled":"")+'>'+lineIcons.photo+'</button><button type="button" class="line-mention-trigger" data-mention-trigger="mayday" aria-label="艾特群組成員" '+(lineGroupSending?"disabled":"")+'>@</button><input class="line-chat-input" id="lineGroupMessageInput" type="text" maxlength="800" autocomplete="off" placeholder="'+(lineGroupSending?"大家正在回覆⋯":"傳訊息給大家")+'" '+(lineGroupSending?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineGroupSending?"disabled":"")+'>送出</button><input id="linePhotoInput" type="file" accept="image/*" hidden><input id="lineStickerInput" type="file" accept="image/*" multiple hidden></form>'+linePhotoPickerHtml();
   }
 
 function linePageHtml(){
@@ -5180,13 +5211,22 @@ function linePageHtml(){
     showToast("已取消好友邀請");
   }
 
-  async function sendLineGroupMessage(){
-    const input=$("#lineGroupMessageInput");
-    const content=String(input&&input.value||"").trim().slice(0,800);
-    if(!content||lineGroupSending)return;
+  function lineGroupPromptMessageText(message){
+    if(message.type==="image")return "分享了一張照片"+(message.content?"，補充說："+message.content:"");
+    if(message.type==="sticker"&&message.stickerImageData)return "傳了一張自訂貼圖（"+String(message.stickerLabel||"貼圖")+"）";
+    if(message.type==="sticker")return message.content||("傳了一張貼圖："+String(message.stickerLabel||"貼圖")+" "+String(message.stickerEmoji||""));
+    return String(message.content||"");
+  }
+  async function sendLineGroupPayload(payload){
+    const type=payload&&payload.type==="image"?"image":payload&&payload.type==="sticker"?"sticker":"text";
+    const content=String(payload&&payload.content||"").trim().slice(0,800);
+    if(type==="text"&&!content)return;
+    if(type==="image"&&!(typeof payload.imageData==="string"&&/^data:image\//i.test(payload.imageData))){showToast("這張照片讀取失敗，請重新選擇");return}
+    if(type==="sticker"&&!content&&!payload.stickerImageData&&!payload.stickerEmoji){showToast("找不到這張貼圖，請再選一次");return}
+    if(lineGroupSending)return;
     if(lineSending||lineCallActive){showToast("等目前的聊天或通話結束，再傳群組訊息喔");return}
     if(!hasPlayerApiSettings()){showToast("請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key");return}
-    const pending={id:"group-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),role:"user",speakerId:"user",content,time:Date.now(),deliveryStatus:"pending"};
+    const pending={...payload,type, id:"group-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),role:"user",speakerId:"user",content,time:Date.now(),deliveryStatus:"pending"};
     lineGroupMessages.push(pending);
     lineGroupSending=true;
     lineGroupScrollTop=0;
@@ -5196,17 +5236,28 @@ function linePageHtml(){
     try{
       const requestContext=await lineApiRequestContext();
       const previous=lineGroupMessages.slice(0,-1).filter(message=>message.deliveryStatus!=="failed").slice(-12)
-        .map(message=>(message.role==="user"?"妳":lineGroupMemberName(message.speakerId))+"："+String(message.content||"").replace(/\s+/g," ").slice(0,100))
+        .map(message=>(message.role==="user"?"妳":lineGroupMemberName(message.speakerId))+"："+lineGroupPromptMessageText(message).replace(/\s+/g," ").slice(0,120))
         .join("\n");
-      const mentionedMembers=LINE_GROUP_MEMBERS.filter(member=>content.includes("@"+member.nickname));
+      const messagePrompt=type==="image"
+        ? "妳在五月天群組分享了一張照片。請仔細觀察圖片中實際可見的內容，再讓團員自然接話，不要猜測畫面以外的資訊。"+(content?"\n妳補充說："+content:"")
+        : type==="sticker"&&payload.stickerImageData
+          ? "妳在五月天群組傳了一張自訂 LINE 貼圖（名稱："+String(payload.stickerLabel||"自訂貼圖")+"）。請辨認貼圖畫面、文字和表情真正傳達的意思，再自然接話，不要把它當成生活照片。"+(content?"\n妳補充說："+content:"")
+          : (content||"妳傳了一張貼圖："+String(payload.stickerLabel||"貼圖")+" "+String(payload.stickerEmoji||""));
+      const mentionedMembers=LINE_GROUP_MEMBERS.filter(member=>messagePrompt.includes("@"+member.nickname));
       const mentionInstruction=mentionedMembers.length?"【玩家本輪艾特】玩家明確點名："+mentionedMembers.map(member=>member.nickname).join("、")+"。請讓至少一位被點名的成員優先回應；其他人可以自然插話，但不要忽略艾特。不要把 @ 符號照抄到回覆中。\n":"";
-      const fixed="【群組】五月天（怪獸、阿信、瑪莎、石頭、冠佑）\n"+mentionInstruction+"【玩家最新訊息】\n"+content+"\n\n請接續群聊自然回應。";
+      const fixed="【群組】五月天（怪獸、阿信、瑪莎、石頭、冠佑）\n"+mentionInstruction+"【玩家最新訊息】\n"+messagePrompt+"\n\n請接續群聊自然回應。";
       const historyLimit=Math.max(0,1120-fixed.length);
       const historySnippet=historyLimit>0?previous.slice(-historyLimit):"";
       const prompt=(historySnippet?"【近期群聊紀錄】\n"+historySnippet+"\n\n":"")+fixed;
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,characterId:"group",messages:[{role:"user",content:prompt}],currentTime:getLineDeviceDateTime(),memories:lineMonsterMemoriesForPrompt(),storySettings:lineStorySettingsForApi(),proactiveVoiceEligible:false})});
+      let apiContent=prompt;
+      if(type==="image"&&payload.imageData){
+        apiContent=[{type:"text",text:prompt},{type:"image_url",image_url:{url:payload.imageData,detail:"low"}}];
+      }else if(type==="sticker"&&payload.stickerImageData){
+        apiContent=[{type:"text",text:prompt},{type:"image_url",image_url:{url:payload.stickerImageData,detail:"low"}}];
+      }
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,characterId:"group",messages:[{role:"user",content:apiContent}],currentTime:getLineDeviceDateTime(),memories:lineMonsterMemoriesForPrompt(),storySettings:lineStorySettingsForApi(),proactiveVoiceEligible:false})});
       let data={};try{data=await response.json()}catch(_){}
-      if(!response.ok)throw new Error(data.error||"群組訊息暫時沒有送達，等一下再試試看");
+      if(!response.ok)throw new Error(data.error||"群組訊息暫時沒有送達，等一下再試試看喔");
       const replies=Array.isArray(data.groupMessages)?data.groupMessages.filter(item=>item&&["monster","ashin","masa","stone","guanyou"].includes(item.speaker)&&typeof item.text==="string"&&item.text.trim()).slice(0,4):[];
       if(!replies.length)throw new Error("大家這次沒有回覆成功，再傳一次看看吧");
       pending.deliveryStatus="sent";
@@ -5224,6 +5275,17 @@ function linePageHtml(){
       if(activeApp==="line"&&lineView==="group-chat")renderLine();
       showToast(error&&error.message?error.message:"群組連線暫時不穩定，請稍後再試");
     }
+  }
+  async function sendLineGroupMessage(){
+    const input=$("#lineGroupMessageInput");
+    const content=String(input&&input.value||"").trim().slice(0,800);
+    if(!content)return;
+    await sendLineGroupPayload({type:"text",content});
+  }
+  async function sendLineGroupSticker(sticker){
+    if(!sticker)return;
+    lineStickerPanelOpen=false;
+    await sendLineGroupPayload({type:"sticker",content:"妳傳了一張貼圖："+sticker.label,stickerEmoji:sticker.emoji,stickerLabel:sticker.label});
   }
   async function clearLineGroupChatHistory(){
     if(lineGroupSending){showToast("大家正在回覆，等一下再清除喔");return}
@@ -5876,7 +5938,8 @@ function linePageHtml(){
       const dataUrl=await blobToDataUrl(blob);
       if(dataUrl.length>1800000)throw new Error("這張貼圖還是太大，請換一張圖片");
       lineStickerPanelOpen=false;
-      await sendLinePayload({type:"sticker",content:"",stickerLabel:record.name||"自訂貼圖",stickerImageData:dataUrl});
+      const payload={type:"sticker",content:"",stickerLabel:record.name||"自訂貼圖",stickerImageData:dataUrl};
+      if(lineView==="group-chat")await sendLineGroupPayload(payload);else await sendLinePayload(payload);
     }catch(error){showToast(error.message||"貼圖傳送失敗")}
   }
   async function deleteLineCustomSticker(id){
@@ -5891,6 +5954,7 @@ function linePageHtml(){
   }
   async function sendLineSticker(sticker){
     if(!sticker)return;
+    if(lineView==="group-chat"){await sendLineGroupSticker(sticker);return}
     await sendLinePayload({type:"sticker",content:"（妳傳了一張貼圖："+sticker.label+"）",stickerEmoji:sticker.emoji,stickerLabel:sticker.label});
   }
   function lineVoiceAudioMime(){
@@ -6769,6 +6833,7 @@ function linePageHtml(){
   let photoGridObjectUrls=[],photoViewerObjectUrl=null,activePhotoViewId=null;
   let pendingPhotoFiles=[],pendingPhotoIndex=0,pendingPhotoPreviewUrl=null,pendingPhotoAlbum="library";
   let pendingLinePhotoData=null,pendingLinePhotoUrl=null,pendingLinePhotoName="",pendingLinePhotoId=null,pendingLinePhotoShared=false;
+  let linePhotoPickerTarget="direct",pendingLinePhotoTarget="direct";
   let linePhotoPickerOpen=false,linePhotoPickerRecords=[],linePhotoPickerUrls=[],lineStickerPanelOpen=false;
   let lineCustomStickerRecords=[],lineCustomStickerUrls=[],lineReplyTarget=null,lineReactionPickerIndex=-1;
   let lineVoiceRecording=false,lineVoiceStarting=false,lineVoiceFinalizing=false,lineVoiceSession=null,lineVoiceRecorder=null,lineVoiceStream=null,lineVoiceChunks=[],lineVoiceSpeechRecognition=null,lineVoiceTranscript="";
@@ -7344,6 +7409,7 @@ function mergeLineApiContent(first,next){
     return asParts(first).concat([{type:"text",text:"\n\n"}],asParts(next));
   }
   async function openLinePhotoPicker(){
+    linePhotoPickerTarget=lineView==="group-chat"?"group":"direct";
     lineStickerPanelOpen=false;
     try{linePhotoPickerRecords=await getPhotoRecords()}catch(error){showToast(error.message||"無法讀取相簿");return}
     linePhotoPickerOpen=true;renderLine();
@@ -7358,32 +7424,40 @@ function mergeLineApiContent(first,next){
     return '<div class="line-photo-picker"><div class="line-photo-picker-head"><strong>從相簿選擇</strong><button data-line-action="close-photo-picker">取消</button></div>'+(tiles?'<div class="line-photo-picker-grid">'+tiles+'</div>':'<div class="line-photo-picker-empty">相簿裡還沒有照片<br>可以先從手機新增一張</div>')+'<div class="line-photo-picker-footer"><button data-line-action="pick-device-photo">從手機選擇照片</button></div></div>';
   }
   async function sendLinePhotoFromAlbum(id){
+    const target=linePhotoPickerTarget;
     try{
       const record=await getPhotoRecord(id);if(!record)throw new Error("找不到這張照片");
       const blob=await compressPhotoFile(record.blob,640,0.68);
       linePhotoPickerOpen=false;revokePhotoUrls(linePhotoPickerUrls);renderLine();
-      await openLinePhotoPreview(blob,record.name||"相簿照片",record.id,record.album==="shared",record.caption||"");
+      await openLinePhotoPreview(blob,record.name||"相簿照片",record.id,record.album==="shared",record.caption||"",target);
     }catch(error){linePhotoPickerOpen=false;renderLine();showToast(error.message||"照片傳送失敗")}
   }
-  async function openLinePhotoPreview(blob,name,photoId,isShared,initialCaption){
+  async function openLinePhotoPreview(blob,name,photoId,isShared,initialCaption,target){
     if(pendingLinePhotoUrl)URL.revokeObjectURL(pendingLinePhotoUrl);
+    pendingLinePhotoTarget=target==="group"?"group":(target==="direct"?"direct":linePhotoPickerTarget);
     pendingLinePhotoName=name||"照片";pendingLinePhotoId=photoId||null;pendingLinePhotoShared=isShared===true;
     pendingLinePhotoData=await blobToDataUrl(blob);
     if(pendingLinePhotoData.length>1800000)throw new Error("圖片檔案太大，請換一張較小的圖片");
     pendingLinePhotoUrl=URL.createObjectURL(blob);
     const caption=String(initialCaption||"").slice(0,300);
-    appWindow.insertAdjacentHTML("beforeend",'<div class="line-photo-preview-overlay" id="linePhotoPreview"><div class="line-photo-preview-card"><h3>傳送照片給'+lineEscape(lineDisplayName())+'</h3><img src="'+pendingLinePhotoUrl+'" alt="照片預覽"><div class="line-photo-preview-name">'+lineEscape(pendingLinePhotoName)+(pendingLinePhotoShared?' · 共同相簿':"")+'</div><input id="linePhotoCaption" maxlength="300" value="'+lineEscape(caption)+'" placeholder="想跟他說什麼？（選填）"><div class="line-photo-preview-actions"><button data-line-action="cancel-send-image">取消</button><button data-line-action="confirm-send-image">傳送照片</button></div></div></div>');
+    const recipient=pendingLinePhotoTarget==="group"?"五月天群組":lineDisplayName();
+    appWindow.insertAdjacentHTML("beforeend",'<div class="line-photo-preview-overlay" id="linePhotoPreview"><div class="line-photo-preview-card"><h3>傳送照片到'+lineEscape(recipient)+'</h3><img src="'+pendingLinePhotoUrl+'" alt="照片預覽"><div class="line-photo-preview-name">'+lineEscape(pendingLinePhotoName)+(pendingLinePhotoShared?' · 相簿照片':"")+'</div><input id="linePhotoCaption" maxlength="300" value="'+lineEscape(caption)+'" placeholder="想補充什麼？（選填）"><div class="line-photo-preview-actions"><button data-line-action="cancel-send-image">取消</button><button data-line-action="confirm-send-image">傳送照片</button></div></div></div>');
   }
   function closeLinePhotoPreview(){
-    $("#linePhotoPreview")?.remove();pendingLinePhotoData=null;pendingLinePhotoName="";pendingLinePhotoId=null;pendingLinePhotoShared=false;
+    $("#linePhotoPreview")?.remove();pendingLinePhotoData=null;pendingLinePhotoName="";pendingLinePhotoId=null;pendingLinePhotoShared=false;pendingLinePhotoTarget="direct";
     if(pendingLinePhotoUrl){URL.revokeObjectURL(pendingLinePhotoUrl);pendingLinePhotoUrl=null}
   }
   async function confirmLinePhotoSend(){
     if(!pendingLinePhotoData)return;
     const imageData=pendingLinePhotoData;
     const content=($("#linePhotoCaption")?.value||"").trim();
-    const photoId=pendingLinePhotoId,isShared=pendingLinePhotoShared,photoName=pendingLinePhotoName;
+    const photoId=pendingLinePhotoId,isShared=pendingLinePhotoShared,photoName=pendingLinePhotoName,target=pendingLinePhotoTarget;
     closeLinePhotoPreview();
+    if(target==="group"){
+      const imageContext="玩家在五月天群組分享了一張照片"+(isShared?"（來自模擬器相簿："+photoName+"）":"")+"。請看圖片中實際可見的細節，再讓團員自然回應。";
+      await sendLineGroupPayload({type:"image",content,imageData,photoId,sharedAlbum:isShared,imageContext});
+      return;
+    }
     const imageContext=isShared?"這張照片來自妳和怪獸的共同相簿，照片名稱是「"+photoName+"」。請仔細看畫面裡實際可見的細節，再用你們平常親密自然的方式回應；不要假裝看見照片裡沒有的東西。":"";
     await sendLinePayload({type:"image",content:content,imageData:imageData,photoId:photoId,sharedAlbum:isShared,imageContext:imageContext});
   }
@@ -7391,7 +7465,7 @@ function mergeLineApiContent(first,next){
     if(!file)return;
     try{
       const blob=await compressPhotoFile(file,640,0.68);
-      await openLinePhotoPreview(blob,file.name||"手機照片");
+      await openLinePhotoPreview(blob,file.name||"手機照片",null,false,"",linePhotoPickerTarget);
     }catch(error){showToast(error.message||"圖片讀取失敗")}
   }
 
