@@ -5448,7 +5448,7 @@ function linePageHtml(){
       if(memoryCaptured)showToast("怪獸已把這件事記進共同記憶");
       linePendingMessage=null;
       if(activeApp==="line")renderLine();
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,characterId:lineActiveCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memories:lineActiveCharacterId==="monster"?lineMonsterMemoriesForPrompt():[],storySettings:lineActiveCharacterId==="monster"?{...lineStorySettingsForApi(),outputMode:payload.requestSongRecommendation?"line":lineStorySettingsForApi().outputMode}:lineStorySettingsForApi(),proactiveVoiceEligible:lineActiveCharacterId==="monster"&&lineCanSendProactiveVoice(),requestSongRecommendation:lineActiveCharacterId==="monster"&&payload.requestSongRecommendation===true})});
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,characterId:lineActiveCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memories:lineActiveCharacterId==="monster"?lineMonsterMemoriesForPrompt():[],groupContext:buildLineGroupSharedContext(),storySettings:lineActiveCharacterId==="monster"?{...lineStorySettingsForApi(),outputMode:payload.requestSongRecommendation?"line":lineStorySettingsForApi().outputMode}:lineStorySettingsForApi(),proactiveVoiceEligible:lineActiveCharacterId==="monster"&&lineCanSendProactiveVoice(),requestSongRecommendation:lineActiveCharacterId==="monster"&&payload.requestSongRecommendation===true})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("對方還沒有回覆，請再試一次");
@@ -5560,6 +5560,15 @@ function linePageHtml(){
     if(message.type==="sticker"&&message.stickerImageData)return "傳了一張自訂貼圖（"+String(message.stickerLabel||"貼圖")+"）";
     if(message.type==="sticker")return message.content||("傳了一張貼圖："+String(message.stickerLabel||"貼圖")+" "+String(message.stickerEmoji||""));
     return String(message.content||"");
+  }
+  function buildLineGroupSharedContext(){
+    const source=lineGroupMessages.filter(message=>message&&message.deliveryStatus!=="failed"&&message.deliveryStatus!=="pending"&&message.deliveryStatus!=="sending").slice(-48);
+    const lines=source.map(message=>{
+      const speaker=message.role==="user"?"妳":lineGroupMemberDisplayName(message.speakerId);
+      const content=lineGroupPromptMessageText(message).replace(/\\s+/g," ").trim().slice(0,240);
+      return content?speaker+"："+content:"";
+    }).filter(Boolean);
+    return lines.join("\n").slice(-8000);
   }
   async function sendLineGroupPayload(payload){
     const type=payload&&payload.type==="image"?"image":payload&&payload.type==="sticker"?"sticker":"text";
