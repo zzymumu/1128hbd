@@ -2722,6 +2722,79 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
     const transfer={id,amount,note,status:"pending",fromCharacterId:"monster",fromName:lineDisplayNameFor("monster"),createdAt:Date.now(),processedAt:0};
     return {role:"assistant",type:"transfer",content:lineDisplayNameFor("monster")+"轉給妳 NT$"+lineFormatTWD(amount)+(note?"（"+note+"）":""),transfer,time:Number(time)||Date.now()};
   }
+  function lineTransferClaimText(value){
+    const text=String(value||"").replace(/\s+/g," ");
+    if(/(?:沒有|沒|尚未|還沒|不會|不想|不要|不用|打算|準備|等一下|等下|待會|晚點|之後|下次).{0,14}(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|轉了|匯了|轉一筆|匯一筆)/.test(text))return false;
+    return /(?:轉了\s*轉了|转了\s*转了|又\s*轉(?:了)?一筆|又\s*转(?:了)?一笔|再\s*轉(?:了)?一筆|再\s*转(?:了)?一笔|(?:轉|转)(?:了)?一筆|(?:匯|汇)(?:了)?一筆|(?:已經|已|剛剛|剛才|剛|完成|成功|好了|過去了|給妳了|給你了|转给你了|轉給妳|轉給你|匯給妳|匯給你))/.test(text);
+  }
+  function lineParseChineseTransferAmount(value){
+    const digits={"零":0,"〇":0,"一":1,"二":2,"兩":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9};
+    const units={"十":10,"百":100,"千":1000,"萬":10000};
+    let total=0,section=0,number=0;
+    for(const char of String(value||"")){
+      if(Object.prototype.hasOwnProperty.call(digits,char)){number=digits[char];continue}
+      const unit=units[char];if(!unit)return 0;
+      if(unit===10000){section+=number;total+=(section||1)*unit;section=0;number=0}
+      else{section+=(number||(unit===10?1:0))*unit;number=0}
+    }
+    const result=total+section+number;
+    return Number.isSafeInteger(result)&&result>0&&result<=999999999?result:0;
+  }
+  function lineParseTransferAmount(value){
+    const text=String(value||"");
+    const patterns=[
+      /(?:NT\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)\s*([0-9][0-9,]{0,10})/i,
+      /([0-9][0-9,]{0,10})\s*(?:元|塊錢|塊)/,
+      /(?:再|多給|多轉|再給|再轉|轉|匯|給妳|給你|加)\s*([零〇一二兩三四五六七八九十百千萬]+)\s*(?:元|塊錢|塊)?/,
+      /([零〇一二兩三四五六七八九十百千萬]+)\s*(?:元|塊錢|塊)/
+    ];
+    for(const pattern of patterns){
+      const match=text.match(pattern);if(!match)continue;
+      const raw=String(match[1]).replace(/,/g,"");
+      const amount=/^\d+$/.test(raw)?Number(raw):lineParseChineseTransferAmount(raw);
+      if(Number.isSafeInteger(amount)&&amount>0&&amount<=999999999)return amount;
+    }
+    return 0;
+  }
+  function backfillMissingLineTransferCards(){
+    const chat=lineStore.chats.monster;
+    if(!chat||!Array.isArray(chat.messages)||!chat.messages.length)return false;
+    const original=chat.messages;
+    const next=[];
+    let recentAmount=0;
+    let changed=false;
+    for(let index=0;index<original.length;index++){
+      const message=original[index];
+      next.push(message);
+      if(!message||message.role!=="assistant"||message.type==="transfer"||typeof message.content!=="string")continue;
+      const content=message.content;
+      const explicitAmount=lineParseTransferAmount(content);
+      if(explicitAmount)recentAmount=explicitAmount;
+      if(!lineTransferClaimText(content))continue;
+      const sourceTime=Number(message.time)||0;
+      const alreadyExists=original.some(item=>item&&item.type==="transfer"&&item.transfer&&(
+        Number(item.transfer.sourceMessageTime)===sourceTime&&sourceTime>0
+      ));
+      if(alreadyExists||original[index+1]?.type==="transfer")continue;
+      const amount=explicitAmount||recentAmount||520;
+      const id="line-transfer-backfill-"+(sourceTime||index)+"-"+index;
+      const transfer={
+        id,amount,note:"",status:"pending",fromCharacterId:"monster",
+        fromName:lineDisplayNameFor("monster"),
+        createdAt:sourceTime||Date.now(),processedAt:0,
+        sourceMessageTime:sourceTime
+      };
+      next.push({
+        role:"assistant",type:"transfer",
+        content:lineDisplayNameFor("monster")+"轉給妳 NT$"+lineFormatTWD(amount),
+        transfer,time:sourceTime?sourceTime+1:Date.now()
+      });
+      changed=true;
+    }
+    if(changed)chat.messages=next;
+    return changed;
+  }
+
   function lineTransferCardHtml(message){
     const transfer=message&&message.transfer&&typeof message.transfer==="object"?message.transfer:{};
     const id=String(transfer.id||"");
@@ -2984,6 +3057,9 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
           lineGroupMessages=normalizeLineGroupMessages(legacyGroup.messages);
           await writeLineHistory(LINE_GROUP_ID,lineGroupMessages);
         }
+        if(backfillMissingLineTransferCards()){
+          try{await writeLineHistory("monster",lineStore.chats.monster.messages)}catch(error){console.warn("LINE transfer history backfill could not be persisted:",error)}
+        }
         lineHistoryLoaded=true;
         saveLineMetadata();
         scheduleLineIncomingCall();
@@ -2992,6 +3068,7 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
         try{localStorage.removeItem(LINE_LEGACY_STORAGE_KEY)}catch(_){}
       }catch(error){
         lineHistoryFallback=true;
+        backfillMissingLineTransferCards();
         lineGroupMessages=normalizeLineGroupMessages(safeReadLineStorage(LINE_GROUP_STORAGE_KEY).messages);
         lineHistoryLoaded=true;
         saveLineMetadata();
