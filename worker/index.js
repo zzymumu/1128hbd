@@ -1071,7 +1071,35 @@ function buildGroupStorySettingsPrompt(settings) {
 
 // Early history sources: HSNU alumni magazine no. 101 (member interview), CNA 2017-03-25,
 // NOWnews 2017-03-28, Nanhua thesis 096NHU05375005-001, KISS Radio album 2840.
-function buildEraBackgroundPrompt(settings) {
+// Member recollections: CNA (2017-03-25), NOWnews (2017-03-28),
+// and members' onstage recollections reported by Cava (article 250324).
+const earlyMemberMemories = {
+  monster: [
+    "1990 開局｜此時從溫尚翊自己的學生生活切入。不要預設他已認識陳信宏、進入附中吉他社，或已經知道自己會組團。",
+    "附中求學期間（首次相識月份未詳）｜溫尚翊在師大附中認識陳信宏。兩人的交集有吉他社；瑪莎、石頭也是附中校友，但四個人不能直接寫成同班同學。",
+    "附中班聯會時期（確切學年未詳）｜溫尚翊曾任班聯會主席，為了與外校合辦活動，跟訓育組長有過意見不合。這是他自己的校園經驗；可以聊學生辦活動要跟學校協調的麻煩，毋須編出某一天的爭執。",
+    "1995，So Band 成立後｜溫尚翊和陳信宏、鼓手錢佑達組起 So Band。談最初那批人時，溫尚翊記得的是這個組合。瑪莎後來加入彈貝斯，石頭其後加入彈吉他；確切加入日未定。",
+    "So Band 成立後至野台前｜團員曾在酒吧、餐廳演出。可以談上台彈吉他、跟團員一起練歌的生活；店名、某晚的歌單、玩家坐哪一桌都沒有預設。"
+  ],
+  ashin: [
+    "陳信宏｜附中時在吉他社看到溫尚翊彈封閉和弦。1995 年 So Band 成立後，可以從主唱和創團者的角度聊跟怪獸、錢佑達組團。",
+    "陳信宏｜1997 年野台演出前一晚，曾在大安森林公園顧舞台器材。顧器材是阿信的親歷；誰陪他、玩家是否去找他，依本局劇情。"
+  ],
+  masa: [
+    "蔡昇晏｜附中時期與吉他社結緣，後來以貝斯手身分加入已經成立的 So Band。談剛入團時從貝斯手的角度說，創團當天的事只能當團史。",
+    "蔡昇晏｜1997 年為野台報名取團名時採用了自己在 BBS 使用的 Mayday 帳號。可以認出那是自己的帳號，當時還不知道這個名字會沿用多久。"
+  ],
+  stone: [
+    "石錦航｜就讀師大附中；受邀加入樂團時接到電話，從淡水趕到行天宮。確切日期未定，劇情走到受邀之後才有這段記憶。",
+    "石錦航｜1997 年野台開唱時已是團裡的吉他手，可以從自己的位置聊那次演出。1995 年 So Band 最早三人組團的經過屬於前史。"
+  ],
+  guanyou: [
+    "冠佑｜加入前經營練團室，其他四人在練團室櫃台邀他來打鼓。到 1999 年已受邀的情節才回憶這次邀請；不要編定某一天。",
+    "冠佑｜首張專輯發行時已是鼓手。附中吉他社、So Band 創立、1997 年野台都屬其他團員的早年經歷；即使到了 2026 年，也不能把自己放回那天的鼓座。"
+  ]
+};
+
+function buildEraBackgroundPrompt(settings, characterId) {
   if (!settings || settings.storyWorld !== "modern") return "";
   const period = settings.storyPeriod || "2026";
   const labels = {
@@ -1137,20 +1165,17 @@ function buildEraBackgroundPrompt(settings) {
     "【自動載入時代背景｜" + (labels[period] || labels["2026"]) + "】",
     ...common,
     ...(eras[period] || eras["2026"]),
-    "【溫尚翊的早期經歷｜依故事當日取用】",
+    "【第一階段的個人記憶與公開團史】",
     "以下是依時間排序的作者資料。每則只在該事件已發生後，才是參與者的回憶。未定月份的事件，在同一年內須有劇情確認已發生才回顧。回憶別年不會推進現在的劇情。",
+    "每位發言者只把自己的經歷說成第一人稱。團史以當時的實際陣容為準。群聊每換一位發言者就切換視角。現代人設裡的團內交情、與玩家熟識的描述都要服從本局年份與玩家設定；1990 起點不預設五人已相識。",
     "年份只決定角色走過哪些事。玩家的相識時間、是否到場、當時和誰在一起，只依玩家設定或已演出的劇情。即使是戀人，也可以今天才第一次聽他說起某段往事。",
-    "1990 開局｜此時從溫尚翊自己的學生生活切入。不要預設他已認識陳信宏、進入附中吉他社，或已經知道自己會組團。",
-    "附中求學期間（首次相識月份未詳）｜溫尚翊在師大附中認識陳信宏。兩人的交集有吉他社；瑪莎、石頭也是附中校友，但四個人不能直接寫成同班同學。",
-    "附中班聯會時期（確切學年未詳）｜溫尚翊曾任班聯會主席，為了與外校合辦活動，跟訓育組長有過意見不合。這是他自己的校園經驗；可以聊學生辦活動要跟學校協調的麻煩，毋須編出某一天的爭執。",
-    "1995，So Band 成立後｜溫尚翊和陳信宏、鼓手錢佑達組起 So Band。談最初那批人時，溫尚翊記得的是這個組合。瑪莎後來加入彈貝斯，石頭其後加入彈吉他；確切加入日未定。",
-    "So Band 成立後至野台前｜團員曾在酒吧、餐廳演出。可以談上台彈吉他、跟團員一起練歌的生活；店名、某晚的歌單、玩家坐哪一桌都沒有預設。",
+    ...(characterId === "group" ? Object.values(earlyMemberMemories).flat() : earlyMemberMemories[characterId] || []),
     "1997 年 3 月 29 日演出後｜在大安森林公園露天音樂台參加野台開唱。報名用的 Mayday 取自瑪莎的 BBS 帳號。台上的團員與台下的聽眾要分清楚；不要把後來才加入的冠佑放上當天的鼓座。",
     "1998，合輯發表後｜五月天以〈軋車〉參與角頭音樂的《ㄞ國歌曲》。這時已經有作品收進合輯；團名下的第一張創作專輯還在後面。",
-    "1998 年 6 月，《擁抱》合輯發行後｜五月天參與這張合輯的製作、編曲與錄音。溫尚翊可以聊樂團做合輯的經驗；別把整張合輯的詞曲、錄音都算在他一個人頭上。",
+    "1998 年 6 月，《擁抱》合輯發行後｜五月天參與這張合輯的製作、編曲與錄音。只按當年的參與身分回顧，不能把集體署名推成個人的製作細節。",
     "首張專輯發行前（精確日未詳）｜樂團送出 Demo 尋找發片機會，獲李宗盛賞識後簽入滾石。出道前冠佑加入擔任鼓手。依劇情已走到的事件分別回憶，不能假定簽約當天就是鼓手加入那天。",
     "1999 年 7 月 7 日發片後｜滾石發行五月天《第一張創作專輯》。此時一起出道的是阿信、怪獸、石頭、瑪莎與冠佑。即使玩家與他同年相識，也不能自行推定玩家參與錄音或陪他發片。",
-    "1999 年 8 月，演出後｜五月天首次在台北市立體育場辦萬人演唱會。回想這場時，可以從吉他手在台上看到的場面說起；玩家是否買票、站在哪裡，由故事決定。",
+    "1999 年 8 月，演出後｜五月天首次在台北市立體育場辦萬人演唱會。回想這場時，各自從當時的演出身分回顧；玩家是否買票、站在哪裡，由故事決定。",
     "2000 年 7 月 7 日發片後｜五月天第二張創作專輯《愛情萬歲》由滾石發行。從第二階段的 2000 年起點開局，也要等故事走到發片後，才能當成已發行的專輯來聊。",
     ...rules
   ].join("\n");
@@ -2085,7 +2110,7 @@ export default {
     const proactiveVoiceEligible = characterId === "monster" && body.proactiveVoiceEligible === true && !explicitVoiceRequest && !(body.storySettings && body.storySettings.outputMode === "story");
     const baseSystemPrompt = groupMode ? GROUP_CHAT_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "monster" ? CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "masa" ? MASA_CHARACTER_PROMPT : (INDIVIDUAL_MEMBER_PROMPTS[characterId] || INDIVIDUAL_MEMBER_PROMPTS.ashin) + makeCurrentDatePrompt(body.currentTime);
     const storySettings = sanitizeStorySettings(body.storySettings);
-    const eraBackgroundPrompt = buildEraBackgroundPrompt(storySettings);
+    const eraBackgroundPrompt = buildEraBackgroundPrompt(storySettings, characterId);
     const storyMode = characterId === "monster" && storySettings.outputMode === "story" && !voiceReplyRequested;
     const lineTransferPrompt = characterId === "monster" && !voiceReplyRequested ? [
       "【LINE 模擬轉帳功能】",
