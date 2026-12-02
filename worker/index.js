@@ -654,21 +654,8 @@ function inferLineTransferAmount(replyText, messages) {
   if (requestedAmount) return requestedAmount;
   const fromReply = parseExplicitLineTransferAmountFromText(replyText) || parseLineTransferAmountFromText(replyText);
   if (fromReply) return fromReply;
-  const history = Array.isArray(messages) ? messages.slice(-16).reverse() : [];
-  for (const item of history) {
-    if (!item || !["user", "assistant"].includes(item.role)) continue;
-    const content = Array.isArray(item.content)
-      ? item.content.filter(part => part && part.type === "text").map(part => String(part.text || "")).join("\n")
-      : typeof item.content === "string" ? item.content : "";
-    if (!content) continue;
-    const amount = parseLineTransferAmountFromText(content);
-    if (!amount) continue;
-    const transferContext = /(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|轉錢|匯錢|錢給我|再來一點|再多一點|多給|再給|再轉|又轉|一筆|買包|買衣服|(?:再|多給|多轉|加碼)\s*[零〇一二兩三四五六七八九十百千萬0-9,]+)/.test(content);
-    if (transferContext) return amount;
-  }
-  // This is a fictional in-game transfer. If the character claims it is complete
-  // but omitted the amount and marker, use a modest default so the promised card
-  // is still created instead of silently disappearing.
+  // Never borrow an amount from an older, unrelated turn. Use a modest default
+  // when the character claims a completed transfer but gives no amount.
   return 520;
 }
 
@@ -2100,6 +2087,9 @@ export default {
         const authoritativeAmount = requestedLineTransferAmount || spokenAmount;
         if (authoritativeAmount && authoritativeAmount !== lineTransfer.amount) {
           lineTransfer = { ...lineTransfer, amount: authoritativeAmount };
+        } else if (!authoritativeAmount && lineTransfer.amount === 1) {
+          // A one-dollar transfer is valid only when the player explicitly asked for it.
+          lineTransfer = { ...lineTransfer, amount: 520 };
         }
       }
       if (characterId === "monster" && !voiceReplyRequested && !lineTransfer && hasCompletedLineTransferClaim(finalText)) {
