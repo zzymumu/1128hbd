@@ -1248,6 +1248,40 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   text-shadow:0 1px 8px rgba(0,0,0,.4)!important;
 }
 
+
+/* LINE five-member group chat. Scoped to the new group-only elements. */
+.line-group-avatar-stack{position:relative;display:inline-block;width:49px;height:49px;flex:0 0 49px;vertical-align:middle}
+.line-group-stack-avatar{position:absolute;width:25px;height:25px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-sizing:border-box;background:#e7ebef}
+.line-group-stack-avatar:nth-child(1){left:11px;top:0;z-index:5}
+.line-group-stack-avatar:nth-child(2){left:0;top:12px;z-index:4}
+.line-group-stack-avatar:nth-child(3){right:0;top:12px;z-index:3}
+.line-group-stack-avatar:nth-child(4){left:5px;bottom:0;z-index:2}
+.line-group-stack-avatar:nth-child(5){right:5px;bottom:0;z-index:1}
+.line-group-title-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px}
+.line-group-title-main{font-size:15px;font-weight:700;color:#202329}
+.line-group-title-copy small{font-size:10px;color:#969ca3}
+.line-group-header-avatar{width:35px;height:35px;flex:0 0 35px}
+.line-group-header-avatar .line-group-stack-avatar{width:19px;height:19px;border-width:1.5px}
+.line-group-header-avatar .line-group-stack-avatar:nth-child(1){left:8px;top:0}
+.line-group-header-avatar .line-group-stack-avatar:nth-child(2){left:0;top:8px}
+.line-group-header-avatar .line-group-stack-avatar:nth-child(3){right:0;top:8px}
+.line-group-header-avatar .line-group-stack-avatar:nth-child(4){left:3px;bottom:0}
+.line-group-header-avatar .line-group-stack-avatar:nth-child(5){right:3px;bottom:0}
+.line-group-chat-messages{scroll-behavior:auto}
+.line-group-message-row{display:flex;align-items:flex-end;gap:7px;width:100%;min-width:0;box-sizing:border-box;margin:0 0 13px}
+.line-group-message-row.mine{justify-content:flex-end}
+.line-group-message-avatar{width:32px;height:32px;flex:0 0 32px;border-radius:50%;object-fit:cover;background:#e8ebef}
+.line-group-user-placeholder{display:grid;place-items:center;color:#68717b;font-size:11px;font-weight:650}
+.line-group-message-stack{display:flex;flex:0 1 auto;flex-direction:column;align-items:flex-start;gap:3px;max-width:78%;min-width:0}
+.line-group-message-row.mine .line-group-message-stack{align-items:flex-end}
+.line-group-sender{font-size:10px;color:#53616b;padding:0 4px}
+.line-group-message-bubble{box-sizing:border-box;width:fit-content;max-width:100%;min-width:0;padding:9px 12px;border-radius:15px;background:#fff;color:#202329;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 1px 1px #52677718}
+.line-group-message-row.mine .line-group-message-bubble{background:#9eea68}
+.line-group-message-meta{font-size:9px;color:#52616a;white-space:nowrap;padding:0 3px}
+.line-group-typing{width:max-content;margin:0 0 12px 39px;padding:8px 12px;border-radius:14px;background:#ffffffd9;color:#87929a;font-size:11px}
+.line-group-composer{gap:9px}
+.line-group-composer .line-chat-input{min-width:0}
+
 </style>
 </head>
 <body>
@@ -3764,6 +3798,8 @@ function linePageHtml(){
     if(lineVoicePlaybackSource&&(!lineVoicePlaybackButton||!lineVoicePlaybackButton.isConnected))stopLineVoicePlayback();
     const previousList=$("#lineChatMessages");
     if(previousList)lineScrollPositions[lineActiveCharacterId]=previousList.scrollTop;
+    const previousGroupList=$("#lineGroupChatMessages");
+    if(previousGroupList)lineGroupScrollTop=previousGroupList.scrollTop;
     revokePhotoUrls(linePhotoPickerUrls);
     revokePhotoUrls(lineCustomStickerUrls);
     revokePhotoUrls(lineSharedAlbumUrls);
@@ -3780,7 +3816,24 @@ function linePageHtml(){
         bindLineVoicePlayers(list);
         list.addEventListener("scroll",()=>{lineScrollPositions[characterId]=list.scrollTop},{passive:true});
       }
+    }else if(lineView==="group-chat"){
+      const list=$("#lineGroupChatMessages");
+      if(list){
+        if(!Number.isFinite(lineGroupScrollTop)||lineForceScrollBottom)list.scrollTop=list.scrollHeight;
+        else list.scrollTop=Math.min(lineGroupScrollTop,Math.max(0,list.scrollHeight-list.clientHeight));
+        lineForceScrollBottom=false;
+        list.addEventListener("scroll",()=>{lineGroupScrollTop=list.scrollTop},{passive:true});
+      }
     }
+  }
+  function openLineGroupChat(){
+    if(!lineHistoryLoaded){showToast("正在載入完整聊天記錄，等一下喔");return}
+    if(lineSending){showToast("先等目前的個人訊息送達，再開啟群聊喔");return}
+    linePreviousTab=activeLineTab;
+    lineView="group-chat";
+    lineStickerPanelOpen=false;linePhotoPickerOpen=false;
+    lineForceScrollBottom=true;
+    renderLine();
   }
   function openLineChat(characterId){
     if(!lineHistoryLoaded){showToast("正在載入完整聊天記錄，等一下喔");return}
@@ -3813,6 +3866,7 @@ function linePageHtml(){
     showToast(lineState.remark?"備註名稱已更新":"已恢復原本名稱");
   }
   function backLinePage(){
+    if(lineView==="group-chat"){lineView="tabs";lineStickerPanelOpen=false;linePhotoPickerOpen=false;activeLineTab=linePreviousTab;renderLine();return}
     if(lineView==="chat"&&linePlaylistReturnOnBack){linePlaylistReturnOnBack=false;lineView="shared-playlist";renderLine();return}
     if(lineView==="story-settings"){lineView=lineStorySettingsPreviousView||"friend-profile";renderLine();return}
     if(lineView==="memories"){lineMemoryEditingId=null;lineView=lineMemoryPreviousView||"friend-profile";renderLine();return}
@@ -3928,6 +3982,60 @@ function linePageHtml(){
       showToast(error.message||"連線暫時不穩定，請稍後再試");
     }
   }
+
+  async function sendLineGroupMessage(){
+    const input=$("#lineGroupMessageInput");
+    const content=String(input&&input.value||"").trim().slice(0,800);
+    if(!content||lineGroupSending)return;
+    if(lineSending||lineCallActive){showToast("等目前的聊天或通話結束，再傳群組訊息喔");return}
+    if(!hasPlayerApiSettings()){showToast("請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key");return}
+    const pending={id:"group-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),role:"user",speakerId:"user",content,time:Date.now(),deliveryStatus:"pending"};
+    lineGroupMessages.push(pending);
+    lineGroupSending=true;
+    lineGroupScrollTop=0;
+    lineForceScrollBottom=true;
+    await saveLineGroupHistory();
+    if(activeApp==="line"&&lineView==="group-chat")renderLine();
+    try{
+      const requestContext=await lineApiRequestContext();
+      const previous=lineGroupMessages.slice(0,-1).filter(message=>message.deliveryStatus!=="failed").slice(-12)
+        .map(message=>(message.role==="user"?"妳":lineGroupMemberName(message.speakerId))+"："+String(message.content||"").replace(/\s+/g," ").slice(0,100))
+        .join("\n");
+      const fixed="【群組】五月天（怪獸、阿信、瑪莎、石頭、冠佑）\n【玩家最新訊息】\n"+content+"\n\n請接續群聊自然回應。";
+      const historyLimit=Math.max(0,1120-fixed.length);
+      const prompt=(previous?"【近期群聊紀錄】\n"+previous.slice(-historyLimit)+"\n\n":"")+fixed;
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,characterId:"group",messages:[{role:"user",content:prompt}],currentTime:getLineDeviceDateTime(),memories:lineMonsterMemoriesForPrompt(),storySettings:lineStorySettingsForApi(),proactiveVoiceEligible:false})});
+      let data={};try{data=await response.json()}catch(_){}
+      if(!response.ok)throw new Error(data.error||"群組訊息暫時沒有送達，等一下再試試看");
+      const replies=Array.isArray(data.groupMessages)?data.groupMessages.filter(item=>item&&["monster","ashin","masa","stone","guanyou"].includes(item.speaker)&&typeof item.text==="string"&&item.text.trim()).slice(0,4):[];
+      if(!replies.length)throw new Error("大家這次沒有回覆成功，再傳一次看看吧");
+      pending.deliveryStatus="sent";
+      const now=Date.now();
+      replies.forEach((item,index)=>lineGroupMessages.push({id:"group-reply-"+now+"-"+index+"-"+Math.random().toString(36).slice(2,6),role:"assistant",speakerId:item.speaker,content:String(item.text).trim().slice(0,180),time:now+index,deliveryStatus:"sent"}));
+      lineGroupSending=false;
+      lineGroupScrollTop=0;
+      lineForceScrollBottom=true;
+      await saveLineGroupHistory();
+      if(activeApp==="line"&&lineView==="group-chat")renderLine();
+    }catch(error){
+      pending.deliveryStatus="failed";
+      lineGroupSending=false;
+      await saveLineGroupHistory();
+      if(activeApp==="line"&&lineView==="group-chat")renderLine();
+      showToast(error&&error.message?error.message:"群組連線暫時不穩定，請稍後再試");
+    }
+  }
+  async function clearLineGroupChatHistory(){
+    if(lineGroupSending){showToast("大家正在回覆，等一下再清除喔");return}
+    if(!lineGroupMessages.length){showToast("群組目前還沒有聊天記錄");return}
+    if(!window.confirm("確定要清除「五月天」群組的所有聊天記錄嗎？這不會影響五位角色的人設、個人聊天、壁紙或其他資料。清除後無法復原。"))return;
+    lineGroupMessages=[];
+    lineGroupScrollTop=0;
+    await saveLineGroupHistory();
+    renderLine();
+    showToast("五月天群組聊天記錄已清除");
+  }
+
   async function sendLineMessage(){
     const input=$("#lineMessageInput");
     const content=(input?.value||"").trim();
@@ -6283,6 +6391,8 @@ function mergeLineApiContent(first,next){
       if(action){
         const name=action.dataset.lineAction;
         if(name==="open-chat"){openLineChat(action.dataset.characterId||"monster");return}
+        if(name==="open-group-chat"){openLineGroupChat();return}
+        if(name==="clear-group-chat"){clearLineGroupChatHistory();return}
         if(name==="clear-chat"){clearLineChatHistory();return}
         if(name==="open-profile"){openLineProfile();return}
         if(name==="open-friend-profile"){openLineFriendProfile();return}
@@ -6361,11 +6471,13 @@ function mergeLineApiContent(first,next){
     if(e.target&&e.target.id==="calendarEventForm"){e.preventDefault();saveCalendarEvent();return}
     if(e.target&&e.target.id==="lineCallSettingsForm"){e.preventDefault();saveLineCallSettings();return}
     if(e.target&&e.target.id==="lineNoteSettingsForm"){e.preventDefault();saveLineNoteSettings();return}
+    if(e.target&&e.target.id==="lineGroupComposer"){e.preventDefault();sendLineGroupMessage();return}
     if(e.target&&e.target.id==="lineComposer"){e.preventDefault();sendLineMessage();return}
     if(e.target&&e.target.id==="lineRemarkForm"){e.preventDefault();saveLineRemark()}
   });
   appWindow.addEventListener("keydown",e=>{
     if(e.target&&e.target.id==="lineCallInput"&&e.key==="Enter"){e.preventDefault();sendLineCallMessage();return}
+    if(e.target&&e.target.id==="lineGroupMessageInput"&&e.key==="Enter"){e.preventDefault();sendLineGroupMessage();return}
     if(e.target&&e.target.id==="lineMessageInput"&&e.key==="Enter"){e.preventDefault();sendLineMessage()}
   });
   $("#homeIndicator").addEventListener("click",()=>{
