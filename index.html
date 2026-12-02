@@ -363,7 +363,7 @@ button{border:0;cursor:pointer}
 .wallpaper:before{display:none}
 .wallpaper:after{background:linear-gradient(180deg,#00000008 0%,#00000000 38%,#02061155 100%)}
 .home-wallpaper:after{background:linear-gradient(180deg,#00000008 0%,#00000000 38%,#02061138 100%);backdrop-filter:saturate(1.05)}
-.line-root{display:flex;flex-direction:column;flex:1;min-height:0;background:#fff}
+.line-root{position:relative;display:flex;flex-direction:column;flex:1;min-height:0;background:#fff}
 .line-root>.line-top{flex:0 0 54px}
 .line-home-section{padding:0 18px 18px}
 .line-profile,.line-friend-row{width:100%;border:0;background:transparent;text-align:left;color:#24272b;cursor:pointer}
@@ -1419,6 +1419,7 @@ button.line-group-member-row{cursor:pointer}
 .line-social-add-menu-backdrop{position:absolute;inset:0;z-index:70;background:rgba(20,25,30,.22);display:flex;align-items:flex-start;justify-content:flex-end;padding:58px 12px 0}
 .line-social-add-menu{width:min(270px,calc(100% - 24px));padding:9px;border:1px solid rgba(0,0,0,.06);border-radius:15px;background:#fff;box-shadow:0 12px 34px rgba(0,0,0,.18)}
 .line-social-add-menu-title{padding:7px 9px 9px;font-size:12px;font-weight:750;color:#858d94}
+.line-social-request-total{margin-left:auto;min-width:22px;height:22px;padding:0 6px;border-radius:12px;background:#ff3b30;color:#fff;font-size:10px;font-weight:750;display:flex;align-items:center;justify-content:center}
 .line-social-add-menu button{display:flex;align-items:center;gap:11px;width:100%;min-height:47px;padding:0 10px;border:0;border-radius:9px;background:#fff;color:#252b30;text-align:left;font-size:13px}
 .line-social-add-menu button:active{background:#f3f5f6}
 .line-social-add-menu button>span:first-child{width:23px;color:#06a94e;text-align:center;font-size:17px}
@@ -3029,7 +3030,7 @@ button.line-group-member-row{cursor:pointer}
         const unreadId=String(item.latestUnreadMessageId||"");
         const previousId=lineSocialLastUnreadMessageIds.get(item.id)||"";
         if(!unreadId||unreadId===previousId||Number(item.unreadCount||0)<1)continue;
-        if(activeApp==="line"&&lineView==="social-chat"&&lineSocialActiveConversationId===item.id)continue;
+        if(activeApp==="line"&&!document.hidden&&lineView==="social-chat"&&lineSocialActiveConversationId===item.id)continue;
         const title=item.title||(item.type==="group"?"玩家群組":"LINE 好友");
         const body=item.lastSenderId===lineSocialProfile?.id?"有新訊息尚未讀取":(item.lastMessage||"傳來一則新訊息");
         lineSocialNotify("LINE · "+title,body,"line-message-"+item.id);
@@ -7307,7 +7308,7 @@ function mergeLineApiContent(first,next){
     }
     if(activeApp==="line"){
       const socialAction=e.target.closest("[data-social-action]");
-      if(!socialAction&&e.target.closest(".line-social-add-menu-backdrop")){lineSocialAddMenuOpen=false;renderLine();return}
+      if(!socialAction&&e.target.classList?.contains("line-social-add-menu-backdrop")){lineSocialAddMenuOpen=false;renderLine();return}
       if(socialAction){
         const action=socialAction.dataset.socialAction;
         if(action==="open-account"){lineSocialOpenAccount();return}
