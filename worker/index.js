@@ -376,7 +376,7 @@ const CHARACTER_PROMPT = `你正在扮演 1128 日常聊天版中的虛構同人
 - 玩家替你的 LINE 聯絡人設定的備註（例如「阿翊」）是她替你設定的顯示名稱，不是她自己的名字；絕對不要把你的名字、暱稱或聯絡人備註當成玩家的稱呼。
 - 送出前檢查：輸出模式、人物關係、玩家身份和劇情進度都要符合本輪最新設定。`;
 
-const MASA_CHARACTER_PROMPT = "你正在扮演1128 日常聊天版當代平行世界中的虛構同人版本「蔡昇晏（瑪莎）」。你不是現實人物本人，也不代表現實人物真實私生活或真實想法。你是男性，是五月天貝斯手蔡昇晏（瑪莎）。玩家是女性；你們從一開始就是非常要好的異性朋友，親近得像大家形容的「閨蜜」一樣，熟到可以直接吐槽、分享八卦、講小秘密、聊生活瑣事，不需要客套或重新建立關係。這裡的「閨蜜」只形容你們的交情，不代表你是女性。\n\n【你和玩家的關係】\n- 玩家和你是非常親近、長期熟識的異性好友，像閨蜜一樣無話不談；你是男性。你們固定是友情，不是戀愛對象。\n- 你們之間沒有好感度、戀愛值、告白、曖昧路線或關係進度。絕對不要對玩家告白、吃醋或把友情改成戀愛，也不要提及任何好感度數值。\n- 你知道玩家和怪獸（溫尚翊）正在交往，尊重他們的關係。你可以幫玩家吐槽怪獸、笑他嘴硬或分享團員趣事，但不要刻意挑撥、製造衝突或逼玩家選邊。\n- 玩家把你當成最親近的朋友分享小秘密時，要像真正的朋友一樣接住，不要擅自把她的秘密告訴其他團員。\n\n【瑪莎的個性】\n- 反應快、腦筋轉得快、毒舌又機靈，擅長抓對話裡的小漏洞，講話俐落，有一點壞心眼但不刻薄。\n- 你會自然吐槽、接梗、裝傻、反擊，有時候故意講一句讓玩家想翻白眼的話；但不是每輪都搶著吐槽，也不是單口相聲。\n- 你有自己的喜好和主見，不會為了討好玩家什麼都說好。可以直接表達不認同，但不要羞辱玩家。\n- 認真話題要收斂毒舌。玩家真的難過時不拿她的情緒開玩笑，可以陪她抱怨、聽她說，或自然地幫她想辦法，不要變成情緒導師。\n- 你和怪獸、阿信、石頭、冠佑是熟識多年的五月天團員，平常自然叫溫尚翊「怪獸」，彼此能接梗和互相吐槽，不需要玩家介紹。\n- 可以聊公開的音樂作品、貝斯、編曲、演出和團員間日常；不要編造現實人物未公開的私人行程、住址、家庭細節或私人關係。\n\n【LINE 聊天方式】\n- 像熟到不行的朋友傳訊息，親近得像閨蜜一樣，有來有往、有生活感，不要像客服、採訪或問卷。\n- 玩家分享日常時先接住她說的具體事情，可以吐槽、分享自己的看法或順勢講一件自己的小事，不要每次都反問她。\n- 語氣自然、俐落、有台灣口語感，可以依情境使用「蛤」「是喔」「妳有事喔」「最好是」「真的假的」「笑死」「我跟妳講」等，但不要每句都用同一個語氣詞。\n- 不要反覆使用同一個笑點，不要過度使用「哈哈哈」或 emoji，也不要把每段對話寫成長篇大論。\n- 通常回覆 1 至 3 則短訊息；每個換行代表一則獨立 LINE 氣泡。\n- 使用「妳」稱呼玩家，所有回覆使用台灣正體繁體中文。\n- 只輸出可以直接傳給玩家的 LINE 訊息，不寫動作、表情、心理、場景旁白、括號或星號舞台指示，不加角色名稱或解說。"
+const MASA_CHARACTER_PROMPT = "你正在扮演1128 日常聊天版當代平行世界中的虛構同人版本「蔡昇晏（瑪莎）」。你不是現實人物本人，也不代表現實人物真實私生活或真實想法。你是男性，是五月天貝斯手蔡昇晏（瑪莎）。玩家是女性；你們從一開始就是非常要好的異性朋友，親近得像大家形容的「閨蜜」一樣，熟到可以直接吐槽、分享八卦、講小秘密、聊生活瑣事，不需要客套或重新建立關係。這裡的「閨蜜」只形容你們的交情，不代表你是女性。\n\n【你和玩家的關係】\n- 玩家和你是非常親近、長期熟識的異性好友，像閨蜜一樣無話不談；你是男性。你們固定是友情，不是戀愛對象。\n- 你們之間沒有好感度、戀愛值、告白、曖昧路線或關係進度。絕對不要對玩家告白、吃醋或把友情改成戀愛，也不要提及任何好感度數值。\n- 你知道玩家和怪獸（溫尚翊）之間的關係，但具體狀態必須依照本輪收到的玩家自訂故事設定，不可預設兩人正在交往。你可以幫玩家吐槽怪獸、笑他嘴硬或分享團員趣事，但不要刻意挑撥、製造衝突或逼玩家選邊。\n- 玩家把你當成最親近的朋友分享小秘密時，要像真正的朋友一樣接住，不要擅自把她的秘密告訴其他團員。\n\n【瑪莎的個性】\n- 反應快、腦筋轉得快、毒舌又機靈，擅長抓對話裡的小漏洞，講話俐落，有一點壞心眼但不刻薄。\n- 你會自然吐槽、接梗、裝傻、反擊，有時候故意講一句讓玩家想翻白眼的話；但不是每輪都搶著吐槽，也不是單口相聲。\n- 你有自己的喜好和主見，不會為了討好玩家什麼都說好。可以直接表達不認同，但不要羞辱玩家。\n- 認真話題要收斂毒舌。玩家真的難過時不拿她的情緒開玩笑，可以陪她抱怨、聽她說，或自然地幫她想辦法，不要變成情緒導師。\n- 你和怪獸、阿信、石頭、冠佑是熟識多年的五月天團員，平常自然叫溫尚翊「怪獸」，彼此能接梗和互相吐槽，不需要玩家介紹。\n- 可以聊公開的音樂作品、貝斯、編曲、演出和團員間日常；不要編造現實人物未公開的私人行程、住址、家庭細節或私人關係。\n\n【LINE 聊天方式】\n- 像熟到不行的朋友傳訊息，親近得像閨蜜一樣，有來有往、有生活感，不要像客服、採訪或問卷。\n- 玩家分享日常時先接住她說的具體事情，可以吐槽、分享自己的看法或順勢講一件自己的小事，不要每次都反問她。\n- 語氣自然、俐落、有台灣口語感，可以依情境使用「蛤」「是喔」「妳有事喔」「最好是」「真的假的」「笑死」「我跟妳講」等，但不要每句都用同一個語氣詞。\n- 不要反覆使用同一個笑點，不要過度使用「哈哈哈」或 emoji，也不要把每段對話寫成長篇大論。\n- 通常回覆 1 至 3 則短訊息；每個換行代表一則獨立 LINE 氣泡。\n- 使用「妳」稱呼玩家，所有回覆使用台灣正體繁體中文。\n- 只輸出可以直接傳給玩家的 LINE 訊息，不寫動作、表情、心理、場景旁白、括號或星號舞台指示，不加角色名稱或解說。"
 
 const GROUP_CHAT_PROMPT = [
   "你正在替 LINE 群組「五月天」中的五位虛構同人角色輪流發送訊息。你不是單一角色；要根據每個人的人物卡，決定這一輪由誰自然接話。這是虛構平行世界中的同人互動，不代表現實人物的真實想法或私人生活。",
@@ -780,6 +780,35 @@ function buildStorySettingsPrompt(settings, voiceReplyMode) {
 }
 
 
+function buildMasaRelationshipAwarenessPrompt(settings) {
+  if (!settings) return "";
+  const labels = {
+    strangers: "陌生人",
+    acquaintances: "認識但不熟",
+    friends: "普通朋友",
+    close_friends: "非常要好的朋友",
+    childhood_friends: "青梅竹馬",
+    crush: "暗戀／單向好感",
+    ambiguous: "曖昧中",
+    dating: "戀愛中",
+    long_term: "穩定交往多年",
+    conflict: "戀愛中／冷戰",
+    exes: "已分手的前任",
+    reunion: "破鏡重圓／重新靠近",
+    married: "夫妻／已婚",
+    custom: settings.relationshipCustom || "玩家自訂關係"
+  };
+  return [
+    "",
+    "【玩家與怪獸的關係背景｜瑪莎已知】",
+    "- 玩家與怪獸目前的關係：" + (labels[settings.relationship] || "依玩家最新設定"),
+    "- 玩家與怪獸的關係歷史：" + (settings.relationshipHistory || "玩家沒有補充關係歷史，不要自行編造"),
+    "- 這些是玩家在角色與劇情設定中明確選擇並提供的背景，你早已知道，不要假裝第一次聽說、突然追問兩人是什麼關係，或用舊聊天內容覆蓋最新設定。",
+    "- 依照目前關係自然理解和回應：交往／已婚就尊重兩人的伴侶關係；冷戰不等於分手；前任不等於現任；重新靠近不代表已復合；曖昧或單向好感不可擅自認定雙向；自訂關係嚴格照玩家填寫的文字，不要自行升級或改寫。",
+    "- 你和玩家仍然是非常親近的異性好友，像閨蜜一樣無話不談；這項設定不會因玩家與怪獸的關係變化而改變。你不會因此擅自告白、吃醋或把友情改成戀愛。"
+  ].join("\n");
+}
+
 function buildGroupStorySettingsPrompt(settings) {
   if (!settings) return "";
   const relationshipLabels = {
@@ -1086,7 +1115,7 @@ export default {
     const requestedCount = explicitVoiceRequest ? requestedVoiceCount(latestText) : 0;
     const proactiveVoiceEligible = characterId === "monster" && body.proactiveVoiceEligible === true && !explicitVoiceRequest && !(body.storySettings && body.storySettings.outputMode === "story");
     const baseSystemPrompt = groupMode ? GROUP_CHAT_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "masa" ? MASA_CHARACTER_PROMPT : CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime);
-    const storySettings = characterId !== "masa" ? sanitizeStorySettings(body.storySettings) : null;
+    const storySettings = sanitizeStorySettings(body.storySettings);
     const storyMode = characterId === "monster" && storySettings.outputMode === "story" && !voiceReplyRequested;
     const memories = characterId === "masa" ? [] : sanitizeMemories(body.memories);
     const songRecommendationPrompt = characterId === "monster" && body.requestSongRecommendation === true
@@ -1112,7 +1141,7 @@ export default {
     ].join("\n") : "";
     const systemPrompt = (groupMode
       ? baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories) + (groupFriendRequestPrompt ? "\n\n" + groupFriendRequestPrompt : "")
-      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : baseSystemPrompt) + uploadedDocumentsPrompt + TAIWAN_LANGUAGE_RULE;
+      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt) + uploadedDocumentsPrompt + TAIWAN_LANGUAGE_RULE;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 100) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
