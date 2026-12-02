@@ -1516,7 +1516,7 @@ button.line-group-member-row{cursor:pointer}
 .line-social-empty-chat{margin:auto;text-align:center;color:#9aa2a9;font-size:12px;padding:30px}
 
 
-/* Long-press actions for messages sent by the player. */
+/* Long-press actions for messages on both sides of LINE chats. */
 .line-message-row[data-line-message-scope],
 .line-group-message-row[data-line-message-scope]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .line-message-action-overlay{position:absolute;inset:0;z-index:1000;display:flex;align-items:flex-end;justify-content:center;background:rgba(18,22,29,.34);padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
@@ -5064,7 +5064,7 @@ function lineParseTransferAmount(value){
     const metaLabel=mine?(message.deliveryStatus==="failed"?"未送達　":"已讀　"):"";
     const noteLabel=message.voomFollowUp?'<span class="line-daily-note-label voom-follow-up-label">接著妳的 VOOM 動態</span>':message.anniversaryReminder?'<span class="line-daily-note-label anniversary-reminder-label">明日有約 · 共同紀念日</span>':message.topicFollowUp?'<span class="line-daily-note-label topic-follow-up-label">接著上次的話題</span>':message.dailyNote?'<span class="line-daily-note-label">'+lineEscape(lineDisplayNameFor("monster"))+'的小紙條</span>':"";
     const stack='<div class="line-message-stack">'+noteLabel+'<div class="line-message-content-row"><div class="line-message-bubble'+bubbleClass+'">'+bubbleContent+'</div><div class="line-message-meta-row"><span class="line-message-meta">'+metaLabel+meta+'</span></div></div></div>';
-    const deleteAttributes=mine&&index>=0&&lineMessageCanBeDeleted(message)?' data-line-message-scope="direct" data-line-message-index="'+index+'"':"";
+    const deleteAttributes=index>=0&&lineMessageCanBeDeleted(message)&&message.type!=="transfer"?' data-line-message-scope="direct" data-line-message-index="'+index+'"':"";
     return '<div class="line-message-row '+(mine?"mine":"theirs")+(message.dailyNote?" daily-note":"")+'"'+deleteAttributes+'>'+(mine?stack+avatar:avatar+stack)+'</div>';
   }
 function lineChatPage(){
@@ -5101,14 +5101,14 @@ function lineChatPage(){
       bubbleContent=lineRenderMentionText(message.content);
     }
     const bubble='<div class="line-group-message-bubble'+bubbleClass+'">'+bubbleContent+'</div>';
-    const deleteAttributes=mine&&Number.isInteger(index)&&lineMessageCanBeDeleted(message)?' data-line-message-scope="group" data-line-message-index="'+index+'"':"";
+    const deleteAttributes=Number.isInteger(index)&&lineMessageCanBeDeleted(message)?' data-line-message-scope="group" data-line-message-index="'+index+'"':"";
     if(mine){
       return '<div class="line-group-message-row mine"'+deleteAttributes+'><div class="line-group-message-stack">'+
         '<div class="line-group-message-content-row">'+bubble+avatar+'</div>'+
         '<div class="line-group-message-meta">'+status+meta+'</div></div></div>';
     }
     const clickableAvatar='<button type="button" class="line-group-avatar-button" data-line-action="open-group-member-profile" data-member-id="'+lineEscape(message.speakerId)+'">'+avatar+'</button>';
-    return '<div class="line-group-message-row theirs">'+clickableAvatar+
+    return '<div class="line-group-message-row theirs"'+deleteAttributes+'>'+clickableAvatar+
       '<div class="line-group-message-stack">'+
       '<button type="button" class="line-group-sender line-group-sender-button" data-line-action="open-group-member-profile" data-member-id="'+lineEscape(message.speakerId)+'">'+lineEscape(lineGroupMemberDisplayName(message.speakerId))+'</button>'+
       bubble+
