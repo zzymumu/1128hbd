@@ -2713,19 +2713,19 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
     const amount=Number(value);
     return Number.isSafeInteger(amount)&&amount>=0?new Intl.NumberFormat("zh-TW",{maximumFractionDigits:0}).format(amount):"0";
   }
-  function createLineTransferMessage(raw,time){
+  function createLineTransferMessage(raw,time,sourceMessageTime){
     if(lineActiveCharacterId!=="monster"||!raw||typeof raw!=="object")return null;
     const amount=Number(raw.amount);
     if(!Number.isSafeInteger(amount)||amount<=0||amount>999999999)return null;
     const id="line-transfer-"+Date.now()+"-"+Math.random().toString(36).slice(2,9);
     const note=String(raw.note||"").trim().slice(0,80);
-    const transfer={id,amount,note,status:"pending",fromCharacterId:"monster",fromName:lineDisplayNameFor("monster"),createdAt:Date.now(),processedAt:0};
+    const transfer={id,amount,note,status:"pending",fromCharacterId:"monster",fromName:lineDisplayNameFor("monster"),createdAt:Date.now(),processedAt:0,sourceMessageTime:Number(sourceMessageTime)||0};
     return {role:"assistant",type:"transfer",content:lineDisplayNameFor("monster")+"轉給妳 NT$"+lineFormatTWD(amount)+(note?"（"+note+"）":""),transfer,time:Number(time)||Date.now()};
   }
   function lineTransferClaimText(value){
     const text=String(value||"").replace(/\s+/g," ");
-    if(/(?:沒有|沒|尚未|還沒|不會|不想|不要|不用|打算|準備|等一下|等下|待會|晚點|之後|下次).{0,14}(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|轉了|匯了|轉一筆|匯一筆)/.test(text))return false;
-    return /(?:轉了\s*轉了|转了\s*转了|又\s*轉(?:了)?一筆|又\s*转(?:了)?一笔|再\s*轉(?:了)?一筆|再\s*转(?:了)?一笔|(?:轉|转)(?:了)?一筆|(?:匯|汇)(?:了)?一筆|(?:已經|已|剛剛|剛才|剛|完成|成功|好了|過去了|給妳了|給你了|转给你了|轉給妳|轉給你|匯給妳|匯給你))/.test(text);
+    if(/(?:沒有|沒|尚未|還沒|不會|不想|不要|不用|打算|準備|想|要不要|可以|能不能|等一下|等下|待會|晚點|之後|下次).{0,16}(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|轉了|匯了|轉一筆|匯一筆)/.test(text))return false;
+    return /(?:我.{0,8}(?:已經|已|剛剛|剛才)?(?:轉|匯|打款)(?:了|好|過去|完成|成功|囉|啦)|(?:已經|已|剛剛|剛才)(?:轉帳|轉給(?:妳|你|她)?|匯款|匯給(?:妳|你|她)?)(?:了|好|完成|成功)?|(?:轉了|匯了|轉好|匯好|轉過去了|匯過去了)|(?:轉給|匯給)(?:妳|你|她)(?:了|囉|啦|好)|(?:轉帳|匯款)(?:已完成|完成|成功))/.test(text);
   }
   function lineParseChineseTransferAmount(value){
     const digits={"零":0,"〇":0,"一":1,"二":2,"兩":2,"两":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9};
@@ -2743,15 +2743,20 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
 function lineParseExplicitTransferAmount(value){
     const text=String(value||"");
     const numberToken="(?:[0-9][0-9,]{0,10}|[零〇一二兩两三四五六七八九十百千萬万]+)";
-    const currency="(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?";
-    const direct=new RegExp("(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)\\s*"+currency+"\\s*("+numberToken+")","gi");
-    const reverse=new RegExp("(^|[^0-9零〇一二兩两三四五六七八九十百千萬万])("+numberToken+")\\s*(?:元|塊錢|塊)?\\s*(?:已經|已|剛剛|剛才|剛)?\\s*(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)","gi");
+    const measureGuard="(?![筆笔次回件個个張张份項项])";
+    const currency="(?:NT\\\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?";
+    const transferAction="(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)";
+    const gap="[^0-9零〇一二兩两三四五六七八九十百千萬万]{0,12}";
+    const direct=new RegExp(transferAction+"\\\\s*"+currency+"\\\\s*("+numberToken+")"+measureGuard,"gi");
+    const oneBatch=new RegExp("(?:轉|转|匯|汇)(?:了)?一[筆笔]"+gap+currency+"\\\\s*("+numberToken+")"+measureGuard+"\\\\s*(?:元|塊錢|塊)?","gi");
+    const reverse=new RegExp("(^|[^0-9零〇一二兩两三四五六七八九十百千萬万])("+numberToken+")"+measureGuard+"\\\\s*(?:元|塊錢|塊)?\\\\s*(?:已經|已|剛剛|剛才|剛)?\\\\s*"+transferAction,"gi");
     const candidates=[];
     for(const match of text.matchAll(direct))candidates.push(match[1]);
+    for(const match of text.matchAll(oneBatch))candidates.push(match[1]);
     for(const match of text.matchAll(reverse))candidates.push(match[2]);
     for(const raw of candidates){
       const normalized=String(raw).replace(/,/g,"");
-      const amount=/^\d+$/.test(normalized)?Number(normalized):lineParseChineseTransferAmount(normalized);
+      const amount=/^\\d+$/.test(normalized)?Number(normalized):lineParseChineseTransferAmount(normalized);
       if(Number.isSafeInteger(amount)&&amount>0&&amount<=999999999)return amount;
     }
     return 0;
@@ -2769,12 +2774,13 @@ function lineParseTransferAmount(value){
     const numberToken="(?:[0-9][0-9,]{0,10}|[零〇一二兩两三四五六七八九十百千萬万]+)";
     const transferAction="(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)";
     const gap="[^0-9零〇一二兩两三四五六七八九十百千萬万]{0,12}";
+    const measureGuard="(?![筆笔次回件個个張张份項项])";
     const patterns=[
-      new RegExp(transferAction+gap+"(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\s*("+numberToken+")(?!筆)\\s*(?:元|塊錢|塊)?","gi"),
-      new RegExp("(?:轉|匯)(?:了)?一筆"+gap+"(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\s*("+numberToken+")\\s*(?:元|塊錢|塊)?","gi"),
-      new RegExp("(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\s*("+numberToken+")(?!筆)\\s*(?:元|塊錢|塊)?"+gap+"(?:已經|已|剛剛|剛才|剛)?\\s*"+transferAction,"gi")
+      new RegExp(transferAction+gap+"(?:NT\\\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\\\s*("+numberToken+")"+measureGuard+"\\\\s*(?:元|塊錢|塊)?","gi"),
+      new RegExp("(?:轉|转|匯|汇)(?:了)?一[筆笔]"+gap+"(?:NT\\\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\\\s*("+numberToken+")"+measureGuard+"\\\\s*(?:元|塊錢|塊)?","gi"),
+      new RegExp("(?:NT\\\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\\\s*("+numberToken+")"+measureGuard+"\\\\s*(?:元|塊錢|塊)?"+gap+"(?:已經|已|剛剛|剛才|剛)?\\\\s*"+transferAction,"gi")
     ];
-    const segments=text.split(/[\r\n]+|[。！？!?；;]/u);
+    const segments=text.split(/[\\r\\n]+|[。！？!?；;]/u);
     let lastAmount=0;
     for(const segment of segments){
       if(/(?:你曾|妳曾|曾傳給她|曾轉給她|模擬轉帳|模擬轉賬)/.test(segment))continue;
@@ -2783,7 +2789,7 @@ function lineParseTransferAmount(value){
         const matches=Array.from(segment.matchAll(pattern));
         if(!matches.length)continue;
         const raw=String(matches[matches.length-1][1]).replace(/,/g,"");
-        const amount=/^\d+$/.test(raw)?Number(raw):lineParseChineseTransferAmount(raw);
+        const amount=/^\\d+$/.test(raw)?Number(raw):lineParseChineseTransferAmount(raw);
         if(Number.isSafeInteger(amount)&&amount>0&&amount<=999999999){segmentAmount=amount;break}
       }
       if(segmentAmount)lastAmount=segmentAmount;
@@ -2800,7 +2806,7 @@ function lineParseTransferAmount(value){
       if(history[i]&&history[i].role==="user"){latestUser=history[i];break}
     }
     if(latestUser){
-      const direct=lineParseExplicitTransferAmount(contentOf(latestUser));
+      const direct=lineParseExplicitTransferAmount(contentOf(latestUser))||lineParseTransferAmount(contentOf(latestUser));
       if(direct)return direct;
     }
     for(let i=history.length-1;i>=0;i--){
@@ -2824,13 +2830,14 @@ function lineParseTransferAmount(value){
     const next=[];
     const linkedTransfers=new Set();
     let recentAmount=0;
+    let hasPendingTransfer=original.some(item=>item&&item.type==="transfer"&&item.transfer&&String(item.transfer.status||"pending")==="pending");
     let changed=false;
     for(let index=0;index<original.length;index++){
       const message=original[index];
       if(message&&message.type==="transfer"&&message.transfer){
         const requestedAmount=lineRequestedTransferAmountFromHistory(original,index);
         const currentAmount=Number(message.transfer.amount);
-        const correctedAmount=requestedAmount||(currentAmount===1?30000:0);
+        const correctedAmount=requestedAmount||(currentAmount===1?520:0);
         const status=String(message.transfer.status||"pending");
         if(status==="pending"&&Number.isSafeInteger(correctedAmount)&&correctedAmount>0&&currentAmount!==correctedAmount){
           message.transfer.amount=correctedAmount;
@@ -2854,6 +2861,7 @@ function lineParseTransferAmount(value){
         linkedTransfer=original.find(item=>item&&item.type==="transfer"&&item.transfer&&Number(item.transfer.sourceMessageTime)===sourceTime)||null;
       }
       if(!linkedTransfer){
+        if(hasPendingTransfer)continue;
         for(let lookahead=index+1;lookahead<original.length&&lookahead<=index+12;lookahead++){
           const candidate=original[lookahead];
           if(candidate&&candidate.role==="user")break;
@@ -2891,6 +2899,7 @@ function lineParseTransferAmount(value){
         transfer,time:sourceTime?sourceTime+1:Date.now()
       });
       changed=true;
+      hasPendingTransfer=true;
     }
     if(changed)chat.messages=next;
     return changed;
@@ -5496,6 +5505,7 @@ function linePageHtml(){
     const requestContext=await lineApiRequestContext();
     const pending={...payload,replyTo:payload.replyTo||lineReplyTarget||null,role:"user",time:Date.now()};
     const messages=buildLineApiHistory().concat([{role:"user",content:lineApiContent(pending)}]);
+    const hasPendingLineTransfer=lineActiveCharacterId==="monster"&&lineState.messages.some(item=>item&&item.type==="transfer"&&item.transfer&&String(item.transfer.status||"pending")==="pending");
     linePendingMessage=pending;lineSending=true;lineStickerPanelOpen=false;linePhotoPickerOpen=false;lineForceScrollBottom=true;renderLine();
     try{
       lineState.messages.push(pending);
@@ -5504,7 +5514,7 @@ function linePageHtml(){
       if(memoryCaptured)showToast("怪獸已把這件事記進共同記憶");
       linePendingMessage=null;
       if(activeApp==="line")renderLine();
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,characterId:lineActiveCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memories:lineActiveCharacterId==="monster"?lineMonsterMemoriesForPrompt():[],groupContext:buildLineGroupSharedContext(),storySettings:lineActiveCharacterId==="monster"?{...lineStorySettingsForApi(),outputMode:payload.requestSongRecommendation?"line":lineStorySettingsForApi().outputMode}:lineStorySettingsForApi(),proactiveVoiceEligible:lineActiveCharacterId==="monster"&&lineCanSendProactiveVoice(),requestSongRecommendation:lineActiveCharacterId==="monster"&&payload.requestSongRecommendation===true})});
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,characterId:lineActiveCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memories:lineActiveCharacterId==="monster"?lineMonsterMemoriesForPrompt():[],groupContext:buildLineGroupSharedContext(),storySettings:lineActiveCharacterId==="monster"?{...lineStorySettingsForApi(),outputMode:payload.requestSongRecommendation?"line":lineStorySettingsForApi().outputMode}:lineStorySettingsForApi(),proactiveVoiceEligible:lineActiveCharacterId==="monster"&&lineCanSendProactiveVoice(),requestSongRecommendation:lineActiveCharacterId==="monster"&&payload.requestSongRecommendation===true,hasPendingLineTransfer})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("對方還沒有回覆，請再試一次");
@@ -5519,7 +5529,7 @@ function linePageHtml(){
         replyParts.forEach(part=>lineState.messages.push({role:"assistant",content:part,time:now}));
         if(data.voiceRequested)showToast(data.voiceError||"語音暫時無法生成，先把文字回覆給妳");
       }
-      const transferMessage=createLineTransferMessage(data.transfer,now+Math.max(replyParts.length,voiceMessages.length)+1);
+      const transferMessage=hasPendingLineTransfer?null:createLineTransferMessage(data.transfer,now+Math.max(replyParts.length,voiceMessages.length)+1,now);
       if(transferMessage)lineState.messages.push(transferMessage);
       if(payload.type==="image"&&payload.sharedAlbum===true&&payload.photoId){
         try{const remembered=await saveSharedPhotoInteraction(payload.photoId,payload.content,replyParts.join(" "));if(remembered)showToast("怪獸看過照片，也把這段回憶收好了 ♡")}catch(error){console.warn("Shared photo memory skipped:",error)}
