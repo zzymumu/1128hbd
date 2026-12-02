@@ -2813,6 +2813,294 @@ button.line-group-member-row{cursor:pointer}
   }
 
 
+
+  async function lineSocialApi(path,options){
+    if(!lineSocialSession?.token)throw new Error("請先建立或登入玩家 LINE 帳號");
+    const config=options||{};
+    const headers={"Content-Type":"application/json"};
+    headers.Authorization="Bearer "+lineSocialSession.token;
+    const response=await fetch(LINE_SOCIAL_API_URL+path,{
+      method:config.method||"GET",
+      headers,
+      body:config.body?JSON.stringify(config.body):undefined,
+      cache:"no-store"
+    });
+    let data={};try{data=await response.json()}catch(_){}
+    if(!response.ok){
+      if(response.status===401){
+        lineSocialSession=null;lineSocialProfile=null;saveLineSocialSession();
+      }
+      throw new Error(data.error||"玩家 LINE 服務暫時無法使用");
+    }
+    return data;
+  }
+  function lineSocialSaveProfile(profile,token){
+    lineSocialProfile=profile||null;
+    if(token)lineSocialSession={token,profile:lineSocialProfile};
+    else if(lineSocialSession)lineSocialSession.profile=lineSocialProfile;
+    saveLineSocialSession();
+  }
+  async function lineSocialCreateAccount(){
+    const input=$("#lineSocialNewName");
+    const displayName=String(input?.value||"").trim().slice(0,24)||"玩家";
+    try{
+      const data=await fetch(LINE_SOCIAL_API_URL+"/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({displayName})});
+      const result=await data.json().catch(()=>({}));
+      if(!data.ok)throw new Error(result.error||"暫時無法建立玩家帳號");
+      lineSocialSaveProfile(result.profile,result.token);
+      lineSocialRecoveryCode=result.recoveryCode||"";
+      await lineSocialRefresh();
+      lineView="social-recovery";renderLine();
+    }catch(error){showToast(error.message||"玩家帳號建立失敗")}
+  }
+  async function lineSocialRecoverAccount(){
+    const friendCode=$("#lineSocialRecoverId")?.value||"";
+    const recoveryCode=$("#lineSocialRecoverCode")?.value||"";
+    try{
+      const response=await fetch(LINE_SOCIAL_API_URL+"/recover",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({friendCode,recoveryCode})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||"帳號恢復失敗");
+      lineSocialSaveProfile(data.profile,data.token);
+      await lineSocialRefresh();
+      lineView="social-friends";renderLine();showToast("已登入原本的玩家 LINE 帳號");
+    }catch(error){showToast(error.message||"帳號恢復失敗")}
+  }
+  async function lineSocialRefresh(){
+    if(!lineSocialSession?.token)return false;
+    try{
+      const [me,friends,conversations]=await Promise.all([
+        lineSocialApi("/me"),lineSocialApi("/friends"),lineSocialApi("/conversations")
+      ]);
+      lineSocialSaveProfile(me.profile);
+      lineSocialFriends=friends.friends||[];
+      lineSocialIncoming=friends.incoming||[];
+      lineSocialOutgoing=friends.outgoing||[];
+      lineSocialConversations=conversations.conversations||[];
+      lineSocialFriendsLoaded=true;lineSocialConversationLoaded=true;
+      return true;
+    }catch(error){
+      if(!lineSocialSession?.token){lineView="social-account";showToast("登入狀態已失效，請使用恢復碼登入");}
+      else showToast(error.message||"玩家好友資料暫時無法載入");
+      return false;
+    }
+  }
+  async function lineSocialOpenFriends(){
+    lineSocialCurrentViewReturn="tabs";
+    if(!lineSocialSession?.token){lineView="social-account";renderLine();return}
+    lineView="social-friends";renderLine();
+    await lineSocialRefresh();if(lineView==="social-friends")renderLine();
+  }
+  function lineSocialAccountPage(){
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">玩家 LINE 帳號</span></div>'+
+      '<div class="line-social-page"><div class="line-social-intro"><div class="line-social-mark">LINE</div><strong>和其他玩家成為好友</strong><p>建立專屬玩家 ID，就能互相加好友、私訊和建立群組。不需要手機號碼或電子郵件。</p></div>'+
+      '<form class="line-social-card" id="lineSocialCreateForm"><strong>建立新帳號</strong><label>你的 LINE 暱稱</label><input id="lineSocialNewName" maxlength="24" placeholder="輸入想顯示的暱稱" value="玩家"><button class="line-social-primary" type="submit">自動建立我的 LINE 帳號</button><small>系統會自動產生唯一 ID 和一次性恢復碼</small></form>'+
+      '<div class="line-social-separator">已經有帳號了</div><form class="line-social-card" id="lineSocialRecoverForm"><strong>使用恢復碼登入</strong><label>LINE ID</label><input id="lineSocialRecoverId" maxlength="20" placeholder="1128-XXXXXXXX" autocomplete="off"><label>帳號恢復碼</label><input id="lineSocialRecoverCode" maxlength="40" placeholder="輸入建立帳號時保存的恢復碼" autocomplete="off"><button class="line-social-secondary" type="submit">恢復我的帳號</button></form>'+
+      '<div class="line-social-footnote">恢復碼只會在建立帳號時顯示一次，請妥善保存。沒有恢復碼時，客服也無法替你找回帳號。</div></div>';
+  }
+  function lineSocialRecoveryPage(){
+    return '<div class="line-chat-header"><span class="line-chat-title">保存帳號恢復碼</span></div><div class="line-social-page"><div class="line-social-intro"><div class="line-social-success">✓</div><strong>你的玩家 LINE 帳號建立好了</strong><p>這組恢復碼只顯示這一次。換手機或清除瀏覽器資料時，需要用它找回帳號。</p></div>'+
+      '<div class="line-social-card"><label>你的 LINE ID</label><div class="line-social-code">'+lineEscape(lineSocialProfile?.friendCode||"")+'</div><button type="button" class="line-social-secondary" data-social-action="copy-id">複製 LINE ID</button><label style="margin-top:18px">一次性帳號恢復碼</label><div class="line-social-recovery-code">'+lineEscape(lineSocialRecoveryCode)+'</div><button type="button" class="line-social-secondary" data-social-action="copy-recovery">複製恢復碼</button><small>請把 ID 和恢復碼一起保存在安全的地方，不要傳給其他人</small></div>'+
+      '<button type="button" class="line-social-primary" data-social-action="finish-recovery">我已保存，開始使用 LINE</button></div>';
+  }
+  function lineSocialAvatarHtml(person,className){
+    const avatar=person?.avatar||"";
+    return avatar?'<span class="'+(className||"line-social-avatar")+'">'+lineEscape(avatar)+'</span>':'<span class="'+(className||"line-social-avatar")+'">'+lineEscape(String(person?.displayName||"玩家").slice(0,1))+'</span>';
+  }
+  function lineSocialFriendsPage(){
+    const incoming=lineSocialIncoming.map(item=>'<div class="line-social-person-row">'+lineSocialAvatarHtml(item)+'<span class="line-social-person-copy"><strong>'+lineEscape(item.displayName)+'</strong><small>'+lineEscape(item.friendCode)+'</small></span><span class="line-social-request-actions"><button data-social-action="respond" data-request-id="'+lineEscape(item.requestId)+'" data-accept="1">接受</button><button class="muted" data-social-action="respond" data-request-id="'+lineEscape(item.requestId)+'" data-accept="0">拒絕</button></span></div>').join("");
+    const friends=lineSocialFriends.map(item=>'<button class="line-social-person-row clickable" data-social-action="open-friend-chat" data-friend-id="'+lineEscape(item.id)+'">'+lineSocialAvatarHtml(item)+'<span class="line-social-person-copy"><strong>'+lineEscape(item.displayName)+'</strong><small>'+lineEscape(item.friendCode)+'</small></span><span class="line-social-chevron">›</span></button>').join("");
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">玩家好友</span><button data-social-action="open-add-friend">＋</button></div><div class="line-social-page">'+
+      '<div class="line-social-my-card">'+lineSocialAvatarHtml(lineSocialProfile,"line-social-my-avatar")+'<div><strong>'+lineEscape(lineSocialProfile?.displayName||"玩家")+'</strong><small>我的 LINE ID：'+lineEscape(lineSocialProfile?.friendCode||"")+'</small></div><button data-social-action="copy-id">複製</button></div>'+
+      '<form id="lineSocialProfileForm" class="line-social-inline-form"><input id="lineSocialDisplayName" maxlength="24" value="'+lineEscape(lineSocialProfile?.displayName||"玩家")+'" aria-label="我的暱稱"><button type="submit">更新暱稱</button></form>'+
+      '<div class="line-social-action-grid"><button data-social-action="open-add-friend">＋ 加好友</button><button data-social-action="open-create-group">建立群組</button></div>'+
+      '<div class="line-social-section-title">好友邀請 <span>'+lineSocialIncoming.length+'</span></div>'+(incoming||'<div class="line-social-empty-small">目前沒有新的好友邀請</div>')+
+      '<div class="line-social-section-title">我的好友 <span>'+lineSocialFriends.length+'</span></div>'+(friends||'<div class="line-social-empty-small">還沒有玩家好友，複製 LINE ID 分享給朋友吧</div>')+
+      '<div class="line-social-section-title">待回覆的邀請 <span>'+lineSocialOutgoing.length+'</span></div>'+(lineSocialOutgoing.map(item=>'<div class="line-social-person-row">'+lineSocialAvatarHtml(item)+'<span class="line-social-person-copy"><strong>'+lineEscape(item.displayName)+'</strong><small>等待對方接受</small></span></div>').join("")||'<div class="line-social-empty-small">沒有等待回覆的邀請</div>')+
+      '<form id="lineSocialJoinInviteForm" class="line-social-card"><strong>加入群組</strong><label>貼上群組邀請連結或邀請碼</label><input id="lineSocialJoinInviteCode" placeholder="貼上邀請連結或代碼"><button class="line-social-secondary" type="submit">確認加入群組</button></form>'+
+      '</div>';
+  }
+  function lineSocialAddFriendPage(){
+    return '<div class="line-chat-header"><button data-social-action="back-friends" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">加入好友</span></div><div class="line-social-page"><div class="line-social-intro"><div class="line-social-mark">ID</div><strong>透過 LINE ID 搜尋玩家</strong><p>請輸入對方分享給你的玩家 ID，送出邀請後，等對方接受就能開始聊天。</p></div><form id="lineSocialAddFriendForm" class="line-social-card"><label>好友 LINE ID</label><input id="lineSocialFriendCode" maxlength="20" placeholder="1128-XXXXXXXX" autocomplete="off" required><button class="line-social-primary" type="submit">送出好友邀請</button></form></div>';
+  }
+  function lineSocialConversationRows(){
+    return lineSocialConversations.map(item=>{
+      const last=item.lastMessage?(item.type==="group"&&item.lastSenderId===lineSocialProfile?.id?"我：":"")+item.lastMessage:"開始聊天吧";
+      const avatar=item.type==="group"?"👥":(item.avatar||item.title.slice(0,1));
+      return '<button class="line-social-person-row clickable" data-social-action="open-conversation" data-conversation-id="'+lineEscape(item.id)+'"><span class="line-social-avatar">'+lineEscape(avatar)+'</span><span class="line-social-person-copy"><strong>'+lineEscape(item.title)+'</strong><small>'+lineEscape(last)+'</small></span>'+(item.unreadCount?'<span class="line-social-unread">'+item.unreadCount+'</span>':'')+'<span class="line-social-chevron">›</span></button>';
+    }).join("");
+  }
+  function lineSocialCurrentConversation(){
+    return lineSocialConversations.find(item=>item.id===lineSocialActiveConversationId)||null;
+  }
+  function lineSocialMessageRow(message){
+    const mine=message.senderId===lineSocialProfile?.id;
+    const time=new Intl.DateTimeFormat("zh-TW",{hour:"2-digit",minute:"2-digit"}).format(new Date(message.createdAt));
+    const receipt=mine&&message.readTotal?(message.read?"已讀":(message.readBy+"/"+message.readTotal+" 已讀")):"";
+    return '<div class="line-social-message-row '+(mine?"mine":"theirs")+'">'+(!mine?'<span class="line-social-message-avatar">'+lineEscape(message.senderAvatar||String(message.senderName||"玩家").slice(0,1))+'</span>':'')+
+      '<div class="line-social-message-stack">'+(!mine?'<small>'+lineEscape(message.senderName||"玩家")+'</small>':'')+'<div class="line-social-message-bubble">'+lineEscape(message.content)+'</div><div class="line-social-message-meta">'+time+(receipt?' · '+receipt:'')+'</div></div></div>';
+  }
+  function lineSocialChatPage(){
+    const conversation=lineSocialCurrentConversation();
+    const title=conversation?.title||"玩家聊天室";
+    const group=conversation?.type==="group";
+    const messages=lineSocialMessages.map(lineSocialMessageRow).join("");
+    return '<div class="line-chat-header"><button data-social-action="back-chats" aria-label="返回">'+lineIcons.back+'</button><button class="line-social-chat-title" data-social-action="'+(group?"open-group-info":"show-chat-members")+'">'+lineEscape(title)+(group?'<small>'+((conversation.members||[]).length)+' 位成員</small>':'')+'</button>'+(group?'<button data-social-action="open-group-info">ⓘ</button>':'')+'</div>'+
+      '<div class="line-social-chat-page"><div class="line-social-message-list" id="lineSocialMessages">'+(messages||'<div class="line-social-empty-chat">傳送第一則訊息，開始聊天吧</div>')+'</div><form id="lineSocialComposer" class="line-social-composer"><input id="lineSocialMessageInput" maxlength="2000" placeholder="傳送訊息…" autocomplete="off" '+(lineSocialSending?"disabled":"")+'><button type="submit" '+(lineSocialSending?"disabled":"")+'>'+(lineSocialSending?"…":"送出")+'</button></form></div>';
+  }
+  function lineSocialCreateGroupPage(){
+    const friends=lineSocialFriends.map(person=>'<label class="line-social-select-row">'+lineSocialAvatarHtml(person)+'<span><strong>'+lineEscape(person.displayName)+'</strong><small>'+lineEscape(person.friendCode)+'</small></span><input type="checkbox" data-social-member-check value="'+lineEscape(person.id)+'" '+(lineSocialSelectedMembers.has(person.id)?"checked":"")+'></label>').join("");
+    return '<div class="line-chat-header"><button data-social-action="back-friends" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">建立玩家群組</span></div><div class="line-social-page"><form id="lineSocialCreateGroupForm" class="line-social-card"><label>群組名稱</label><input id="lineSocialGroupTitle" maxlength="32" placeholder="幫群組取個名字" required><div class="line-social-section-title">選擇好友 <span>'+lineSocialFriends.length+'</span></div>'+(friends||'<div class="line-social-empty-small">先新增至少一位玩家好友，才能建立群組</div>')+'<button class="line-social-primary" type="submit" '+(!lineSocialFriends.length?"disabled":"")+' >建立群組</button></form></div>';
+  }
+  function lineSocialGroupInfoPage(){
+    const conversation=lineSocialCurrentConversation();
+    if(!conversation||conversation.type!=="group")return '<div class="line-chat-header"><button data-social-action="back-chats">返回</button><span class="line-chat-title">群組資料</span></div><div class="line-social-page">找不到群組資料</div>';
+    const isAdmin=["owner","admin"].includes(conversation.role);
+    const members=(conversation.members||[]).map(member=>'<div class="line-social-person-row">'+lineSocialAvatarHtml(member)+'<span class="line-social-person-copy"><strong>'+lineEscape(member.displayName)+(member.id===conversation.ownerId?'（建立者）':'')+'</strong><small>'+lineEscape(member.role==="owner"?"群組管理員":member.role==="admin"?"管理員":"成員")+'</small></span>'+(isAdmin&&member.id!==lineSocialProfile?.id?'<button class="line-social-remove" data-social-action="remove-member" data-member-id="'+lineEscape(member.id)+'">移除</button>':'')+'</div>').join("");
+    return '<div class="line-chat-header"><button data-social-action="back-social-chat">'+lineIcons.back+'</button><span class="line-chat-title">群組資料</span></div><div class="line-social-page"><form id="lineSocialRenameGroupForm" class="line-social-card"><label>群組名稱</label><input id="lineSocialRenameGroupTitle" maxlength="32" value="'+lineEscape(conversation.title)+'" '+(!isAdmin?"disabled":"")+'><button class="line-social-secondary" type="submit" '+(!isAdmin?"disabled":"")+' >更新群組名稱</button></form><div class="line-social-section-title">群組成員 <span>'+(conversation.members||[]).length+'</span></div>'+(members||'<div class="line-social-empty-small">目前沒有成員</div>')+'<button class="line-social-primary" data-social-action="create-group-invite" '+(!isAdmin?"disabled":"")+' >產生邀請連結</button><button class="line-social-secondary" data-social-action="leave-group">退出群組</button></div>';
+  }
+  function lineSocialFriendsListSection(){
+    if(!lineSocialSession?.token)return '<div class="line-social-promo"><strong>玩家好友與群聊</strong><span>建立玩家帳號，和其他玩家互相加好友、私訊或拉群組</span><button data-social-action="open-account">開始使用</button></div>';
+    return '<div class="line-social-promo"><strong>玩家好友</strong><span>'+lineEscape(lineSocialProfile?.displayName||"玩家")+' · '+lineEscape(lineSocialProfile?.friendCode||"")+'</span><button data-social-action="open-friends">管理好友與群聊</button></div>';
+  }
+  async function lineSocialOpenFriendChat(friendId){
+    try{
+      const data=await lineSocialApi("/conversations/direct",{method:"POST",body:{friendId}});
+      await lineSocialRefresh();
+      await lineSocialOpenConversation(data.conversationId);
+    }catch(error){showToast(error.message||"暫時無法開啟聊天室")}
+  }
+  async function lineSocialOpenConversation(conversationId){
+    lineSocialStopPolling();
+    lineSocialActiveConversationId=conversationId;
+    lineSocialMessages=[];
+    lineView="social-chat";renderLine();
+    await lineSocialLoadMessages("");
+    lineSocialStartPolling();
+  }
+  async function lineSocialLoadMessages(afterId){
+    if(!lineSocialActiveConversationId)return;
+    const query="?conversationId="+encodeURIComponent(lineSocialActiveConversationId)+(afterId?"&after="+encodeURIComponent(afterId):"");
+    const data=await lineSocialApi("/messages"+query);
+    const incoming=data.messages||[];
+    if(!afterId)lineSocialMessages=incoming;
+    else{
+      const known=new Set(lineSocialMessages.map(item=>item.id));
+      const fresh=incoming.filter(item=>!known.has(item.id));
+      if(fresh.length)lineSocialMessages.push(...fresh);
+    }
+    if(lineView==="social-chat"&&activeApp==="line"){
+      const list=$("#lineSocialMessages");
+      const nearBottom=!list||list.scrollHeight-list.scrollTop-list.clientHeight<120;
+      if(incoming.length||!afterId){renderLine();if(nearBottom)$("#lineSocialMessages")?.scrollTo({top:$("#lineSocialMessages").scrollHeight,behavior:"smooth"});}
+    }
+  }
+  async function lineSocialPoll(){
+    if(lineSocialPollingBusy||document.hidden||activeApp!=="line"||lineView!=="social-chat"||!lineSocialActiveConversationId)return;
+    lineSocialPollingBusy=true;
+    try{
+      const last=lineSocialMessages[lineSocialMessages.length-1]?.id||"";
+      await lineSocialLoadMessages(last);
+    }catch(error){console.warn("Player chat sync skipped:",error)}
+    finally{lineSocialPollingBusy=false}
+  }
+  function lineSocialStopPolling(){
+    if(lineSocialPollingTimer){clearInterval(lineSocialPollingTimer);lineSocialPollingTimer=null}
+  }
+  function lineSocialStartPolling(){
+    lineSocialStopPolling();
+    lineSocialPollingTimer=setInterval(lineSocialPoll,3000);
+  }
+  async function lineSocialSendMessage(){
+    const input=$("#lineSocialMessageInput");
+    const content=String(input?.value||"").trim();
+    if(!content||lineSocialSending)return;
+    lineSocialSending=true;renderLine();
+    try{
+      const data=await lineSocialApi("/messages",{method:"POST",body:{conversationId:lineSocialActiveConversationId,content}});
+      lineSocialMessages.push(data.message);
+      await lineSocialRefresh();
+      lineSocialSending=false;renderLine();
+      const list=$("#lineSocialMessages");if(list)list.scrollTop=list.scrollHeight;
+      $("#lineSocialMessageInput")?.focus({preventScroll:true});
+    }catch(error){lineSocialSending=false;renderLine();showToast(error.message||"訊息沒有送達，請再試一次")}
+  }
+  async function lineSocialSendFriendRequest(){
+    const code=$("#lineSocialFriendCode")?.value||"";
+    try{
+      const data=await lineSocialApi("/friends/request",{method:"POST",body:{friendCode:code}});
+      await lineSocialRefresh();lineView="social-friends";renderLine();showToast(data.message||"好友邀請已送出");
+    }catch(error){showToast(error.message||"好友邀請送出失敗")}
+  }
+  async function lineSocialRespond(requestId,accept){
+    try{
+      await lineSocialApi("/friends/respond",{method:"POST",body:{requestId,accept}});
+      await lineSocialRefresh();renderLine();showToast(accept?"已接受好友邀請":"已拒絕好友邀請");
+    }catch(error){showToast(error.message||"好友邀請處理失敗")}
+  }
+  async function lineSocialSaveDisplayName(){
+    const displayName=String($("#lineSocialDisplayName")?.value||"").trim();
+    try{
+      const data=await lineSocialApi("/profile",{method:"POST",body:{displayName,avatar:lineSocialProfile?.avatar||""}});
+      lineSocialSaveProfile(data.profile);await lineSocialRefresh();renderLine();showToast("LINE 暱稱已更新");
+    }catch(error){showToast(error.message||"暱稱更新失敗")}
+  }
+  async function lineSocialCreateGroup(){
+    const title=String($("#lineSocialGroupTitle")?.value||"").trim();
+    const memberIds=Array.from(lineSocialSelectedMembers);
+    try{
+      const data=await lineSocialApi("/conversations/group",{method:"POST",body:{title,memberIds}});
+      lineSocialSelectedMembers.clear();await lineSocialRefresh();await lineSocialOpenConversation(data.conversationId);showToast("玩家群組建立完成");
+    }catch(error){showToast(error.message||"群組建立失敗")}
+  }
+  async function lineSocialCreateGroupInvite(){
+    const conversation=lineSocialCurrentConversation();if(!conversation)return;
+    try{
+      const data=await lineSocialApi("/groups/invite",{method:"POST",body:{conversationId:conversation.id}});
+      const link=location.origin+location.pathname+"?lineInvite="+encodeURIComponent(data.code);
+      if(navigator.share){try{await navigator.share({title:conversation.title+"｜LINE 群組邀請",text:"邀請你加入 "+conversation.title, url:link});return}catch(error){if(error?.name==="AbortError")return}}
+      await navigator.clipboard.writeText(link);showToast("群組邀請連結已複製");
+    }catch(error){showToast(error.message||"暫時無法建立邀請連結")}
+  }
+  async function lineSocialJoinGroupInvite(){
+    let value=String($("#lineSocialJoinInviteCode")?.value||"").trim();
+    try{
+      if(/^https?:\/\//i.test(value)){const parsed=new URL(value);value=parsed.searchParams.get("lineInvite")||value}
+      value=value.replace(/[^a-fA-F0-9]/g,"");
+      const data=await lineSocialApi("/invites/join",{method:"POST",body:{code:value}});
+      await lineSocialRefresh();await lineSocialOpenConversation(data.conversationId);showToast(data.alreadyMember?"你已經在這個群組裡":"已加入群組");
+    }catch(error){showToast(error.message||"加入群組失敗")}
+  }
+  async function lineSocialRenameGroup(){
+    const conversation=lineSocialCurrentConversation();if(!conversation)return;
+    const title=String($("#lineSocialRenameGroupTitle")?.value||"").trim();
+    try{
+      await lineSocialApi("/groups/rename",{method:"POST",body:{conversationId:conversation.id,title}});
+      await lineSocialRefresh();renderLine();showToast("群組名稱已更新");
+    }catch(error){showToast(error.message||"群組名稱更新失敗")}
+  }
+  async function lineSocialRemoveMember(memberId){
+    const conversation=lineSocialCurrentConversation();if(!conversation)return;
+    if(!confirm("確定要將這位玩家移出群組嗎？"))return;
+    try{
+      await lineSocialApi("/groups/remove",{method:"POST",body:{conversationId:conversation.id,memberId}});
+      await lineSocialRefresh();renderLine();showToast("已移除群組成員");
+    }catch(error){showToast(error.message||"移除成員失敗")}
+  }
+  async function lineSocialLeaveGroup(){
+    const conversation=lineSocialCurrentConversation();if(!conversation)return;
+    if(!confirm("確定要退出這個群組嗎？"))return;
+    try{
+      await lineSocialApi("/groups/leave",{method:"POST",body:{conversationId:conversation.id}});
+      lineSocialStopPolling();lineSocialActiveConversationId="";await lineSocialRefresh();lineView="social-friends";renderLine();showToast("已退出群組");
+    }catch(error){showToast(error.message||"退出群組失敗")}
+  }
+  async function lineSocialCopy(value,message){
+    try{await navigator.clipboard.writeText(value);showToast(message||"已複製")}
+    catch(_){showToast("複製失敗，請長按文字自行複製")}
+  }
+  async function lineSocialFinishRecovery(){
+    lineSocialRecoveryCode="";lineView="social-friends";await lineSocialRefresh();renderLine();
+  }
   function lineHomePage(){
     return lineTop("好友",'<button data-toast="搜尋好友">'+lineIcons.search+'</button><button data-toast="新增好友">'+lineIcons.add+'</button><button data-toast="QR Code">'+lineIcons.qr+'</button>')+
       '<div class="app-content"><div class="line-search">'+lineIcons.search+'<span>搜尋</span></div><div class="line-home-section"><div class="line-section-title">我的個人資料</div><button class="line-profile" data-line-action="open-profile">'+linePlayerAvatar()+'<span class="line-profile-copy"><span class="line-profile-name">我的個人資料</span><span class="line-profile-sub">'+(lineStore.avatar?"編輯個人資料":"點擊設定你的 LINE 頭像")+'</span></span><span style="color:#c4c7cc;font-size:22px">›</span></button><div class="line-section-title" style="margin-top:22px">群組</div>'+lineGroupFriendRow()+'<div class="line-section-title" style="margin-top:22px">好友</div>'+lineFriendRow("monster","有空來聊聊天")+lineFriendRow("masa","你們是很好的朋友，隨時可以找他吐槽")+lineGroupAcceptedFriendRows()+'<div class="line-section-title" style="margin-top:22px">服務</div><div class="line-row"><span class="line-row-icon">▦</span>貼圖小舖<span class="chev">›</span></div><div class="line-row"><span class="line-row-icon">♫</span>LINE MUSIC<span class="chev">›</span></div></div></div>'+lineTabsHtml();
