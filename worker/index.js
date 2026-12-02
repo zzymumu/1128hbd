@@ -601,8 +601,25 @@ function parseLineTransferAmountFromText(value) {
   return lastAmount;
 }
 
+function parseExplicitLineTransferAmountFromText(value) {
+  const text = String(value || "");
+  const numberToken = "(?:[0-9][0-9,]{0,10}|[零〇一二兩三四五六七八九十百千萬]+)";
+  const currency = "(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?";
+  const direct = new RegExp("(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)\\s*" + currency + "\\s*(" + numberToken + ")", "gi");
+  const reverse = new RegExp("(^|[^0-9零〇一二兩三四五六七八九十百千萬])(" + numberToken + ")\\s*(?:元|塊錢|塊)?\\s*(?:已經|已|剛剛|剛才|剛)?\\s*(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)", "gi");
+  const candidates = [];
+  for (const match of text.matchAll(direct)) candidates.push(match[1]);
+  for (const match of text.matchAll(reverse)) candidates.push(match[2]);
+  for (const raw of candidates) {
+    const normalized = String(raw).replace(/,/g, "");
+    const amount = /^\\d+$/.test(normalized) ? Number(normalized) : parseChineseTransferNumber(normalized);
+    if (Number.isSafeInteger(amount) && amount > 0 && amount <= 999999999) return amount;
+  }
+  return 0;
+}
+
 function inferLineTransferAmount(replyText, messages) {
-  const fromReply = parseLineTransferAmountFromText(replyText);
+  const fromReply = parseExplicitLineTransferAmountFromText(replyText) || parseLineTransferAmountFromText(replyText);
   if (fromReply) return fromReply;
   const history = Array.isArray(messages) ? messages.slice(-16).reverse() : [];
   for (const item of history) {
@@ -2024,7 +2041,7 @@ export default {
       finalText = parsedLineTransfer.text;
       let lineTransfer = characterId === "monster" && !voiceReplyRequested ? parsedLineTransfer.transfer : null;
       if (lineTransfer) {
-        const spokenAmount = parseLineTransferAmountFromText(finalText);
+        const spokenAmount = parseExplicitLineTransferAmountFromText(finalText) || parseLineTransferAmountFromText(finalText);
         if (spokenAmount && spokenAmount !== lineTransfer.amount) {
           lineTransfer = { ...lineTransfer, amount: spokenAmount };
         }
