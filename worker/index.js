@@ -573,22 +573,32 @@ function parseChineseTransferNumber(value) {
 
 function parseLineTransferAmountFromText(value) {
   const text = String(value || "");
+  const numberToken = "(?:[0-9][0-9,]{0,10}|[零〇一二兩三四五六七八九十百千萬]+)";
+  const transferAction = "(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)";
+  const gap = "[^0-9零〇一二兩三四五六七八九十百千萬]{0,12}";
   const patterns = [
-    /(?:NT\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)\s*([0-9][0-9,]{0,10})/i,
-    /([0-9][0-9,]{0,10})\s*(?:元|塊錢|塊)/,
-    /(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|轉了|匯了|打款|打過去)[^0-9]{0,14}([0-9][0-9,]{0,10})/,
-    /([0-9][0-9,]{0,10})[^0-9]{0,14}(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|打款)/,
-    /(?:再|多給|多轉|再給|再轉|轉|匯|給妳|給你|加)\s*([零〇一二兩三四五六七八九十百千萬]+)\s*(?:元|塊錢|塊)?/,
-    /([零〇一二兩三四五六七八九十百千萬]+)\s*(?:元|塊錢|塊)/
+    new RegExp(transferAction + gap + "(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\s*(" + numberToken + ")(?!筆)\\s*(?:元|塊錢|塊)?", "gi"),
+    new RegExp("(?:轉|匯)(?:了)?一筆" + gap + "(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\s*(" + numberToken + ")\\s*(?:元|塊錢|塊)?", "gi"),
+    new RegExp("(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\s*(" + numberToken + ")(?!筆)\\s*(?:元|塊錢|塊)?" + gap + "(?:已經|已|剛剛|剛才|剛)?\\s*" + transferAction, "gi")
   ];
-  for (const pattern of patterns) {
-    const match = text.match(pattern);
-    if (!match) continue;
-    const rawAmount = String(match[1]).replace(/,/g, "");
-    const amount = /^\d+$/.test(rawAmount) ? Number(rawAmount) : parseChineseTransferNumber(rawAmount);
-    if (Number.isSafeInteger(amount) && amount > 0 && amount <= 999999999) return amount;
+  const segments = text.split(/[\r\n]+|[。！？!?；;]/u);
+  let lastAmount = 0;
+  for (const segment of segments) {
+    if (/(?:你曾|妳曾|曾傳給她|曾轉給她|模擬轉帳|模擬轉賬)/.test(segment)) continue;
+    let segmentAmount = 0;
+    for (const pattern of patterns) {
+      const matches = Array.from(segment.matchAll(pattern));
+      if (!matches.length) continue;
+      const rawAmount = String(matches[matches.length - 1][1]).replace(/,/g, "");
+      const amount = /^\d+$/.test(rawAmount) ? Number(rawAmount) : parseChineseTransferNumber(rawAmount);
+      if (Number.isSafeInteger(amount) && amount > 0 && amount <= 999999999) {
+        segmentAmount = amount;
+        break;
+      }
+    }
+    if (segmentAmount) lastAmount = segmentAmount;
   }
-  return 0;
+  return lastAmount;
 }
 
 function inferLineTransferAmount(replyText, messages) {
@@ -1873,6 +1883,8 @@ export default {
       "- 金額要符合情境、關係和你的經濟能力，通常幾十至幾千元；較大金額要有充分理由。每次回覆最多一筆，但這不是整個聊天室或遊戲只能轉一次；之前轉過、玩家已接收或退回，都不會停用後續轉帳。",
       "- 若你真的決定轉帳，先照平常語氣傳送自然訊息，並在整段回覆最後另起一行輸出唯一標記：[[LINE_TRANSFER:金額|備註]]。金額必須是正整數，不要加逗號、幣別或小數；備註最多 20 個中文字，例如 [[LINE_TRANSFER:500|晚餐錢]]。",
       "- 標記由系統轉成轉帳卡片，不會顯示成文字。只要你說「已經轉了」「已轉帳」「轉給妳了」等已完成語意，就一定要附上標記；沒有標記就代表尚未完成，不可以讓玩家誤以為已經轉帳。",
+      "- 標記中的金額必須和訊息裡實際轉帳操作的金額完全一致；不要把「再一塊我摔手機」等玩笑、威脅或其他無關數字當成轉帳金額。",
+      "- 聊天歷史中的既有轉帳卡片描述只是系統背景，不是要傳給玩家的訊息；不要照抄或另發「你曾傳給她一筆 NT$... 的模擬轉帳」等內部摘要，轉帳卡片已負責呈現狀態。",
       "- 不要向玩家解釋標記或系統；不要在語音通話或群聊使用這個功能。"
     ].join("\n") : "";
     const memories = characterId === "masa" ? [] : sanitizeMemories(body.memories);
@@ -2009,8 +2021,14 @@ export default {
 
       let finalText = text.trim();
       const parsedLineTransfer = parseLineTransferMarker(finalText);
-      let lineTransfer = characterId === "monster" && !voiceReplyRequested ? parsedLineTransfer.transfer : null;
       finalText = parsedLineTransfer.text;
+      let lineTransfer = characterId === "monster" && !voiceReplyRequested ? parsedLineTransfer.transfer : null;
+      if (lineTransfer) {
+        const spokenAmount = parseLineTransferAmountFromText(finalText);
+        if (spokenAmount && spokenAmount !== lineTransfer.amount) {
+          lineTransfer = { ...lineTransfer, amount: spokenAmount };
+        }
+      }
       if (characterId === "monster" && !voiceReplyRequested && !lineTransfer && hasCompletedLineTransferClaim(finalText)) {
         lineTransfer = { amount: inferLineTransferAmount(finalText, messages), note: "" };
       }
