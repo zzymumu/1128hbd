@@ -6942,6 +6942,28 @@ function mergeLineApiContent(first,next){
       if(photoTile){openPhotoViewer(photoTile.dataset.photoId);return}
     }
     if(activeApp==="line"){
+      const socialAction=e.target.closest("[data-social-action]");
+      if(socialAction){
+        const action=socialAction.dataset.socialAction;
+        if(action==="open-account"){lineView="social-account";renderLine();return}
+        if(action==="open-friends"){lineSocialOpenFriends();return}
+        if(action==="copy-id"){lineSocialCopy(lineSocialProfile?.friendCode||"","LINE ID 已複製");return}
+        if(action==="copy-recovery"){lineSocialCopy(lineSocialRecoveryCode,"恢復碼已複製");return}
+        if(action==="finish-recovery"){lineSocialFinishRecovery();return}
+        if(action==="open-add-friend"){lineView="social-add-friend";renderLine();return}
+        if(action==="back-friends"){lineView="social-friends";renderLine();return}
+        if(action==="respond"){lineSocialRespond(socialAction.dataset.requestId||"",socialAction.dataset.accept==="1");return}
+        if(action==="open-friend-chat"){lineSocialOpenFriendChat(socialAction.dataset.friendId||"");return}
+        if(action==="open-conversation"){lineSocialOpenConversation(socialAction.dataset.conversationId||"");return}
+        if(action==="open-create-group"){lineSocialSelectedMembers.clear();lineView="social-create-group";renderLine();return}
+        if(action==="back-chats"){lineSocialStopPolling();lineSocialActiveConversationId="";lineView="tabs";activeLineTab="chat";renderLine();return}
+        if(action==="open-group-info"){lineSocialStopPolling();lineView="social-group-info";renderLine();return}
+        if(action==="back-social-chat"){lineView="social-chat";renderLine();lineSocialStartPolling();return}
+        if(action==="create-group-invite"){lineSocialCreateGroupInvite();return}
+        if(action==="remove-member"){lineSocialRemoveMember(socialAction.dataset.memberId||"");return}
+        if(action==="leave-group"){lineSocialLeaveGroup();return}
+        if(action==="show-chat-members"){showToast("好友資料與群組成員功能即將開放");return}
+      }
       const voomAction=e.target.closest("[data-voom-action]");
       if(voomAction){
         const action=voomAction.dataset.voomAction;
@@ -7043,6 +7065,7 @@ function mergeLineApiContent(first,next){
     if(action.dataset.lineIncomingAction==="decline")finishLineIncomingCall("declined");
   });
   appWindow.addEventListener("change",e=>{
+    if(e.target&&e.target.matches("[data-social-member-check]")){if(e.target.checked)lineSocialSelectedMembers.add(e.target.value);else lineSocialSelectedMembers.delete(e.target.value);return}
     if(e.target&&e.target.id==="lineStoryDocumentInput"){handleLineStoryDocumentFiles(e.target.files);e.target.value="";return}
     if(e.target&&e.target.matches("[data-line-doc-toggle]")){toggleLineStoryDocument(e.target.dataset.lineDocToggle,e.target.checked);return}
     if(e.target&&e.target.id==="photosInput"){handlePhotoFiles(e.target.files);e.target.value="";return}
@@ -7057,6 +7080,14 @@ function mergeLineApiContent(first,next){
     if(e.target&&e.target.id==="lineVoomText")lineVoomDraft=e.target.value;
   });
   appWindow.addEventListener("submit",e=>{
+    if(e.target&&e.target.id==="lineSocialCreateForm"){e.preventDefault();lineSocialCreateAccount();return}
+    if(e.target&&e.target.id==="lineSocialRecoverForm"){e.preventDefault();lineSocialRecoverAccount();return}
+    if(e.target&&e.target.id==="lineSocialAddFriendForm"){e.preventDefault();lineSocialSendFriendRequest();return}
+    if(e.target&&e.target.id==="lineSocialProfileForm"){e.preventDefault();lineSocialSaveDisplayName();return}
+    if(e.target&&e.target.id==="lineSocialCreateGroupForm"){e.preventDefault();lineSocialCreateGroup();return}
+    if(e.target&&e.target.id==="lineSocialComposer"){e.preventDefault();lineSocialSendMessage();return}
+    if(e.target&&e.target.id==="lineSocialRenameGroupForm"){e.preventDefault();lineSocialRenameGroup();return}
+    if(e.target&&e.target.id==="lineSocialJoinInviteForm"){e.preventDefault();lineSocialJoinGroupInvite();return}
     if(e.target&&e.target.id==="playerApiForm"){e.preventDefault();savePlayerApiSettings();return}
     if(e.target&&e.target.id==="lineVoomComposerForm"){e.preventDefault();publishLineVoomPost();return}
     if(e.target&&e.target.matches("[data-voom-comment-form]")){e.preventDefault();addLineVoomComment(e.target.dataset.postId,e.target);return}
