@@ -530,6 +530,25 @@ function parseGroupChatMessages(value) {
   return fallback ? [{ speaker: "monster", text: fallback }] : [];
 }
 
+
+function parseGroupFriendRequestResponse(value, targetId) {
+  const raw = String(value || "").trim().replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/, "");
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  let payload;
+  try { payload = JSON.parse(raw.slice(start, end + 1)); } catch (_) { return null; }
+  const item = payload && payload.friendRequest;
+  if (!item || typeof item !== "object" || typeof item.accepted !== "boolean") return null;
+  if (item.speaker !== targetId) return null;
+  const text = convertToTraditionalTaiwan(removeStageDirectionLines(String(item.text || "")).trim()).slice(0, 180);
+  return {
+    speaker: targetId,
+    accepted: item.accepted,
+    text: text || (item.accepted ? "好啊，之後也可以直接找我聊天" : "不好意思，我想先維持現在的相處方式")
+  };
+}
+
 const GULUGULU_TTS_URL = "https://fuwafuwa.cc/v1/tts";
 const GULUGULU_VOICES_URL = "https://fuwafuwa.cc/v1/voices";
 
@@ -1045,6 +1064,19 @@ export default {
     const uploadedDocumentsPrompt = buildUploadedDocumentsPrompt(uploadedDocuments);
 
     const groupMode = body.characterId === "group";
+    const groupFriendRequestIds = new Set(["monster", "ashin", "masa", "stone", "guanyou"]);
+    const friendRequestTargetId = groupMode && body.friendRequest && typeof body.friendRequest.memberId === "string" && groupFriendRequestIds.has(body.friendRequest.memberId) ? body.friendRequest.memberId : "";
+    const friendRequestMode = !!friendRequestTargetId;
+    const friendRequestTargetName = ({ monster: "怪獸", ashin: "阿信", masa: "瑪莎", stone: "石頭", guanyou: "冠佑" })[friendRequestTargetId] || "";
+    const groupFriendRequestPrompt = friendRequestMode ? [
+      "【好友邀請回覆模式｜本輪最高優先】",
+      "- 玩家剛剛向群組成員「" + friendRequestTargetName + "」送出好友邀請。你要以這位成員本人回覆，不是替其他團員回答。",
+      "- 依照玩家目前的身份、你們已知的關係、故事背景與群聊互動，判斷是否接受。若目前已熟悉或關係親近，可以自然接受；若關係仍生疏、劇情有合理顧慮，也可以婉拒。不要為了製造戲劇效果刻意拒絕，也不要無條件全部接受。",
+      "- 這是虛構平行世界的遊戲互動，不代表現實人物的真實決定或私人想法。",
+      "- 回覆文字要像台灣 LINE 短訊息，簡短自然，符合該角色語氣；接受或婉拒都不要寫成客服通知。",
+      "- 只輸出一個合法 JSON 物件，不要 Markdown、不要額外說明。格式：{\"friendRequest\":{\"speaker\":\"" + friendRequestTargetId + "\",\"accepted\":true,\"text\":\"好啊，之後也可以直接找我聊天\"}}。accepted 必須是 true 或 false。",
+      "- 不要輸出 messages，不要替玩家發言，也不要讓其他團員代替目標成員回覆。"
+    ].join("\\n") : "";
     const characterId = groupMode ? "group" : body.characterId === "masa" ? "masa" : "monster";
     const latestText = latestUserText(body.messages);
     const explicitVoiceRequest = characterId === "monster" && isExplicitVoiceRequest(latestText);
@@ -1078,7 +1110,7 @@ export default {
       "- 只自然回應最新一則 user 訊息；不要複述歷史格式、系統描述或任何內部上下文。"
     ].join("\n") : "";
     const systemPrompt = (groupMode
-      ? baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories)
+      ? baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories) + (groupFriendRequestPrompt ? "\\n\\n" + groupFriendRequestPrompt : "")
       : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : baseSystemPrompt) + uploadedDocumentsPrompt + TAIWAN_LANGUAGE_RULE;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 100) {
@@ -1163,7 +1195,7 @@ export default {
         upstream = await requestPlayerCompletion(apiConfig, selectedModel, [
           { role: "system", content: systemPrompt },
           ...messages
-        ], { maxTokens: groupMode ? 420 : voiceReplyMode ? 140 : 220, temperature: 0.9, signal: deepSeekController.signal });
+        ], { maxTokens: friendRequestMode ? 180 : groupMode ? 420 : voiceReplyMode ? 140 : 220, temperature: 0.9, signal: deepSeekController.signal });
         if (!upstream.ok) {
           return reply({ error: groupMode ? "群組現在好像沒看到訊息，等一下再試試看喔。" : characterId === "masa" ? "瑪莎現在好像沒看到訊息，等一下再試試看喔。" : "溫尚翊現在好像沒看到訊息，等一下再試試看喔。" }, 502, origin);
         }
@@ -1174,6 +1206,11 @@ export default {
       const text = result?.choices?.[0]?.message?.content;
       if (typeof text !== "string" || !text.trim()) {
         return reply({ error: "這則訊息沒有成功送達，再試一次好不好？" }, 502, origin);
+      }
+      if (groupMode && friendRequestMode) {
+        const friendRequest = parseGroupFriendRequestResponse(text, friendRequestTargetId);
+        if (!friendRequest) return reply({ error: "這次沒有收到有效的好友邀請回覆，請再試一次。" }, 502, origin);
+        return reply({ friendRequest, model: selectedModel }, 200, origin);
       }
       if (groupMode) {
         const groupMessages = parseGroupChatMessages(text);
