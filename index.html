@@ -5067,7 +5067,7 @@ function lineParseTransferAmount(value){
     const now=Date.now();
     const priority=Number(raw.priority??raw.order??50);
     return {
-      id:clean(raw.id,"").slice(0,100)||"worldbook-"+now+"-"+Math.random().toString(36).slice(2,8),
+      id:clean(raw.id,100)||"worldbook-"+now+"-"+Math.random().toString(36).slice(2,8),
       title,
       keys:lineWorldbookCleanList(raw.keys||raw.keywords||raw.primaryKeys,20,60),
       secondaryKeys:lineWorldbookCleanList(raw.secondaryKeys||raw.secondary_keys||raw.secondaryKeywords,20,60),
