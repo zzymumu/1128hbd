@@ -2766,7 +2766,9 @@ button.line-group-member-row{cursor:pointer}
   }
   function linePlayerAvatar(sizeClass){
     const cls=sizeClass||"";
-    return '<div class="line-avatar '+cls+(lineStore.avatar?'':' player-empty')+'">'+(lineStore.avatar?'<img src="'+lineStore.avatar+'" alt="我的 LINE 頭像">':'<span>＋</span>')+'</div>';
+    const avatar=String(lineStore.avatar||"");
+    const isImage=/^data:image\/(?:jpeg|png|webp);base64,/.test(avatar);
+    return '<div class="line-avatar '+cls+(avatar?'':' player-empty')+'">'+(isImage?'<img src="'+lineEscape(avatar)+'" alt="我的 LINE 頭像">':(avatar?'<span>'+lineEscape(avatar)+'</span>':'<span>＋</span>'))+'</div>';
   }
   function lineSocialBadgeText(count){
     const value=Math.max(0,Number(count)||0);
@@ -2890,8 +2892,9 @@ button.line-group-member-row{cursor:pointer}
     return "尚未加入好友";
   }
   function lineGroupPlayerAvatarHtml(className){
-    if(lineStore.avatar)return '<img class="'+className+'" src="'+lineEscape(lineStore.avatar)+'" alt="我的頭像">';
-    return '<span class="'+className+' line-group-user-placeholder">我</span>';
+    const avatar=String(lineStore.avatar||"");
+    if(/^data:image\/(?:jpeg|png|webp);base64,/.test(avatar))return '<img class="'+className+'" src="'+lineEscape(avatar)+'" alt="我的頭像">';
+    return '<span class="'+className+' line-group-user-placeholder">'+lineEscape(avatar||"我")+'</span>';
   }
 
   function lineGroupMemberAvatarHtml(id,className){
@@ -2976,6 +2979,27 @@ button.line-group-member-row{cursor:pointer}
     if(token)lineSocialSession={token,profile:lineSocialProfile};
     else if(lineSocialSession)lineSocialSession.profile=lineSocialProfile;
     saveLineSocialSession();
+  }
+  async function lineSocialSyncOwnAvatar(profile){
+    if(!lineSocialSession?.token||!profile)return profile;
+    let localAvatar=String(lineStore.avatar||"");
+    const remoteAvatar=String(profile.avatar||"");
+    if(localAvatar&&localAvatar!==remoteAvatar){
+      if(localAvatar.length>100000){
+        const blob=await (await fetch(localAvatar)).blob();
+        const file=new File([blob],"line-avatar.jpg",{type:blob.type||"image/jpeg"});
+        localAvatar=await lineSocialImageDataUrl(file);
+        lineStore.avatar=localAvatar;
+        await saveLineState();
+      }
+      const updated=await lineSocialApi("/profile",{method:"POST",body:{displayName:profile.displayName||"玩家",avatar:localAvatar}});
+      return updated.profile||profile;
+    }
+    if(!localAvatar&&/^data:image\/(?:jpeg|png|webp);base64,/.test(remoteAvatar)){
+      lineStore.avatar=remoteAvatar;
+      await saveLineState();
+    }
+    return profile;
   }
   async function lineSocialCreateAccount(){
     if(!await lineSocialCheckStorage()){showToast("玩家社交資料庫正在初始化，請稍後再試");return}
@@ -3117,7 +3141,8 @@ button.line-group-member-row{cursor:pointer}
       const [me,friends,conversations]=await Promise.all([
         lineSocialApi("/me"),lineSocialApi("/friends"),lineSocialApi("/conversations")
       ]);
-      lineSocialSaveProfile(me.profile);
+      const ownProfile=await lineSocialSyncOwnAvatar(me.profile);
+      lineSocialSaveProfile(ownProfile);
       const changed=lineSocialApplyInboxSnapshot(friends,conversations,{notifyIncoming:config.notifyIncoming===true});
       lineSocialStartInboxPolling();
       return changed;
@@ -3208,11 +3233,8 @@ button.line-group-member-row{cursor:pointer}
   function lineSocialFriendsPage(){
     const incoming=lineSocialIncoming.map(item=>'<div class="line-social-person-row">'+lineSocialAvatarHtml(item)+'<span class="line-social-person-copy"><strong>'+lineEscape(item.displayName)+'</strong><small>'+lineEscape(item.friendCode)+'</small></span><span class="line-social-request-actions"><button data-social-action="respond" data-request-id="'+lineEscape(item.requestId)+'" data-accept="1">接受</button><button class="muted" data-social-action="respond" data-request-id="'+lineEscape(item.requestId)+'" data-accept="0">拒絕</button></span></div>').join("");
     const friends=lineSocialFriends.map(item=>'<button class="line-social-person-row clickable" data-social-action="open-friend-chat" data-friend-id="'+lineEscape(item.id)+'">'+lineSocialAvatarHtml(item)+'<span class="line-social-person-copy"><strong>'+lineEscape(item.displayName)+'</strong><small>'+lineEscape(item.friendCode)+'</small></span><span class="line-social-chevron">›</span></button>').join("");
-    const avatarOptions=["🌷","🌙","🐱","🐰","🐻","🍓","☁️","⭐","🐼","🌼","🦋","🧸"];
-    const avatarPicker=avatarOptions.map(emoji=>'<button type="button" class="line-social-avatar-choice '+((lineSocialProfile?.avatar||"")===emoji?"selected":"")+'" data-social-action="choose-avatar" data-avatar="'+lineEscape(emoji)+'" aria-label="使用 '+emoji+' 作為頭像">'+emoji+'</button>').join("");
     return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">玩家好友</span><button data-social-action="open-add-friend">＋</button></div><div class="line-social-page">'+
-      '<div class="line-social-my-card">'+lineSocialAvatarHtml(lineSocialProfile,"line-social-my-avatar")+'<div><strong>'+lineEscape(lineSocialProfile?.displayName||"玩家")+'</strong><small>我的 LINE ID：'+lineEscape(lineSocialProfile?.friendCode||"")+'</small></div><button data-social-action="copy-id">複製</button></div>'+
-      '<div class="line-social-avatar-editor"><div class="line-social-section-title">我的頭像</div><div class="line-social-avatar-tools"><button type="button" data-social-action="pick-avatar">從相簿上傳照片</button><button type="button" class="secondary" data-social-action="reset-avatar">恢復預設頭像</button></div><input id="lineSocialAvatarInput" type="file" accept="image/*" hidden><div class="line-social-section-title">或選擇預設頭像</div><div class="line-social-avatar-picker">'+avatarPicker+'</div></div>'+
+      '<div class="line-social-my-card">'+lineSocialAvatarHtml(lineSocialProfile,"line-social-my-avatar")+'<div><strong>'+lineEscape(lineSocialProfile?.displayName||"玩家")+'</strong><small>我的 LINE ID：'+lineEscape(lineSocialProfile?.friendCode||"")+'</small><small>頭像同步自 LINE「我的個人資料」</small></div><button data-social-action="copy-id">複製</button></div>'+
       '<form id="lineSocialProfileForm" class="line-social-inline-form"><input id="lineSocialDisplayName" maxlength="24" value="'+lineEscape(lineSocialProfile?.displayName||"玩家")+'" aria-label="我的暱稱"><button type="submit">更新暱稱</button></form>'+
       '<div class="line-social-action-grid"><button data-social-action="open-add-friend">＋ 加好友</button><button data-social-action="open-create-group">建立群組</button></div>'+
       '<div class="line-social-section-title">好友邀請 <span>'+lineSocialIncoming.length+'</span></div>'+(incoming||'<div class="line-social-empty-small">目前沒有新的好友邀請</div>')+
@@ -3964,7 +3986,11 @@ button.line-group-member-row{cursor:pointer}
     return lineTop("錢包",'<button data-toast="更多服務">•••</button>')+'<div class="app-content"><div class="line-empty"><div class="line-empty-icon">'+lineIcons.wallet+'</div><strong>LINE 錢包</strong><p>相關服務會顯示在這裡</p></div></div>'+lineTabsHtml();
   }
   function lineProfilePage(){
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">我的個人資料</span></div><div class="line-profile-page"><div class="line-profile-hero"><div class="line-profile-large">'+(lineStore.avatar?'<img src="'+lineStore.avatar+'" alt="我的頭像">':'＋')+'</div><button class="line-profile-edit" data-line-action="pick-avatar">設定／更換大頭貼</button><div class="line-profile-caption">頭像只會儲存在這台裝置的瀏覽器</div></div><div class="line-profile-settings"><div class="line-profile-setting">顯示名稱 <span>我的個人資料</span></div><div class="line-profile-setting">個人狀態 <span>設定狀態訊息</span></div></div><input id="lineAvatarInput" type="file" accept="image/*" hidden></div>';
+    const avatar=String(lineStore.avatar||"");
+    const isImage=/^data:image\/(?:jpeg|png|webp);base64,/.test(avatar);
+    const display=isImage?'<img src="'+lineEscape(avatar)+'" alt="我的頭像">':(avatar?lineEscape(avatar):"＋");
+    const caption=lineSocialSession?.token?"這張頭像會同步顯示在其他玩家看到的好友與聊天列表":"登入玩家 LINE 帳號後，這張頭像會自動同步給其他玩家";
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">我的個人資料</span></div><div class="line-profile-page"><div class="line-profile-hero"><div class="line-profile-large">'+display+'</div><button class="line-profile-edit" data-line-action="pick-avatar">設定／更換大頭貼</button><div class="line-profile-caption">'+caption+'</div></div><div class="line-profile-settings"><div class="line-profile-setting">顯示名稱 <span>我的個人資料</span></div><div class="line-profile-setting">個人狀態 <span>設定狀態訊息</span></div></div><input id="lineAvatarInput" type="file" accept="image/*" hidden></div>';
   }
   function lineMemoryCategoryLabel(category){
     return LINE_MEMORY_CATEGORIES.find(item=>item.id===category)?.label||"共同記憶";
@@ -4822,7 +4848,24 @@ function linePageHtml(){
   async function handleLineAvatar(file){
     if(!file)return;
     try{
-      lineStore.avatar=await compressAvatar(file);await saveLineState();renderLine();showToast("LINE 頭像已更新");
+      const avatar=await lineSocialImageDataUrl(file);
+      lineStore.avatar=avatar;
+      await saveLineState();
+      if(lineSocialSession?.token){
+        try{
+          const data=await lineSocialApi("/profile",{method:"POST",body:{displayName:lineSocialProfile?.displayName||"玩家",avatar}});
+          lineSocialSaveProfile(data.profile);
+          await lineSocialRefresh({silent:true});
+          renderLine();
+          showToast("LINE 頭像已更新，好友與群組會同步看到這張照片");
+        }catch(error){
+          renderLine();
+          showToast("本機頭像已更新，但好友同步暫時失敗："+(error.message||"請稍後再試"));
+        }
+      }else{
+        renderLine();
+        showToast("LINE 頭像已更新；登入玩家 LINE 後會自動同步給好友");
+      }
     }catch(error){showToast(error.message||"頭像設定失敗")}
   }
   function getLineDeviceDateTime(){
@@ -7333,7 +7376,6 @@ function mergeLineApiContent(first,next){
         if(action==="open-account"){lineSocialOpenAccount();return}
         if(action==="open-friends"){lineSocialOpenFriends();return}
         if(action==="copy-id"){lineSocialCopy(lineSocialProfile?.friendCode||"","LINE ID 已複製");return}
-        if(action==="choose-avatar"){lineSocialChooseAvatar(socialAction.dataset.avatar||"");return}
         if(action==="copy-recovery"){lineSocialCopy(lineSocialRecoveryCode,"恢復碼已複製");return}
         if(action==="finish-recovery"){lineSocialFinishRecovery();return}
         if(action==="open-add-menu"){lineSocialOpenAddMenu();return}
@@ -7342,8 +7384,6 @@ function mergeLineApiContent(first,next){
         if(action==="open-friend-requests"){lineSocialOpenRequests();return}
         if(action==="open-social-profile"){lineSocialAddMenuOpen=false;lineSocialOpenFriends();return}
         if(action==="enable-notifications"){lineSocialEnableNotifications();return}
-        if(action==="pick-avatar"){$("#lineSocialAvatarInput")?.click();return}
-        if(action==="reset-avatar"){lineSocialResetAvatar();return}
         if(action==="add-friend-result"){lineSocialSendFriendRequest();return}
         if(action==="back-friends"){lineView=lineSocialCurrentViewReturn==="social-friends"?"social-friends":"tabs";activeLineTab="home";renderLine();return}
         if(action==="respond"){lineSocialRespond(socialAction.dataset.requestId||"",socialAction.dataset.accept==="1");return}
@@ -7467,7 +7507,6 @@ function mergeLineApiContent(first,next){
     if(e.target&&e.target.id==="linePhotoInput"){handleLinePhotoFile(e.target.files&&e.target.files[0]);e.target.value="";return}
     if(e.target&&e.target.id==="lineStickerInput"){handleLineStickerFiles(e.target.files);e.target.value="";return}
     if(e.target&&e.target.id==="lineAvatarInput"){handleLineAvatar(e.target.files&&e.target.files[0]);e.target.value="";return}
-    if(e.target&&e.target.id==="lineSocialAvatarInput"){lineSocialUploadAvatar(e.target.files&&e.target.files[0]);e.target.value="";return}
     if(e.target&&e.target.id==="lineMonsterAvatarInput"){handleLineMonsterAvatarFile(e.target.files&&e.target.files[0]);e.target.value="";return}
     if(e.target&&e.target.id==="lineVoomImageInput"){handleLineVoomFiles(e.target.files);e.target.value="";return}
   });
