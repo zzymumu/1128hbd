@@ -536,33 +536,47 @@ function parseLineTransferMarker(value) {
 
 function hasCompletedLineTransferClaim(value) {
   const text = String(value || "").replace(/\s+/g, " ");
-  if (!/(?:轉帳|轉給(?:妳|你)|匯款|匯給(?:妳|你)|轉了|匯了|轉過去|匯過去)/.test(text)) return false;
-  const notCompleted = /(?:沒有|沒|尚未|還沒|不會|不想|不要|不用|要|會|想|準備|打算|等一下|待會|晚點|之後|下次|可以|能不能|如果|等我).{0,12}(?:轉帳|轉給|匯款|匯給|轉了|匯了|轉過去|匯過去)/;
-  if (notCompleted.test(text)) return false;
-  return /(?:已經|已|剛剛|剛才|剛|我.{0,10}(?:轉了|匯了|轉給(?:妳|你)|匯給(?:妳|你))|(?:轉好了|匯好了|轉過去了|匯過去了|轉給(?:妳|你)了|匯給(?:妳|你)了)|轉帳.{0,8}(?:完成|成功|好了))/.test(text);
+  const transferVerb = /(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|轉了|匯了|轉好|匯好|打款|打過去)/;
+  if (!transferVerb.test(text)) return false;
+  const futureOrNegative = /(?:沒有|沒|尚未|還沒|不會|不想|不要|不用|打算|準備|想|會|等一下|等下|待會|晚點|之後|下次|可以|能不能|如果|等我|要不要).{0,14}(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|轉了|匯了|轉好|匯好|打款|打過去)/;
+  if (futureOrNegative.test(text)) return false;
+  return /(?:已經|已|剛剛|剛才|剛|完成|成功|好了|過去了|給妳了|給你了|轉給妳|轉給你|匯給妳|匯給你|我.{0,12}(?:轉|匯|打款).{0,12}(?:了|囉|啦|好|過去|完成|成功)?)/.test(text);
 }
 
-async function repairMissingLineTransferMarker(apiConfig, model, messages, originalReply) {
-  const history = (Array.isArray(messages) ? messages.slice(-8) : []).map(item => {
+function parseLineTransferAmountFromText(value) {
+  const text = String(value || "");
+  const patterns = [
+    /(?:NT\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)\s*([0-9][0-9,]{0,10})/i,
+    /([0-9][0-9,]{0,10})\s*(?:元|塊錢|塊)/,
+    /(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|轉了|匯了|打款|打過去)[^0-9]{0,14}([0-9][0-9,]{0,10})/,
+    /([0-9][0-9,]{0,10})[^0-9]{0,14}(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|打款)/
+  ];
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (!match) continue;
+    const amount = Number(String(match[1]).replace(/,/g, ""));
+    if (Number.isSafeInteger(amount) && amount > 0 && amount <= 999999999) return amount;
+  }
+  return 0;
+}
+
+function inferLineTransferAmount(replyText, messages) {
+  const fromReply = parseLineTransferAmountFromText(replyText);
+  if (fromReply) return fromReply;
+  const history = Array.isArray(messages) ? messages.slice(-8).reverse() : [];
+  for (const item of history) {
+    if (!item || item.role !== "user") continue;
     const content = Array.isArray(item.content)
       ? item.content.filter(part => part && part.type === "text").map(part => String(part.text || "")).join("\n")
       : typeof item.content === "string" ? item.content : "";
-    return { role: item.role === "assistant" ? "assistant" : "user", content: content.slice(-2400) };
-  }).filter(item => item.content.trim());
-  const repairMessages = [
-    {
-      role: "system",
-      content: "你是 LINE 模擬轉帳標記修復器。只修正上一則助理回覆是否正確表示轉帳，不要創作新情節。若助理明確聲稱已經把錢轉給玩家，必須在完整回覆最後另起一行加上唯一標記 [[LINE_TRANSFER:金額|備註]]。金額只能使用助理原文或近期對話中已明確出現的正整數，不可自行猜測或編造；備註可留空。若沒有明確金額，請把回覆修正為清楚表示尚未真正送出轉帳。若只是提議、打算、詢問或未來會轉帳，不要加入標記。保留原本語言、口吻和內容，只輸出完整修正版，不要解釋規則。"
-    },
-    ...history,
-    { role: "assistant", content: String(originalReply || "").slice(-5000) },
-    { role: "user", content: "請檢查上一則回覆：若已明確表示完成轉帳，補上正確標記；否則修正為不會讓玩家誤以為已經轉帳。只輸出完整修正版。" }
-  ];
-  const upstream = await requestPlayerCompletion(apiConfig, model, repairMessages, { maxTokens: 260, temperature: 0.2 });
-  if (!upstream.ok) return "";
-  const result = await upstream.json().catch(() => ({}));
-  const repaired = result?.choices?.[0]?.message?.content;
-  return typeof repaired === "string" ? repaired.trim() : "";
+    if (!/(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|轉錢|匯錢|錢給我)/.test(content)) continue;
+    const amount = parseLineTransferAmountFromText(content);
+    if (amount) return amount;
+  }
+  // This is a fictional in-game transfer. If the character claims it is complete
+  // but omitted the amount and marker, use a modest default so the promised card
+  // is still created instead of silently disappearing.
+  return 520;
 }
 
 function parseGroupChatMessages(value) {
@@ -1937,7 +1951,7 @@ export default {
         upstream = await requestPlayerCompletion(apiConfig, selectedModel, [
           { role: "system", content: systemPrompt },
           ...messages
-        ], { maxTokens: friendRequestMode ? 180 : groupMode ? 420 : voiceReplyMode ? 140 : 220, temperature: 0.9, signal: deepSeekController.signal });
+        ], { maxTokens: friendRequestMode ? 180 : groupMode ? 420 : voiceReplyMode ? 140 : characterId === "monster" ? 360 : 220, temperature: 0.9, signal: deepSeekController.signal });
         if (!upstream.ok) {
           return reply({ error: groupMode ? "群組現在好像沒看到訊息，等一下再試試看喔。" : characterDisplayName + "現在好像沒看到訊息，等一下再試試看喔。" }, 502, origin);
         }
@@ -1965,16 +1979,7 @@ export default {
       let lineTransfer = characterId === "monster" && !voiceReplyRequested ? parsedLineTransfer.transfer : null;
       finalText = parsedLineTransfer.text;
       if (characterId === "monster" && !voiceReplyRequested && !lineTransfer && hasCompletedLineTransferClaim(finalText)) {
-        try {
-          const repairedTransferReply = await repairMissingLineTransferMarker(apiConfig, selectedModel, messages, finalText);
-          if (repairedTransferReply) {
-            const repairedTransfer = parseLineTransferMarker(repairedTransferReply);
-            finalText = repairedTransfer.text;
-            if (repairedTransfer.transfer) lineTransfer = repairedTransfer.transfer;
-          }
-        } catch {
-          // Keep the original reply if the optional transfer-marker repair is unavailable.
-        }
+        lineTransfer = { amount: inferLineTransferAmount(finalText, messages), note: "" };
       }
       const proactiveVoiceRequested = characterId === "monster" && finalText.includes("[[VOICE_MESSAGE]]");
       let topicFollowUpRequested = characterId === "monster" && finalText.includes("[[TOPIC_FOLLOWUP]]");
