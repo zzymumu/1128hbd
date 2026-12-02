@@ -1039,6 +1039,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
 .line-story-current strong{color:#34577d}
 .line-story-form{display:flex;flex-direction:column;gap:11px}
 .line-story-section{padding:15px;background:#fff;border:1px solid #edf0f1;border-radius:14px;box-shadow:0 2px 8px #20232908}
+.line-story-section[hidden]{display:none!important}
 .line-story-section-title{font-size:13px;font-weight:750;color:#394552;margin-bottom:11px}
 .line-story-label{display:block;margin:10px 0 6px;font-size:12px;color:#65717e;font-weight:650}
 .line-story-input,.line-story-select,.line-story-textarea{display:block;width:100%;border:1px solid #e0e5eb;border-radius:9px;background:#fbfcfe;color:#26313b;font-size:13px;outline:none}
@@ -2136,7 +2137,14 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
   ];
   const LINE_STORY_WORLDS=[
     {id:"modern",label:"現代平行世界"},{id:"campus",label:"校園／學生生活"},{id:"entertainment",label:"娛樂圈／音樂產業"},
-    {id:"workplace",label:"職場／工作場合"},{id:"1990s",label:"1990 年代背景"},{id:"fantasy",label:"架空／奇幻世界"},{id:"custom",label:"自訂世界"}
+    {id:"workplace",label:"職場／工作場合"},{id:"fantasy",label:"架空／奇幻世界"},{id:"custom",label:"自訂世界"}
+  ];
+  const LINE_STORY_TIMELINES=[
+    {id:"1990-2000",label:"1990–2000"},
+    {id:"2000-2010",label:"2000–2010"},
+    {id:"2010-2020",label:"2010–2020"},
+    {id:"2020-now",label:"2020–現在"},
+    {id:"2026",label:"2026 當下"}
   ];
   const LINE_STORY_TONES=[
     {id:"natural",label:"自然生活化"},{id:"slow_burn",label:"慢熱曖昧"},{id:"sweet",label:"甜蜜親近"},
@@ -2628,7 +2636,9 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
     const clean=(key,max)=>typeof value[key]==="string"?value[key].replace(/[\\u0000-\\u001f]/g," ").trim().slice(0,max):"";
     const relationships=new Set(LINE_STORY_RELATIONSHIPS.map(item=>item.id));
     const worlds=new Set(LINE_STORY_WORLDS.map(item=>item.id));
+    const timelines=new Set(LINE_STORY_TIMELINES.map(item=>item.id));
     const tones=new Set(LINE_STORY_TONES.map(item=>item.id));
+    const legacy1990s=value.storyWorld==="1990s";
     return {
       playerName:clean("playerName",40),
       playerPronoun:["妳","你","TA"].includes(value.playerPronoun)?value.playerPronoun:"妳",
@@ -2637,7 +2647,8 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
       relationship:relationships.has(value.relationship)?value.relationship:"dating",
       relationshipCustom:clean("relationshipCustom",240),
       relationshipHistory:clean("relationshipHistory",1200),
-      storyWorld:worlds.has(value.storyWorld)?value.storyWorld:"modern",
+      storyWorld:legacy1990s?"modern":worlds.has(value.storyWorld)?value.storyWorld:"modern",
+      storyPeriod:timelines.has(value.storyPeriod)?value.storyPeriod:legacy1990s?"1990-2000":"2026",
       storyWorldCustom:clean("storyWorldCustom",160),
       storyBackground:clean("storyBackground",1600),
       monsterPersona:clean("monsterPersona",1600),
@@ -2658,7 +2669,9 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
   }
   function lineStorySettingsSummary(){
     const settings=normalizeLineStorySettings(lineStore.storySettings);
-    return (settings.playerIdentity||"尚未設定身份")+" · "+lineStoryRelationshipLabel(settings.relationship);
+    const world=settings.storyWorld==="custom"?(settings.storyWorldCustom||"自訂世界"):(LINE_STORY_WORLDS.find(item=>item.id===settings.storyWorld)?.label||"現代平行世界");
+    const timeline=settings.storyWorld==="modern"?(LINE_STORY_TIMELINES.find(item=>item.id===settings.storyPeriod)?.label||"2026 當下"):"";
+    return [world,timeline,settings.playerIdentity||"尚未設定身份",lineStoryRelationshipLabel(settings.relationship)].filter(Boolean).join(" · ");
   }
   function normalizeLineCallSettings(raw){
     const value=raw&&typeof raw==="object"?raw:{};
@@ -3184,7 +3197,7 @@ function lineParseTransferAmount(value){
       });
       lineStore.memories=normalizeLineMemories(lineStore.memories).filter(item=>item.category!=="shared");
       const current=normalizeLineStorySettings(lineStore.storySettings);
-      lineStore.storySettings=normalizeLineStorySettings({...current,storyWorld:"modern",storyWorldCustom:"",storyBackground:"",currentPlot:"",tone:"natural",toneCustom:"",outputMode:"line",boundaries:""});
+      lineStore.storySettings=normalizeLineStorySettings({...current,storyWorld:"modern",storyPeriod:"2026",storyWorldCustom:"",storyBackground:"",currentPlot:"",tone:"natural",toneCustom:"",outputMode:"line",boundaries:""});
       lineState=lineStore.chats[lineActiveCharacterId]||{remark:"",messages:[]};
       lineScrollPositions={};
       lineReplyTarget=null;lineReactionPickerIndex=-1;lineForceScrollBottom=true;
@@ -5360,7 +5373,24 @@ function lineParseTransferAmount(value){
     const optionList=(items,selected)=>items.map(item=>'<option value="'+lineEscape(item.id)+'" '+(item.id===selected?"selected":"")+'>'+lineEscape(item.label)+'</option>').join("");
     const identityKnown=LINE_STORY_IDENTITIES.includes(settings.playerIdentity);
     const identityValue=identityKnown?settings.playerIdentity:"自訂身份";
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">角色與劇情設定</span></div><div class="line-story-page"><div class="line-story-intro"><strong>這條故事，由妳決定。</strong><p>設定妳是誰、妳和怪獸目前的關係，以及故事發生的世界。儲存後，怪獸的 LINE、五月天群聊、VOOM 和語音互動都會依照新設定回應；其他四位團員也會知道妳們的關係與妳填寫的關係歷史。</p><div class="line-story-current">目前關係：<strong>'+lineEscape(lineStoryRelationshipLabel(settings.relationship))+'</strong></div></div><form class="line-story-form" id="lineStorySettingsForm"> <section class="line-story-section"><div class="line-story-section-title">01 · 我的身份</div><label class="line-story-label" for="lineStoryPlayerName">妳希望他怎麼稱呼妳？</label><input class="line-story-input" id="lineStoryPlayerName" maxlength="40" value="'+lineEscape(settings.playerName)+'" placeholder="可以留空，讓他自然稱呼妳"><label class="line-story-label" for="lineStoryPronoun">第二人稱</label><select class="line-story-select" id="lineStoryPronoun"><option value="妳" '+(settings.playerPronoun==="妳"?"selected":"")+'>妳</option><option value="你" '+(settings.playerPronoun==="你"?"selected":"")+'>你</option><option value="TA" '+(settings.playerPronoun==="TA"?"selected":"")+'>避免性別化稱呼</option></select><label class="line-story-label" for="lineStoryIdentity">妳的身份</label><select class="line-story-select" id="lineStoryIdentity">'+LINE_STORY_IDENTITIES.map(item=>'<option value="'+lineEscape(item)+'" '+(identityValue===item?"selected":"")+'>'+lineEscape(item)+'</option>').join("")+'</select><label class="line-story-label" for="lineStoryIdentityCustom">自訂身份（選填）</label><input class="line-story-input" id="lineStoryIdentityCustom" maxlength="100" value="'+lineEscape(identityKnown?"":settings.playerIdentity)+'" placeholder="例如：唱片公司老闆的女兒、攝影師"><label class="line-story-label" for="lineStoryPlayerProfile">身份補充</label><textarea class="line-story-textarea" id="lineStoryPlayerProfile" maxlength="1200" placeholder="年齡、職業、性格、背景、你希望他知道的事……">'+lineEscape(settings.playerProfile)+'</textarea></section> <section class="line-story-section"><div class="line-story-section-title">02 · 怪獸的人設</div><label class="line-story-label" for="lineStoryMonsterPersona">妳想補充或調整他的性格嗎？</label><textarea class="line-story-textarea tall" id="lineStoryMonsterPersona" maxlength="1600" placeholder="例如：這條故事裡他比較慢熱，遇到感情問題不會逃避，但不太會直接說甜言蜜語。留空則沿用原本的溫尚翊人設卡。">'+lineEscape(settings.monsterPersona)+'</textarea></section> <section class="line-story-section"><div class="line-story-section-title">03 · 我們的關係</div><label class="line-story-label" for="lineStoryRelationship">目前關係</label><select class="line-story-select" id="lineStoryRelationship">'+optionList(LINE_STORY_RELATIONSHIPS,settings.relationship)+'</select><label class="line-story-label" for="lineStoryRelationshipCustom">自訂關係（選填）</label><input class="line-story-input" id="lineStoryRelationshipCustom" maxlength="240" value="'+lineEscape(settings.relationshipCustom)+'" placeholder="選擇自訂關係時，在這裡說明"><label class="line-story-label" for="lineStoryRelationshipHistory">關係歷史／分手原因／未解心結</label><textarea class="line-story-textarea tall" id="lineStoryRelationshipHistory" maxlength="1200" placeholder="例如：我們曾經交往五年，因為一次誤會分手，三年後在演唱會後台重逢……">'+lineEscape(settings.relationshipHistory)+'</textarea></section> <section class="line-story-section"><div class="line-story-section-title">04 · 故事世界</div><label class="line-story-label" for="lineStoryWorld">故事背景</label><select class="line-story-select" id="lineStoryWorld">'+optionList(LINE_STORY_WORLDS,settings.storyWorld)+'</select>'+(settings.storyWorld==="1990s"?'<p class="line-story-world-hint">已自動啟用 1990 年代台北背景：師大附中、吉他社、So Band、野台開唱，以及五月天走向 2000 年代的發展時間線。角色私聊、群聊與語音都會讀取，這裡可以留空，不必重複填寫</p>':"")+'<label class="line-story-label" for="lineStoryWorldCustom">自訂世界（選填）</label><input class="line-story-input" id="lineStoryWorldCustom" maxlength="160" value="'+lineEscape(settings.storyWorldCustom)+'" placeholder="例如：平行時空的台北、架空音樂產業"><label class="line-story-label" for="lineStoryBackground">世界觀與共同背景</label><textarea class="line-story-textarea tall" id="lineStoryBackground" maxlength="1600" placeholder="時間、地點、人物背景、你們怎麼認識……">'+lineEscape(settings.storyBackground)+'</textarea></section> <section class="line-story-section"><div class="line-story-section-title">05 · 目前劇情</div><label class="line-story-label" for="lineStoryCurrentPlot">現在故事進行到哪裡？接下來想怎麼發展？</label><textarea class="line-story-textarea tall" id="lineStoryCurrentPlot" maxlength="1600" placeholder="例如：剛重逢不久，兩個人都還有心結；先從工作上的再次合作開始，不要太快復合。">'+lineEscape(settings.currentPlot)+'</textarea><label class="line-story-label" for="lineStoryTone">故事風格</label><select class="line-story-select" id="lineStoryTone">'+optionList(LINE_STORY_TONES,settings.tone)+'</select><label class="line-story-label" for="lineStoryToneCustom">自訂風格（選填）</label><input class="line-story-input" id="lineStoryToneCustom" maxlength="240" value="'+lineEscape(settings.toneCustom)+'" placeholder="例如：細膩、曖昧、帶一點黑色幽默"><label class="line-story-label" for="lineStoryOutputMode">互動方式</label><select class="line-story-select" id="lineStoryOutputMode"><option value="line" '+(settings.outputMode==="line"?"selected":"")+'>LINE 日常聊天（只傳訊息）</option><option value="story" '+(settings.outputMode==="story"?"selected":"")+'>沉浸式劇情（旁白＋動作＋對話）</option></select></section> <section class="line-story-section"><div class="line-story-section-title">06 · 其他界線與偏好</div><label class="line-story-label" for="lineStoryBoundaries">還有什麼一定要遵守？</label><textarea class="line-story-textarea" id="lineStoryBoundaries" maxlength="1000" placeholder="例如：不要 OOC；不要替我決定行動；不接受冷暴力；節奏慢一點……">'+lineEscape(settings.boundaries)+'</textarea></section> <section class="line-story-section"><div class="line-story-section-title">07 · 上傳自己的設定文件</div><p class="line-story-doc-intro">可以把自己寫好的模擬器說明、人設卡、世界觀、人物關係、劇情大綱或對話規則上傳進來。系統會讀取文件文字，作為 LINE 角色的參考資料。</p><label class="line-story-doc-upload" for="lineStoryDocumentInput">＋　選擇文件（可多選）</label><input id="lineStoryDocumentInput" type="file" accept=".txt,.md,.markdown,.json,.csv,.pdf,.docx" multiple hidden>'+lineStoryDocumentsHtml()+'<p class="line-story-doc-footnote">支援 TXT、MD、JSON、CSV、PDF、DOCX；每份最多 12 MB、最多 8 份。文件內容只在本機解析並保存在這台裝置的瀏覽器，不會上傳到網站檔案庫。聊天時會把已勾選的文字內容送入 AI 上下文。</p></section> <div class="line-story-actions"><button class="line-story-save" type="submit">儲存並套用設定</button><button class="line-story-reset" type="button" data-line-action="reset-story-settings">重置劇情設定</button></div><div class="line-story-note">設定只會影響之後新生成的回覆，不會刪除或改寫舊聊天記錄。新設定會優先於舊故事中的身份和關係；預設仍保留原本的「戀愛中」版本。設定只作用於怪獸，不會改動瑪莎的人設。</div> </form></div>';
+    const identityOptions=LINE_STORY_IDENTITIES.map(item=>'<option value="'+lineEscape(item)+'" '+(identityValue===item?"selected":"")+'>'+lineEscape(item)+'</option>').join("");
+    const timelineHidden=settings.storyWorld!=="modern"?"hidden":"";
+    return [
+      '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">角色與劇情設定</span></div>',
+      '<div class="line-story-page"><div class="line-story-intro"><strong>先選擇故事世界，再開始妳的故事。</strong><p>設定順序已調整：先決定世界與年代，再設定妳的身份、關係和劇情。儲存後，怪獸的 LINE、五月天群聊、VOOM 和語音互動都會依照新設定回應；其他團員也會讀取共同背景。</p><div class="line-story-current">目前設定：<strong>'+lineEscape(lineStorySettingsSummary())+'</strong></div></div>',
+      '<form class="line-story-form" id="lineStorySettingsForm">',
+      '<section class="line-story-section"><div class="line-story-section-title">01 · 故事世界</div><label class="line-story-label" for="lineStoryWorld">妳想進入哪一條故事線？</label><select class="line-story-select" id="lineStoryWorld">'+optionList(LINE_STORY_WORLDS,settings.storyWorld)+'</select>',
+      '<label class="line-story-label" for="lineStoryWorldCustom">自訂世界名稱（選填）</label><input class="line-story-input" id="lineStoryWorldCustom" maxlength="160" value="'+lineEscape(settings.storyWorldCustom)+'" placeholder="例如：平行時空的台北、架空音樂產業">',
+      '<label class="line-story-label" for="lineStoryBackground">世界觀與共同背景</label><textarea class="line-story-textarea tall" id="lineStoryBackground" maxlength="1600" placeholder="補充這條世界線的時間、地點、世界規則或共同背景……">'+lineEscape(settings.storyBackground)+'</textarea></section>',
+      '<section class="line-story-section" id="lineStoryTimelineBlock" '+timelineHidden+'><div class="line-story-section-title">02 · 故事時間線</div><label class="line-story-label" for="lineStoryPeriod">這條現代平行世界發生在哪個年代？</label><select class="line-story-select" id="lineStoryPeriod">'+optionList(LINE_STORY_TIMELINES,settings.storyPeriod)+'</select><p class="line-story-note">選擇年代後，AI 會自動載入該時期的台灣生活、科技、音樂產業與五月天發展背景。時間線只提供時代資料，不會擅自替妳跳年份或推進劇情。2020–現在是延續中的當代時間線；2026 當下則固定以 2026 年為故事現在。</p></section>',
+      '<section class="line-story-section"><div class="line-story-section-title">03 · 我的身份</div><label class="line-story-label" for="lineStoryPlayerName">妳希望他怎麼稱呼妳？</label><input class="line-story-input" id="lineStoryPlayerName" maxlength="40" value="'+lineEscape(settings.playerName)+'" placeholder="可以留空，讓他自然稱呼妳"><label class="line-story-label" for="lineStoryPronoun">第二人稱</label><select class="line-story-select" id="lineStoryPronoun"><option value="妳" '+(settings.playerPronoun==="妳"?"selected":"")+'>妳</option><option value="你" '+(settings.playerPronoun==="你"?"selected":"")+'>你</option><option value="TA" '+(settings.playerPronoun==="TA"?"selected":"")+'>避免性別化稱呼</option></select><label class="line-story-label" for="lineStoryIdentity">妳的身份</label><select class="line-story-select" id="lineStoryIdentity">'+identityOptions+'</select><label class="line-story-label" for="lineStoryIdentityCustom">自訂身份（選填）</label><input class="line-story-input" id="lineStoryIdentityCustom" maxlength="100" value="'+lineEscape(identityKnown?"":settings.playerIdentity)+'" placeholder="例如：唱片公司老闆的女兒、攝影師"><label class="line-story-label" for="lineStoryPlayerProfile">身份補充</label><textarea class="line-story-textarea" id="lineStoryPlayerProfile" maxlength="1200" placeholder="年齡、職業、性格、背景、你希望他知道的事……">'+lineEscape(settings.playerProfile)+'</textarea></section>',
+      '<section class="line-story-section"><div class="line-story-section-title">04 · 我們的關係</div><label class="line-story-label" for="lineStoryRelationship">目前關係</label><select class="line-story-select" id="lineStoryRelationship">'+optionList(LINE_STORY_RELATIONSHIPS,settings.relationship)+'</select><label class="line-story-label" for="lineStoryRelationshipCustom">自訂關係（選填）</label><input class="line-story-input" id="lineStoryRelationshipCustom" maxlength="240" value="'+lineEscape(settings.relationshipCustom)+'" placeholder="選擇自訂關係時，在這裡說明"><label class="line-story-label" for="lineStoryRelationshipHistory">關係歷史／分手原因／未解心結</label><textarea class="line-story-textarea tall" id="lineStoryRelationshipHistory" maxlength="1200" placeholder="例如：我們曾經交往五年，因為一次誤會分手，三年後在演唱會後台重逢……">'+lineEscape(settings.relationshipHistory)+'</textarea></section>',
+      '<section class="line-story-section"><div class="line-story-section-title">05 · 怪獸的人設</div><label class="line-story-label" for="lineStoryMonsterPersona">妳想補充或調整他的性格嗎？</label><textarea class="line-story-textarea tall" id="lineStoryMonsterPersona" maxlength="1600" placeholder="例如：這條故事裡他比較慢熱，遇到感情問題不會逃避，但不太會直接說甜言蜜語。留空則沿用原本的溫尚翊人設卡。">'+lineEscape(settings.monsterPersona)+'</textarea></section>',
+      '<section class="line-story-section"><div class="line-story-section-title">06 · 目前劇情</div><label class="line-story-label" for="lineStoryCurrentPlot">現在故事進行到哪裡？接下來想怎麼發展？</label><textarea class="line-story-textarea tall" id="lineStoryCurrentPlot" maxlength="1600" placeholder="例如：剛重逢不久，兩個人都還有心結；先從工作上的再次合作開始，不要太快復合。">'+lineEscape(settings.currentPlot)+'</textarea><label class="line-story-label" for="lineStoryTone">故事風格</label><select class="line-story-select" id="lineStoryTone">'+optionList(LINE_STORY_TONES,settings.tone)+'</select><label class="line-story-label" for="lineStoryToneCustom">自訂風格（選填）</label><input class="line-story-input" id="lineStoryToneCustom" maxlength="240" value="'+lineEscape(settings.toneCustom)+'" placeholder="例如：細膩、曖昧、帶一點黑色幽默"><label class="line-story-label" for="lineStoryOutputMode">互動方式</label><select class="line-story-select" id="lineStoryOutputMode"><option value="line" '+(settings.outputMode==="line"?"selected":"")+'>LINE 日常聊天（只傳訊息）</option><option value="story" '+(settings.outputMode==="story"?"selected":"")+'>沉浸式劇情（旁白＋動作＋對話）</option></select></section>',
+      '<section class="line-story-section"><div class="line-story-section-title">07 · 其他界線與偏好</div><label class="line-story-label" for="lineStoryBoundaries">還有什麼一定要遵守？</label><textarea class="line-story-textarea" id="lineStoryBoundaries" maxlength="1000" placeholder="例如：不要 OOC；不要替我決定行動；不接受冷暴力；節奏慢一點……">'+lineEscape(settings.boundaries)+'</textarea></section>',
+      '<section class="line-story-section"><div class="line-story-section-title">08 · 上傳自己的設定文件</div><p class="line-story-doc-intro">可以把自己寫好的模擬器說明、人設卡、世界觀、人物關係、劇情大綱或對話規則上傳進來。系統會讀取文件文字，作為 LINE 角色的參考資料。</p><label class="line-story-doc-upload" for="lineStoryDocumentInput">＋　選擇文件（可多選）</label><input id="lineStoryDocumentInput" type="file" accept=".txt,.md,.markdown,.json,.csv,.pdf,.docx" multiple hidden>'+lineStoryDocumentsHtml()+'<p class="line-story-doc-footnote">支援 TXT、MD、JSON、CSV、PDF、DOCX；每份最多 12 MB、最多 8 份。文件內容只在本機解析並保存在這台裝置的瀏覽器，不會上傳到網站檔案庫。聊天時會把已勾選的文字內容送入 AI 上下文。</p></section>',
+      '<div class="line-story-actions"><button class="line-story-save" type="submit">儲存並套用設定</button><button class="line-story-reset" type="button" data-line-action="reset-story-settings">重置劇情設定</button></div><div class="line-story-note">設定只會影響之後新生成的回覆，不會刪除或改寫舊聊天記錄。新設定會優先於舊故事中的身份和關係；重置劇情設定會保留身份、關係與已保存記憶。設定只作用於怪獸的人設主線，不會改動其他團員原有人物卡。</div></form></div>'
+    ].join("");
   }
   async function openLineStorySettings(){
     if(lineActiveCharacterId!=="monster"){showToast("角色與劇情設定目前只適用於怪獸");return}
@@ -5382,6 +5412,7 @@ function lineParseTransferAmount(value){
       relationshipCustom:$("#lineStoryRelationshipCustom")?.value||"",
       relationshipHistory:$("#lineStoryRelationshipHistory")?.value||"",
       storyWorld:$("#lineStoryWorld")?.value||"modern",
+      storyPeriod:$("#lineStoryPeriod")?.value||"2026",
       storyWorldCustom:$("#lineStoryWorldCustom")?.value||"",
       storyBackground:$("#lineStoryBackground")?.value||"",
       currentPlot:$("#lineStoryCurrentPlot")?.value||"",
@@ -5399,7 +5430,7 @@ function lineParseTransferAmount(value){
     if(!window.confirm("要將劇情設定恢復預設嗎？妳的身份、個人背景、怪獸人設、目前關係與關係歷史都會保留，聊天記錄也不會刪除。"))return;
     const previous=lineStore.storySettings;
     const current=normalizeLineStorySettings(lineStore.storySettings);
-    lineStore.storySettings=normalizeLineStorySettings({...current,storyWorld:"modern",storyWorldCustom:"",storyBackground:"",currentPlot:"",tone:"natural",toneCustom:"",outputMode:"line",boundaries:""});
+    lineStore.storySettings=normalizeLineStorySettings({...current,storyWorld:"modern",storyPeriod:"2026",storyWorldCustom:"",storyBackground:"",currentPlot:"",tone:"natural",toneCustom:"",outputMode:"line",boundaries:""});
     if(!saveLineMetadata()){lineStore.storySettings=previous;return}
     renderLine();
     showToast("劇情設定已恢復預設，身份與關係都保留 ♡");
@@ -8641,6 +8672,11 @@ function mergeLineApiContent(first,next){
       if(e.target.checked)lineSocialAddGroupMembersSelected.add(e.target.value);else lineSocialAddGroupMembersSelected.delete(e.target.value);
       const button=$("#lineSocialAddGroupMembersButton");
       if(button){button.disabled=lineSocialAddGroupMembersSelected.size===0;button.textContent="加入群組"+(lineSocialAddGroupMembersSelected.size?"（"+lineSocialAddGroupMembersSelected.size+"）":"")}
+      return;
+    }
+    if(e.target&&e.target.id==="lineStoryWorld"){
+      const timelineBlock=$("#lineStoryTimelineBlock");
+      if(timelineBlock)timelineBlock.hidden=e.target.value!=="modern";
       return;
     }
     if(e.target&&e.target.id==="lineStoryDocumentInput"){handleLineStoryDocumentFiles(e.target.files);e.target.value="";return}
