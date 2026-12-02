@@ -3041,6 +3041,7 @@ button.line-group-member-row{cursor:pointer}
   function lineSocialSearchResultHtml(){
     if(lineSocialSearchStatus==="idle")return "";
     if(lineSocialSearchStatus==="loading")return '<div class="line-social-empty-small">正在搜尋 LINE ID⋯</div>';
+    if(lineSocialSearchStatus==="error")return '<div class="line-social-empty-small">暫時無法搜尋，請稍後再試</div>';
     if(lineSocialSearchStatus==="not_found"||!lineSocialSearchResult)return '<div class="line-social-empty-small">找不到這個 LINE ID，請確認輸入是否正確</div>';
     const person=lineSocialSearchResult;
     let action="";
@@ -3051,7 +3052,7 @@ button.line-group-member-row{cursor:pointer}
     return '<div class="line-social-search-result">'+lineSocialAvatarHtml(person,"line-social-search-avatar")+'<span class="line-social-search-copy"><strong>'+lineEscape(person.displayName||"玩家")+'</strong><small>LINE ID：'+lineEscape(person.friendCode||"")+'</small></span>'+action+'</div>';
   }
   function lineSocialAddFriendPage(){
-    return '<div class="line-chat-header"><button data-social-action="back-friends" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">加入好友</span></div><div class="line-social-page"><div class="line-social-intro"><div class="line-social-mark">ID</div><strong>透過 LINE ID 搜尋玩家</strong><p>輸入對方的 LINE ID，搜尋結果會顯示在下方，確認資料後再送出好友邀請</p></div><form id="lineSocialAddFriendForm" class="line-social-card"><label>好友 LINE ID</label><div class="line-social-search-row"><input id="lineSocialFriendCode" maxlength="20" value="'+lineEscape(lineSocialSearchQuery)+'" placeholder="1128-XXXXXXXX" autocomplete="off" required><button type="submit">搜尋</button></div><small>請輸入完整的 LINE ID</small></form>'+lineSocialSearchResultHtml()+'</div>';
+    return '<div class="line-chat-header"><button data-social-action="back-friends" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">加入好友</span></div><div class="line-social-page"><div class="line-social-intro"><div class="line-social-mark">ID</div><strong>透過 LINE ID 搜尋玩家</strong><p>輸入對方的 LINE ID，搜尋結果會顯示在下方，確認資料後再送出好友邀請</p></div><form id="lineSocialAddFriendForm" class="line-social-card"><label>好友 LINE ID</label><div class="line-social-search-row"><input id="lineSocialFriendCode" maxlength="20" value="'+lineEscape(lineSocialSearchQuery)+'" placeholder="1128-XXXXXXXX" autocomplete="off" required><button type="submit">搜尋</button></div><small>請輸入完整的 LINE ID</small></form><div id="lineSocialSearchResult">'+lineSocialSearchResultHtml()+'</div></div>';
   }
   function lineSocialConversationRows(typeFilter){
     const conversations=typeFilter?lineSocialConversations.filter(item=>item.type===typeFilter):lineSocialConversations;
@@ -3208,8 +3209,9 @@ button.line-group-member-row{cursor:pointer}
     }
   }
   async function lineSocialSendFriendRequest(){
+    const currentCode=String($("#lineSocialFriendCode")?.value||"").trim();
     const code=lineSocialSearchResult?.friendCode||"";
-    if(!code){showToast("請先搜尋一位玩家");return}
+    if(!code||currentCode!==lineSocialSearchQuery){showToast("請先搜尋目前輸入的 LINE ID");return}
     try{
       const data=await lineSocialApi("/friends/request",{method:"POST",body:{friendCode:code}});
       await lineSocialRefresh();
@@ -7267,6 +7269,13 @@ function mergeLineApiContent(first,next){
   });
   appWindow.addEventListener("input",e=>{
     if(e.target&&e.target.id==="lineVoomText")lineVoomDraft=e.target.value;
+    if(e.target&&e.target.id==="lineSocialFriendCode"){
+      const query=String(e.target.value||"").trim();
+      if(query!==lineSocialSearchQuery){
+        lineSocialSearchQuery=query;lineSocialSearchResult=null;lineSocialSearchStatus="idle";
+        const result=$("#lineSocialSearchResult");if(result)result.innerHTML="";
+      }
+    }
   });
   appWindow.addEventListener("submit",e=>{
     if(e.target&&e.target.id==="lineSocialCreateForm"){e.preventDefault();lineSocialCreateAccount();return}
