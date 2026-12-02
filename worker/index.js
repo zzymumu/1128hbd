@@ -1416,10 +1416,12 @@ async function handleSocialRequest(request, env, url, origin) {
         "SELECT c.id, c.type, c.title, c.avatar, c.owner_id, c.created_at, c.updated_at, cm.role, cm.last_read_at, " +
         "(SELECT m.content FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_message, " +
         "(SELECT m.sender_id FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_sender, " +
+        "(SELECT m.id FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_message_id, " +
+        "(SELECT m.id FROM messages m WHERE m.conversation_id = c.id AND m.sender_id <> ? AND m.created_at > cm.last_read_at AND m.created_at >= cm.joined_at AND m.deleted_at IS NULL ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS latest_unread_message_id, " +
         "(SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id AND m.created_at > cm.last_read_at AND m.sender_id <> ? AND m.created_at >= cm.joined_at) AS unread_count " +
         "FROM conversations c JOIN conversation_members cm ON cm.conversation_id = c.id " +
         "WHERE cm.player_id = ? AND cm.left_at IS NULL ORDER BY c.updated_at DESC"
-      ).bind(playerId, playerId).all();
+      ).bind(playerId, playerId, playerId).all();
       const conversations = [];
       for (const row of rows.results || []) {
         const members = await db.prepare(
@@ -1432,6 +1434,7 @@ async function handleSocialRequest(request, env, url, origin) {
           avatar: row.type === "direct" ? (other ? other.avatar || "" : "") : row.avatar || "",
           ownerId: row.owner_id, role: row.role, updatedAt: Number(row.updated_at || 0),
           lastMessage: row.last_message || "", lastSenderId: row.last_sender || "",
+          lastMessageId: row.last_message_id || "", latestUnreadMessageId: row.latest_unread_message_id || "",
           unreadCount: Number(row.unread_count || 0),
           members: (members.results || []).map(member => ({ id: member.id, displayName: member.display_name, avatar: member.avatar || "", role: member.role }))
         });
