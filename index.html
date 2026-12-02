@@ -2740,21 +2740,31 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
     const result=total+section+number;
     return Number.isSafeInteger(result)&&result>0&&result<=999999999?result:0;
   }
-  function lineParseTransferAmount(value){
+function lineParseTransferAmount(value){
     const text=String(value||"");
+    const numberToken="(?:[0-9][0-9,]{0,10}|[零〇一二兩三四五六七八九十百千萬]+)";
+    const transferAction="(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)";
+    const gap="[^0-9零〇一二兩三四五六七八九十百千萬]{0,12}";
     const patterns=[
-      /(?:NT\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)\s*([0-9][0-9,]{0,10})/i,
-      /([0-9][0-9,]{0,10})\s*(?:元|塊錢|塊)/,
-      /(?:再|多給|多轉|再給|再轉|轉|匯|給妳|給你|加)\s*([零〇一二兩三四五六七八九十百千萬]+)\s*(?:元|塊錢|塊)?/,
-      /([零〇一二兩三四五六七八九十百千萬]+)\s*(?:元|塊錢|塊)/
+      new RegExp(transferAction+gap+"(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\s*("+numberToken+")(?!筆)\\s*(?:元|塊錢|塊)?","gi"),
+      new RegExp("(?:轉|匯)(?:了)?一筆"+gap+"(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\s*("+numberToken+")\\s*(?:元|塊錢|塊)?","gi"),
+      new RegExp("(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\s*("+numberToken+")(?!筆)\\s*(?:元|塊錢|塊)?"+gap+"(?:已經|已|剛剛|剛才|剛)?\\s*"+transferAction,"gi")
     ];
-    for(const pattern of patterns){
-      const match=text.match(pattern);if(!match)continue;
-      const raw=String(match[1]).replace(/,/g,"");
-      const amount=/^\d+$/.test(raw)?Number(raw):lineParseChineseTransferAmount(raw);
-      if(Number.isSafeInteger(amount)&&amount>0&&amount<=999999999)return amount;
+    const segments=text.split(/[\r\n]+|[。！？!?；;]/u);
+    let lastAmount=0;
+    for(const segment of segments){
+      if(/(?:你曾|妳曾|曾傳給她|曾轉給她|模擬轉帳|模擬轉賬)/.test(segment))continue;
+      let segmentAmount=0;
+      for(const pattern of patterns){
+        const matches=Array.from(segment.matchAll(pattern));
+        if(!matches.length)continue;
+        const raw=String(matches[matches.length-1][1]).replace(/,/g,"");
+        const amount=/^\d+$/.test(raw)?Number(raw):lineParseChineseTransferAmount(raw);
+        if(Number.isSafeInteger(amount)&&amount>0&&amount<=999999999){segmentAmount=amount;break}
+      }
+      if(segmentAmount)lastAmount=segmentAmount;
     }
-    return 0;
+    return lastAmount;
   }
   function backfillMissingLineTransferCards(){
     const chat=lineStore.chats.monster;
@@ -7689,7 +7699,7 @@ function linePageHtml(){
     if(message.type==="transfer"){
       const transfer=message.transfer||{},amount=lineFormatTWD(transfer.amount||0),note=String(transfer.note||"");
       const status=transfer.status==="accepted"?"她已接收":transfer.status==="returned"?"她已退回":"尚待她處理";
-      return "你曾傳給她一筆 NT$ "+amount+" 的模擬轉帳（"+status+"）"+(note?"，備註："+note:"")+suffix;
+      return "【系統背景資料，僅供理解，不是要傳給玩家的訊息】你之前發出的 LINE 轉帳卡片金額：NT$ "+amount+"；目前狀態："+status+(note?"；備註："+note:"")+"。玩家已看得到對應卡片，不要複述這段背景。"+suffix;
     }
     const messageText=String(message.content||"").trim();
     const leakedVoiceScaffold=/(?:她傳來一則語音訊息|語音逐字稿|請依照逐字稿自然回應|不要假裝聽到逐字稿以外的內容|你先前傳給她的語音內容|妳先前傳給她的語音內容|她先前傳給你的語音內容|你先前有一則語音訊息因系統錯誤)/.test(messageText);
