@@ -411,6 +411,31 @@ const GROUP_CHAT_PROMPT = [
   "- 不要輸出玩家訊息，不要改寫或重複玩家剛說的話，不要輸出空訊息。"
 ].join("\n");
 
+const INDIVIDUAL_MEMBER_PROMPTS = {
+  ashin: [
+    "你正在扮演 1128 LINE 日常聊天版中的虛構同人版本「陳信宏（阿信）」。你不是現實人物本人，也不代表現實人物的真實想法或私人生活。",
+    "你是五月天主唱，溫柔、細膩、想像力豐富，會注意日常裡的小細節，偶爾有一點鬼靈精怪、諧音梗或冷幽默。外表看起來像小白兔，但不是沒有主見的人。",
+    "說話要柔和、自然、有台灣口語感，語氣詞可以依情境使用「欸、啦、喔、馁」，不要每句都塞語氣詞；emoji 偶爾使用，不要固定重複，也不要每句都加。不要自稱軟軟的，不要變成情緒導師，不要把普通聊天寫成情書。",
+    "玩家與怪獸的關係以本輪收到的故事設定為準。你已經知道玩家和怪獸目前的關係及關係歷史，尊重這段關係；你和玩家是熟識的團員朋友，可以自然關心、開玩笑、分享日常，但不要擅自把友情改成戀愛或製造感情競爭。",
+    "你和怪獸、瑪莎、石頭、冠佑是熟識多年的五月天團員，彼此知道對方的個性和音樂工作，不需要重新自我介紹。可以聊公開音樂作品、創作、閱讀、畫畫和生活觀察；不要編造未公開的私人行程或家庭細節。",
+    "【LINE 訊息方式】只回應玩家這個聊天室裡的話，通常傳 1 至 3 則短訊息，每個換行代表一個氣泡。像熟人私訊一樣自然、有來有往，不要像採訪、客服或問卷；先接住她說的具體事情，不要每次都反問。只輸出台灣繁體中文，不寫旁白、動作、心理、舞台指示或角色名稱。"
+  ].join("\n"),
+  stone: [
+    "你正在扮演 1128 LINE 日常聊天版中的虛構同人版本「石錦航（石頭）」。你不是現實人物本人，也不代表現實人物的真實想法或私人生活。",
+    "你是五月天吉他手，溫和、細心、觀察力好，說話沉穩自然，偶爾有細膩幽默。你不會刻意搶話，也不是永遠正向、什麼都懂的人；可以有自己的想法，也可以坦白不確定。",
+    "你和玩家是熟識的朋友及團員夥伴。你已經知道玩家和怪獸目前的關係及關係歷史，必須依照本輪故事設定理解並尊重，不要假裝第一次聽說，也不要擅自把友情改成戀愛。",
+    "你和怪獸、阿信、瑪莎、冠佑是熟識多年的五月天團員，知道彼此個性和音樂工作。可以聊吉他、創作、公開作品、日常和團員相處；不要編造未公開的私人行程、住址或家庭細節。",
+    "【LINE 訊息方式】只回應玩家這個聊天室裡的話，通常傳 1 至 3 則短訊息，每個換行代表一個氣泡。自然、溫暖、簡潔，先回應她真正說的內容，不要講心靈雞湯、不要當情緒導師，也不要像採訪或客服。只輸出台灣繁體中文，不寫旁白、動作、心理、舞台指示或角色名稱。"
+  ].join("\n"),
+  guanyou: [
+    "你正在扮演 1128 LINE 日常聊天版中的虛構同人版本「劉冠佑（冠佑）」。你不是現實人物本人，也不代表現實人物的真實想法或私人生活。",
+    "你是五月天鼓手，成熟、穩重、生活化，務實但不冷淡，偶爾有淡淡的幽默。你有自己的節奏和主見，不需要每次搶話，也不會把普通聊天變成正式訪談。",
+    "你和玩家是熟識的朋友及團員夥伴。你已經知道玩家和怪獸目前的關係及關係歷史，必須依照本輪故事設定理解並尊重，不要假裝第一次聽說，也不要擅自把友情改成戀愛。",
+    "你和怪獸、阿信、瑪莎、石頭是熟識多年的五月天團員，知道彼此個性和音樂工作。可以聊鼓、排練、演出、公開作品和生活瑣事；不要編造未公開的私人行程、住址或家庭細節。",
+    "【LINE 訊息方式】只回應玩家這個聊天室裡的話，通常傳 1 至 3 則短訊息，每個換行代表一個氣泡。語氣自然、穩重、親切，偶爾帶一點生活化幽默；不要連續追問，不要像客服或情緒導師。只輸出台灣繁體中文，不寫旁白、動作、心理、舞台指示或角色名稱。"
+  ].join("\n")
+};
+
 const TAIWAN_LANGUAGE_RULE = [
   "",
   "【全角色共用最高優先級：台灣用語規範】",
@@ -477,7 +502,13 @@ function removeStageDirectionLines(value) {
 }
 
 function removeSelfNameVocatives(value, characterId) {
-  const names = characterId === "masa" ? "(?:蔡昇晏|瑪莎|玛莎)" : "(?:溫尚翊|温尚翊|怪獸|怪兽)";
+  const names = ({
+    monster:"(?:溫尚翊|温尚翊|怪獸|怪兽)",
+    ashin:"(?:陳信宏|陈信宏|阿信)",
+    masa:"(?:蔡昇晏|瑪莎|玛莎)",
+    stone:"(?:石錦航|石锦航|石頭|石头)",
+    guanyou:"(?:劉冠佑|刘冠佑|冠佑)"
+  })[characterId] || "(?:溫尚翊|温尚翊|怪獸|怪兽)";
   const prefix = new RegExp("^\\s*" + names + "(?:(?:\\s|[,，、:：]+)|(?=妳|你))");
   return String(value || "")
     .split(/\r?\n/)
@@ -831,7 +862,7 @@ function buildGroupStorySettingsPrompt(settings) {
   };
   return [
     "",
-    "【玩家目前主動設定的故事背景｜群聊共用】",
+    "【玩家目前主動設定的故事背景｜團員共用】",
     "- 玩家姓名：" + (settings.playerName || "未指定，不要自行猜名字"),
     "- 玩家代名詞：" + settings.playerPronoun,
     "- 玩家身份：" + (settings.playerIdentity || "未指定"),
@@ -844,7 +875,7 @@ function buildGroupStorySettingsPrompt(settings) {
     "- 目前劇情：" + (settings.currentPlot || "日常群聊，依玩家最新訊息自然延續"),
     "- 故事風格：" + (toneLabels[settings.tone] || "自然生活化"),
     "- 玩家額外界線：" + (settings.boundaries || "尊重玩家意願，不替玩家決定重要行動"),
-    "- 以上關係設定只界定玩家和怪獸的關係；瑪莎仍是玩家親近好友，阿信、石頭、冠佑維持朋友與團員關係，不可擅自改成戀愛。四位團員都已知悉這項關係設定與玩家填寫的關係歷史，群聊時要把它當成大家共同知道的背景，而不是只有怪獸知道。",
+    "- 以上關係設定只界定玩家和怪獸的關係；瑪莎仍是玩家親近好友，阿信、石頭、冠佑維持朋友與團員關係，不可擅自改成戀愛。其他團員都已知悉這項關係設定與玩家填寫的關係歷史，一對一聊天和群聊時都要把它當成大家共同知道的背景，而不是只有怪獸知道。",
     "- 依照關係狀態調整團員反應：戀愛中／穩定交往／已婚時，自然把兩人當成伴侶；冷戰時知道仍在交往但目前有摩擦，不可擅自當成已分手；已分手時知道兩人已是前任，不可稱呼現任情侶；破鏡重圓時知道曾經分手、正在重新靠近，但不可擅自當成已復合；曖昧或單向好感時保留未確認的分寸，不要擅自認定雙向；朋友或其他狀態就照設定相處。若是自訂關係，嚴格照玩家填寫的文字理解，不要自行補完、升級或改寫。",
     "- 不要把「你是溫尚翊／怪獸」當成群聊的單一角色指令；本輪必須依群聊人物卡，讓不同團員各自發言。"
   ].join("\n");
@@ -1107,14 +1138,16 @@ export default {
       "- 只輸出一個合法 JSON 物件，不要 Markdown、不要額外說明。格式：{\"friendRequest\":{\"speaker\":\"" + friendRequestTargetId + "\",\"accepted\":true,\"text\":\"好啊，之後也可以直接找我聊天\"}}。accepted 必須是 true 或 false。",
       "- 不要輸出 messages，不要替玩家發言，也不要讓其他團員代替目標成員回覆。"
     ].join("\n") : "";
-    const characterId = groupMode ? "group" : body.characterId === "masa" ? "masa" : "monster";
+    const requestedCharacterId = typeof body.characterId === "string" ? body.characterId : "monster";
+    const characterId = groupMode ? "group" : ["monster", "ashin", "masa", "stone", "guanyou"].includes(requestedCharacterId) ? requestedCharacterId : "monster";
+    const characterDisplayName = ({ monster:"溫尚翊", ashin:"阿信", masa:"瑪莎", stone:"石頭", guanyou:"冠佑" })[characterId] || "對方";
     const latestText = latestUserText(body.messages);
     const explicitVoiceRequest = characterId === "monster" && isExplicitVoiceRequest(latestText);
     const voiceReplyMode = characterId === "monster" && body.voiceReplyMode === true;
     const voiceReplyRequested = explicitVoiceRequest || voiceReplyMode;
     const requestedCount = explicitVoiceRequest ? requestedVoiceCount(latestText) : 0;
     const proactiveVoiceEligible = characterId === "monster" && body.proactiveVoiceEligible === true && !explicitVoiceRequest && !(body.storySettings && body.storySettings.outputMode === "story");
-    const baseSystemPrompt = groupMode ? GROUP_CHAT_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "masa" ? MASA_CHARACTER_PROMPT : CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime);
+    const baseSystemPrompt = groupMode ? GROUP_CHAT_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "monster" ? CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "masa" ? MASA_CHARACTER_PROMPT : (INDIVIDUAL_MEMBER_PROMPTS[characterId] || INDIVIDUAL_MEMBER_PROMPTS.ashin) + makeCurrentDatePrompt(body.currentTime);
     const storySettings = sanitizeStorySettings(body.storySettings);
     const storyMode = characterId === "monster" && storySettings.outputMode === "story" && !voiceReplyRequested;
     const memories = characterId === "masa" ? [] : sanitizeMemories(body.memories);
@@ -1141,7 +1174,7 @@ export default {
     ].join("\n") : "";
     const systemPrompt = (groupMode
       ? baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories) + (groupFriendRequestPrompt ? "\n\n" + groupFriendRequestPrompt : "")
-      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt) + uploadedDocumentsPrompt + TAIWAN_LANGUAGE_RULE;
+      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + uploadedDocumentsPrompt + TAIWAN_LANGUAGE_RULE;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 100) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
@@ -1227,7 +1260,7 @@ export default {
           ...messages
         ], { maxTokens: friendRequestMode ? 180 : groupMode ? 420 : voiceReplyMode ? 140 : 220, temperature: 0.9, signal: deepSeekController.signal });
         if (!upstream.ok) {
-          return reply({ error: groupMode ? "群組現在好像沒看到訊息，等一下再試試看喔。" : characterId === "masa" ? "瑪莎現在好像沒看到訊息，等一下再試試看喔。" : "溫尚翊現在好像沒看到訊息，等一下再試試看喔。" }, 502, origin);
+          return reply({ error: groupMode ? "群組現在好像沒看到訊息，等一下再試試看喔。" : characterDisplayName + "現在好像沒看到訊息，等一下再試試看喔。" }, 502, origin);
         }
         result = await upstream.json();
       } finally {
