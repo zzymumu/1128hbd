@@ -576,11 +576,11 @@ function parseLineTransferAmountFromText(value) {
   const gap = "[^0-9零〇一二兩两三四五六七八九十百千萬万]{0,12}";
   const measureGuard = "(?![筆笔次回件個个張张份項项])";
   const patterns = [
-    new RegExp(transferAction + gap + "(?:NT\\\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\\\s*(" + numberToken + ")" + measureGuard + "\\\\s*(?:元|塊錢|塊)?", "gi"),
-    new RegExp("(?:轉|转|匯|汇)(?:了)?一[筆笔]" + gap + "(?:NT\\\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\\\s*(" + numberToken + ")" + measureGuard + "\\\\s*(?:元|塊錢|塊)?", "gi"),
-    new RegExp("(?:NT\\\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\\\s*(" + numberToken + ")" + measureGuard + "\\\\s*(?:元|塊錢|塊)?" + gap + "(?:已經|已|剛剛|剛才|剛)?\\\\s*" + transferAction, "gi")
+    new RegExp(transferAction + gap + "(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\s*(" + numberToken + ")" + measureGuard + "\\s*(?:元|塊錢|塊)?", "gi"),
+    new RegExp("(?:轉|转|匯|汇)(?:了)?一[筆笔]" + gap + "(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\s*(" + numberToken + ")" + measureGuard + "\\s*(?:元|塊錢|塊)?", "gi"),
+    new RegExp("(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\s*(" + numberToken + ")" + measureGuard + "\\s*(?:元|塊錢|塊)?" + gap + "(?:已經|已|剛剛|剛才|剛)?\\s*" + transferAction, "gi")
   ];
-  const segments = text.split(/[\\r\\n]+|[。！？!?；;]/u);
+  const segments = text.split(/[\r\n]+|[。！？!?；;]/u);
   let lastAmount = 0;
   for (const segment of segments) {
     if (/(?:你曾|妳曾|曾傳給她|曾轉給她|模擬轉帳|模擬轉賬)/.test(segment)) continue;
@@ -589,7 +589,7 @@ function parseLineTransferAmountFromText(value) {
       const matches = Array.from(segment.matchAll(pattern));
       if (!matches.length) continue;
       const rawAmount = String(matches[matches.length - 1][1]).replace(/,/g, "");
-      const amount = /^\\d+$/.test(rawAmount) ? Number(rawAmount) : parseChineseTransferNumber(rawAmount);
+      const amount = /^\d+$/.test(rawAmount) ? Number(rawAmount) : parseChineseTransferNumber(rawAmount);
       if (Number.isSafeInteger(amount) && amount > 0 && amount <= 999999999) {
         segmentAmount = amount;
         break;
@@ -604,19 +604,19 @@ function parseExplicitLineTransferAmountFromText(value) {
   const text = String(value || "");
   const numberToken = "(?:[0-9][0-9,]{0,10}|[零〇一二兩两三四五六七八九十百千萬万]+)";
   const measureGuard = "(?![筆笔次回件個个張张份項项])";
-  const currency = "(?:NT\\\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?";
+  const currency = "(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?";
   const transferAction = "(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)";
   const gap = "[^0-9零〇一二兩两三四五六七八九十百千萬万]{0,12}";
-  const direct = new RegExp(transferAction + "\\\\s*" + currency + "\\\\s*(" + numberToken + ")" + measureGuard, "gi");
-  const oneBatch = new RegExp("(?:轉|转|匯|汇)(?:了)?一[筆笔]" + gap + currency + "\\\\s*(" + numberToken + ")" + measureGuard + "\\\\s*(?:元|塊錢|塊)?", "gi");
-  const reverse = new RegExp("(^|[^0-9零〇一二兩两三四五六七八九十百千萬万])(" + numberToken + ")" + measureGuard + "\\\\s*(?:元|塊錢|塊)?\\\\s*(?:已經|已|剛剛|剛才|剛)?\\\\s*" + transferAction, "gi");
+  const direct = new RegExp(transferAction + "\\s*" + currency + "\\s*(" + numberToken + ")" + measureGuard, "gi");
+  const oneBatch = new RegExp("(?:轉|转|匯|汇)(?:了)?一[筆笔]" + gap + currency + "\\s*(" + numberToken + ")" + measureGuard + "\\s*(?:元|塊錢|塊)?", "gi");
+  const reverse = new RegExp("(^|[^0-9零〇一二兩两三四五六七八九十百千萬万])(" + numberToken + ")" + measureGuard + "\\s*(?:元|塊錢|塊)?\\s*(?:已經|已|剛剛|剛才|剛)?\\s*" + transferAction, "gi");
   const candidates = [];
   for (const match of text.matchAll(direct)) candidates.push(match[1]);
   for (const match of text.matchAll(oneBatch)) candidates.push(match[1]);
   for (const match of text.matchAll(reverse)) candidates.push(match[2]);
   for (const raw of candidates) {
     const normalized = String(raw).replace(/,/g, "");
-    const amount = /^\\d+$/.test(normalized) ? Number(normalized) : parseChineseTransferNumber(normalized);
+    const amount = /^\d+$/.test(normalized) ? Number(normalized) : parseChineseTransferNumber(normalized);
     if (Number.isSafeInteger(amount) && amount > 0 && amount <= 999999999) return amount;
   }
   return 0;
