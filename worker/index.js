@@ -1481,13 +1481,14 @@ async function handleSocialRequest(request, env, url, origin) {
         "SELECT 1 AS yes FROM conversation_members WHERE conversation_id = ? AND player_id = ? AND left_at IS NULL"
       ).bind(invite.conversation_id, playerId).first();
       if (existing) return reply({ ok: true, conversationId: invite.conversation_id, alreadyMember: true }, 200, origin);
-      const batchResult = await db.batch([
-        db.prepare("UPDATE group_invites SET use_count = use_count + 1 WHERE code = ? AND expires_at > ? AND use_count < max_uses").bind(code, now),
-        db.prepare("INSERT INTO conversation_members (conversation_id, player_id, role, joined_at, last_read_at) VALUES (?, ?, 'member', ?, ?) ON CONFLICT(conversation_id, player_id) DO UPDATE SET role = 'member', joined_at = excluded.joined_at, last_read_at = excluded.last_read_at, left_at = NULL").bind(invite.conversation_id, playerId, now, now)
-      ]);
-      if (!batchResult[0] || Number(batchResult[0].meta && batchResult[0].meta.changes || 0) !== 1) {
-        return reply({ error: "這個群組邀請連結已失效。" }, 404, origin);
-      }
+      const reservedInvite = await db.prepare(
+        "UPDATE group_invites SET use_count = use_count + 1 WHERE code = ? AND expires_at > ? AND use_count < max_uses RETURNING code"
+      ).bind(code, now).first();
+      if (!reservedInvite) return reply({ error: "這個群組邀請連結已失效。" }, 404, origin);
+      await db.prepare(
+        "INSERT INTO conversation_members (conversation_id, player_id, role, joined_at, last_read_at) VALUES (?, ?, 'member', ?, ?) " +
+        "ON CONFLICT(conversation_id, player_id) DO UPDATE SET role = 'member', joined_at = excluded.joined_at, last_read_at = excluded.last_read_at, left_at = NULL"
+      ).bind(invite.conversation_id, playerId, now, now).run();
       return reply({ ok: true, conversationId: invite.conversation_id }, 200, origin);
     }
 
@@ -1514,7 +1515,7 @@ async function handleSocialRequest(request, env, url, origin) {
       ).bind(conversationId, playerId).first();
       if (!group || group.type !== "group") return reply({ error: "找不到群組。" }, 404, origin);
       if (!["owner", "admin"].includes(group.role)) return reply({ error: "只有群組管理員可以移除成員。" }, 403, origin);
-      if (targetId === group.owner_id && playerId !== group.owner_id) return reply({ error: "不能移除群組建立者。" }, 403, origin);
+      if (targetId === group.owner_id) return reply({ error: "群組建立者請使用退出群組功能，系統會先移交管理權。" }, 403, origin);
       const target = await db.prepare("SELECT 1 AS yes FROM conversation_members WHERE conversation_id = ? AND player_id = ? AND left_at IS NULL").bind(conversationId, targetId).first();
       if (!target) return reply({ error: "找不到這位群組成員。" }, 404, origin);
       await db.prepare("UPDATE conversation_members SET left_at = ? WHERE conversation_id = ? AND player_id = ?").bind(now, conversationId, targetId).run();
@@ -1546,7 +1547,8 @@ async function handleSocialRequest(request, env, url, origin) {
 
     return reply({ error: "找不到玩家社交功能。" }, 404, origin);
   } catch (error) {
-    return reply({ error: error && error.message ? "玩家社交服務暫時無法使用：" + error.message.slice(0, 180) : "玩家社交服務暫時無法使用。" }, 500, origin);
+    console.error("Player social request failed", error);
+    return reply({ error: "玩家社交服務暫時無法使用，請稍後再試。" }, 500, origin);
   }
 }
 
