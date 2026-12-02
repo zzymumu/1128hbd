@@ -521,6 +521,52 @@ button{border:0;cursor:pointer}
 .line-memory-open-copy strong{display:block;font-size:13px}
 .line-memory-open-copy small{display:block;margin-top:4px;color:#7d9283;font-size:10px}
 .line-memory-open-arrow{font-size:20px;color:#83a18c}
+
+.line-worldbook-page{flex:1;min-height:0;overflow:auto;background:#f6f7f8;padding:15px 14px 30px}
+.line-worldbook-intro{padding:17px 16px;border-radius:15px;background:linear-gradient(135deg,#fff,#f2f5fb);border:1px solid #e8edf3;margin-bottom:13px}
+.line-worldbook-intro strong{display:block;font-size:15px;color:#29313b}
+.line-worldbook-intro p{margin:7px 0 0;color:#77818d;font-size:12px;line-height:1.65}
+.line-worldbook-summary{margin-top:11px;color:#8792a0;font-size:10px}
+.line-worldbook-toolbar{display:flex;gap:7px;margin-bottom:12px}
+.line-worldbook-toolbar button{flex:1;min-width:0;height:39px;border-radius:9px;background:#fff;border:1px solid #e7ebef;color:#52606d;font-size:11px;font-weight:700}
+.line-worldbook-toolbar button:first-child{background:#06c755;border-color:#06c755;color:#fff}
+.line-worldbook-form{padding:15px;margin-bottom:14px;border-radius:14px;background:#fff;border:1px solid #e8edf1;box-shadow:0 2px 8px #20232908}
+.line-worldbook-form-title{font-size:14px;font-weight:750;color:#29333d;margin-bottom:11px}
+.line-worldbook-label{display:block;margin:11px 0 6px;font-size:11px;color:#65717d;font-weight:700}
+.line-worldbook-input,.line-worldbook-select,.line-worldbook-textarea{width:100%;border:1px solid #e0e5ea;border-radius:9px;background:#fbfcfd;color:#29333d;font-size:12px;outline:none}
+.line-worldbook-input,.line-worldbook-select{height:40px;padding:0 10px}
+.line-worldbook-textarea{min-height:128px;resize:vertical;padding:10px 11px;line-height:1.6}
+.line-worldbook-textarea.compact{min-height:64px}
+.line-worldbook-input:focus,.line-worldbook-select:focus,.line-worldbook-textarea:focus{border-color:#7e9bb8;box-shadow:0 0 0 2px #7e9bb818}
+.line-worldbook-character-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px;border-radius:10px;background:#f7f9fb}
+.line-worldbook-character-grid label,.line-worldbook-check-row label{display:flex;align-items:center;gap:6px;color:#596673;font-size:11px}
+.line-worldbook-character-grid input,.line-worldbook-check-row input,.line-worldbook-toggle input{accent-color:#06c755}
+.line-worldbook-related{height:100px;padding:7px}
+.line-worldbook-check-row{display:flex;flex-wrap:wrap;gap:18px;margin-top:12px}
+.line-worldbook-form-actions{display:flex;gap:8px;margin-top:13px}
+.line-worldbook-form-actions button{height:40px;flex:1;border-radius:9px;font-size:12px;font-weight:700}
+.line-worldbook-save{background:#06c755;color:#fff}
+.line-worldbook-cancel{background:#f0f2f3;color:#59616a}
+.line-worldbook-note{margin-top:9px;color:#929ba4;font-size:10px;line-height:1.55}
+.line-worldbook-last{padding:11px 12px;margin-bottom:14px;border:1px solid #e8edf1;border-radius:11px;background:#fff}
+.line-worldbook-last>strong{display:block;margin-bottom:6px;color:#6a7784;font-size:11px}
+.line-worldbook-last>div{display:flex;flex-wrap:wrap;gap:5px 10px;color:#8a96a1;font-size:10px;line-height:1.6}
+.line-worldbook-last small{color:#a3adb7}
+.line-worldbook-list-title{display:flex;align-items:center;justify-content:space-between;margin:17px 3px 9px;color:#4d5965;font-size:12px}
+.line-worldbook-list-title span{color:#99a2ab;font-size:10px}
+.line-worldbook-card{padding:13px 14px;margin-bottom:8px;border-radius:12px;background:#fff;border:1px solid #e8edf1}
+.line-worldbook-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.line-worldbook-card-top strong{display:block;color:#303b46;font-size:13px;line-height:1.4}
+.line-worldbook-card-top small{display:block;margin-top:4px;color:#98a1aa;font-size:10px}
+.line-worldbook-toggle{display:flex;align-items:center;gap:4px;white-space:nowrap;color:#84909b;font-size:10px}
+.line-worldbook-keys{margin-top:8px;color:#84909b;font-size:10px;line-height:1.5;overflow-wrap:anywhere}
+.line-worldbook-keys span{color:#36865a}
+.line-worldbook-card p{margin:8px 0 0;color:#58636d;font-size:11px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.line-worldbook-card-actions{display:flex;justify-content:flex-end;gap:15px;margin-top:10px}
+.line-worldbook-card-actions button{padding:3px 0;background:transparent;color:#6d8295;font-size:11px}
+.line-worldbook-card-actions button:last-child{color:#d47777}
+.line-worldbook-empty{padding:24px 14px;border:1px dashed #dfe5ea;border-radius:12px;background:#fff;text-align:center;color:#9aa4ae;font-size:11px;line-height:1.7}
+
 .line-timeline-page{flex:1;min-height:0;overflow:auto;background:#f7f7f5;padding:15px 14px 28px}
 .line-timeline-intro{padding:17px 16px;border-radius:16px;background:linear-gradient(135deg,#fff,#fbf4f1);border:1px solid #f0e9e4;margin-bottom:15px}
 .line-timeline-intro strong{display:block;font-size:15px;color:#3b3432}
@@ -2098,6 +2144,7 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
   const LINE_STORY_IDENTITIES=["普通大學生","音樂製作人","娛樂公司經紀人","記者／媒體工作者","演員","五月天歌迷","青梅竹馬","同事／工作夥伴","自訂身份"];
   const PLAYER_API_STORAGE_KEY="1128hbd_player_api_v1";
   const LINE_STORY_DOC_DB_NAME="1128hbd-story-documents";
+  const LINE_WORLDBOOK_DB_NAME="1128hbd-line-worldbook";
   let lineStoryDocsDbPromise=null,lineStoryDocumentsLoaded=false,lineStoryDocumentsLoading=null,lineStoryDocuments=[];
   function normalizePlayerApiSettings(raw){
     const value=raw&&typeof raw==="object"?raw:{};
@@ -2134,10 +2181,10 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
       return false;
     }
   }
-  async function lineApiRequestContext(){
+  async function lineApiRequestContext(messages,characterId){
     const apiConfig=loadPlayerApiSettings();
     if(!apiConfig.apiKey||!apiConfig.model)throw new Error("請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key 和模型名稱");
-    await hydrateLineStoryDocuments();
+    await Promise.all([hydrateLineStoryDocuments(),hydrateLineWorldbook()]);
     const uploadedDocuments=[];
     let total=0;
     for(const item of lineStoryDocuments.filter(doc=>doc&&doc.enabled!==false)){
@@ -2147,7 +2194,7 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
       uploadedDocuments.push({name:String(item.name||"玩家設定文件").slice(0,100),text});
       total+=text.length;
     }
-    return {apiConfig,uploadedDocuments};
+    return {apiConfig,uploadedDocuments,worldbookEntries:lineWorldbookEntriesForPrompt(characterId||lineActiveCharacterId,messages)};
   }
   function playerApiFormConfig(){
     return normalizePlayerApiSettings({
@@ -2229,6 +2276,7 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
   let lineActiveCharacterId="monster",lineHistoryDbPromise=null,lineHistoryLoaded=false,lineHistoryLoading=null,lineHistoryFallback=false,lineScrollPositions={},lineForceScrollBottom=false;
   let lineGroupMessages=[],lineGroupSending=false,lineGroupScrollTop=0,lineGroupFriendRequestSendingId="",lineSelectedGroupMemberId="",lineGroupMemberProfilePreviousView="group-info",lineGroupInfoPreviousView="group-chat";
   let lineMemoryPreviousView="friend-profile",lineMemoryEditingId=null,lineCallSettingsPreviousView="friend-profile",lineLifeStatusPreviousView="friend-profile",lineStorySettingsPreviousView="friend-profile";
+  let lineWorldbookPreviousView="friend-profile",lineWorldbookEditingId=null,lineWorldbookFormOpen=false,lineWorldbookDbPromise=null,lineWorldbookLoaded=false,lineWorldbookLoading=null,lineWorldbookEntries=[],lineWorldbookLastMatched=[];
   const LINE_VOOM_DB_NAME="1128hbd-line-voom";
   let lineVoomDbPromise=null,lineVoomLoaded=false,lineVoomLoading=null,lineVoomPosts=[];
   let lineVoomComposerOpen=false,lineVoomDraft="",lineVoomPendingImages=[],lineVoomPosting=false;
@@ -4447,7 +4495,7 @@ function lineParseTransferAmount(value){
       if(dataUrl.length<=1800000)imageParts.push({type:"image_url",image_url:{url:dataUrl,detail:"low"}});
     }
     appendLineVoomPrompt(history,prompt,imageParts);
-    const requestContext=await lineApiRequestContext();
+    const requestContext=await lineApiRequestContext(history,"monster");
     const response=await fetch(LINE_API_URL,{
       method:"POST",
       headers:{"Content-Type":"application/json"},
@@ -4999,6 +5047,310 @@ function lineParseTransferAmount(value){
       showToast("文件已從這台裝置刪除");
     }catch(error){showToast(error.message||"文件刪除失敗")}
   }
+
+  function lineWorldbookCleanList(raw,maxItems,maxLength){
+    const source=Array.isArray(raw)?raw:String(raw||"").split(/[\n,，;；]+/);
+    const seen=new Set();
+    return source.map(item=>String(item||"").replace(/[\u0000-\u001f]/g," ").trim().slice(0,maxLength))
+      .filter(item=>item&&!seen.has(item.toLocaleLowerCase())&&seen.add(item.toLocaleLowerCase()))
+      .slice(0,maxItems);
+  }
+  function normalizeLineWorldbookEntry(raw,index){
+    if(!raw||typeof raw!=="object")return null;
+    const clean=(value,max)=>String(value||"").replace(/[\u0000-\u001f]/g," ").trim().slice(0,max);
+    const title=clean(raw.title||raw.comment||raw.name||"未命名條目",80);
+    const content=String(raw.content||raw.text||raw.description||"").replace(/\u0000/g,"").trim().slice(0,4000);
+    if(!title||!content)return null;
+    const allowedCharacters=new Set(["all","group","monster","ashin","masa","stone","guanyou"]);
+    let characterIds=lineWorldbookCleanList(raw.characterIds||raw.characterFilter||["all"],7,20).filter(id=>allowedCharacters.has(id));
+    if(!characterIds.length||characterIds.includes("all"))characterIds=["all"];
+    const now=Date.now();
+    const priority=Number(raw.priority??raw.order??50);
+    return {
+      id:clean(raw.id,"").slice(0,100)||"worldbook-"+now+"-"+Math.random().toString(36).slice(2,8),
+      title,
+      keys:lineWorldbookCleanList(raw.keys||raw.keywords||raw.primaryKeys,20,60),
+      secondaryKeys:lineWorldbookCleanList(raw.secondaryKeys||raw.secondary_keys||raw.secondaryKeywords,20,60),
+      keywordMode:raw.keywordMode==="all"?"all":"any",
+      characterIds,
+      relatedIds:lineWorldbookCleanList(raw.relatedIds||raw.related||[],30,100),
+      priority:Number.isFinite(priority)?Math.max(0,Math.min(100,Math.round(priority))):50,
+      alwaysOn:raw.alwaysOn===true||raw.constant===true,
+      enabled:raw.enabled!==false,
+      content,
+      createdAt:Number.isFinite(Number(raw.createdAt))?Number(raw.createdAt):now,
+      updatedAt:Number.isFinite(Number(raw.updatedAt))?Number(raw.updatedAt):now
+    };
+  }
+  function openLineWorldbookDB(){
+    if(!("indexedDB" in window))return Promise.reject(new Error("這個瀏覽器不支援世界書本機儲存"));
+    if(lineWorldbookDbPromise)return lineWorldbookDbPromise;
+    lineWorldbookDbPromise=new Promise((resolve,reject)=>{
+      const request=indexedDB.open(LINE_WORLDBOOK_DB_NAME,1);
+      request.onupgradeneeded=()=>{
+        const db=request.result;
+        if(!db.objectStoreNames.contains("entries"))db.createObjectStore("entries",{keyPath:"id"});
+      };
+      request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>db.close();resolve(db)};
+      request.onerror=()=>reject(request.error||new Error("無法開啟世界書儲存空間"));
+      request.onblocked=()=>reject(new Error("世界書儲存空間忙碌中，請重新整理後再試"));
+    }).catch(error=>{lineWorldbookDbPromise=null;throw error});
+    return lineWorldbookDbPromise;
+  }
+  async function hydrateLineWorldbook(){
+    if(lineWorldbookLoaded)return lineWorldbookEntries;
+    if(lineWorldbookLoading)return lineWorldbookLoading;
+    lineWorldbookLoading=(async()=>{
+      try{
+        const db=await openLineWorldbookDB();
+        const records=await new Promise((resolve,reject)=>{
+          const tx=db.transaction("entries","readonly"),request=tx.objectStore("entries").getAll();
+          request.onsuccess=()=>resolve(Array.isArray(request.result)?request.result:[]);
+          request.onerror=()=>reject(request.error||new Error("讀取世界書失敗"));
+        });
+        lineWorldbookEntries=records.map(normalizeLineWorldbookEntry).filter(Boolean).slice(0,100);
+      }catch(error){
+        console.warn("Worldbook unavailable:",error);
+        lineWorldbookEntries=[];
+      }finally{
+        lineWorldbookLoaded=true;
+        lineWorldbookLoading=null;
+      }
+      return lineWorldbookEntries;
+    })();
+    return lineWorldbookLoading;
+  }
+  async function putLineWorldbookEntry(entry){
+    const db=await openLineWorldbookDB();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction("entries","readwrite");
+      tx.objectStore("entries").put(entry);
+      tx.oncomplete=resolve;
+      tx.onerror=()=>reject(tx.error||new Error("世界書儲存失敗"));
+      tx.onabort=()=>reject(tx.error||new Error("世界書儲存中止"));
+    });
+  }
+  async function writeLineWorldbookEntries(entries){
+    const db=await openLineWorldbookDB();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction("entries","readwrite"),store=tx.objectStore("entries");
+      store.clear();
+      entries.forEach(entry=>store.put(entry));
+      tx.oncomplete=resolve;
+      tx.onerror=()=>reject(tx.error||new Error("世界書更新失敗"));
+      tx.onabort=()=>reject(tx.error||new Error("世界書更新中止"));
+    });
+  }
+  async function removeLineWorldbookEntry(id){
+    const db=await openLineWorldbookDB();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction("entries","readwrite");
+      tx.objectStore("entries").delete(id);
+      tx.oncomplete=resolve;
+      tx.onerror=()=>reject(tx.error||new Error("世界書條目刪除失敗"));
+    });
+  }
+  function lineWorldbookSearchText(messages){
+    const userMessages=(Array.isArray(messages)?messages:[]).filter(item=>item&&item.role==="user").slice(-6);
+    return userMessages.map(item=>{
+      if(typeof item.content==="string")return item.content;
+      if(Array.isArray(item.content))return item.content.map(part=>part&&typeof part.text==="string"?part.text:"").join(" ");
+      return "";
+    }).join("\n").normalize("NFKC").toLocaleLowerCase().slice(-9000);
+  }
+  function lineWorldbookScopeMatches(entry,characterId){
+    const ids=Array.isArray(entry.characterIds)?entry.characterIds:["all"];
+    if(ids.includes("all"))return true;
+    if(characterId==="group")return ids.includes("group")||ids.some(id=>LINE_GROUP_MEMBERS.some(member=>member.id===id));
+    return ids.includes(characterId||"monster");
+  }
+  function lineWorldbookEntryMatches(entry,searchText){
+    if(!entry.enabled)return false;
+    if(entry.alwaysOn)return true;
+    if(!entry.keys.length)return false;
+    const primary=entry.keys.map(key=>searchText.includes(key.normalize("NFKC").toLocaleLowerCase()));
+    if(entry.keywordMode==="all"?!primary.every(Boolean):!primary.some(Boolean))return false;
+    if(entry.secondaryKeys.length&&!entry.secondaryKeys.some(key=>searchText.includes(key.normalize("NFKC").toLocaleLowerCase())))return false;
+    return true;
+  }
+  function lineWorldbookEntriesForPrompt(characterId,messages){
+    const entries=lineWorldbookEntries.filter(entry=>entry.enabled&&lineWorldbookScopeMatches(entry,characterId));
+    const searchText=lineWorldbookSearchText(messages);
+    const matched=entries.filter(entry=>lineWorldbookEntryMatches(entry,searchText))
+      .sort((a,b)=>b.priority-a.priority||(b.updatedAt||0)-(a.updatedAt||0));
+    const selected=[],selectedIds=new Set();
+    let totalChars=0;
+    const add=(entry,reason)=>{
+      if(!entry||selectedIds.has(entry.id)||selected.length>=12)return;
+      const title=String(entry.title||"").slice(0,80),content=String(entry.content||"").slice(0,4000);
+      const cost=title.length+content.length;
+      if(!content||totalChars+cost>18000)return;
+      selectedIds.add(entry.id);
+      selected.push({id:entry.id,title,content,priority:entry.priority,alwaysOn:entry.alwaysOn,matchedBy:reason});
+      totalChars+=cost;
+    };
+    matched.forEach(entry=>add(entry,entry.alwaysOn?"常駐":"關鍵字"));
+    matched.forEach(entry=>{
+      (Array.isArray(entry.relatedIds)?entry.relatedIds:[]).forEach(id=>{
+        const related=entries.find(item=>item.id===id);
+        if(related)add(related,"關聯條目");
+      });
+    });
+    lineWorldbookLastMatched=selected.map(item=>({id:item.id,title:item.title,matchedBy:item.matchedBy}));
+    return selected;
+  }
+  function lineWorldbookCharacterOptions(){
+    return [
+      {id:"all",label:"所有角色"},
+      {id:"monster",label:lineDisplayNameFor("monster")},
+      {id:"ashin",label:lineDisplayNameFor("ashin")},
+      {id:"masa",label:lineDisplayNameFor("masa")},
+      {id:"stone",label:lineDisplayNameFor("stone")},
+      {id:"guanyou",label:lineDisplayNameFor("guanyou")},
+      {id:"group",label:"五月天群聊"}
+    ];
+  }
+  function lineWorldbookEntryScopeLabel(entry){
+    const ids=entry.characterIds||["all"];
+    if(ids.includes("all"))return "所有角色";
+    return lineWorldbookCharacterOptions().filter(item=>ids.includes(item.id)).map(item=>item.label).join("、")||"未指定";
+  }
+  function lineWorldbookEntryCard(entry){
+    const keywords=entry.keys.length?entry.keys.join("、"):"沒有關鍵字";
+    return '<article class="line-worldbook-card"><div class="line-worldbook-card-top"><div><strong>'+lineEscape(entry.title)+'</strong><small>'+lineEscape(lineWorldbookEntryScopeLabel(entry))+' · 優先級 '+entry.priority+'</small></div><label class="line-worldbook-toggle"><input type="checkbox" data-line-worldbook-action="toggle" data-line-worldbook-id="'+lineEscape(entry.id)+'" '+(entry.enabled?"checked":"")+'>啟用</label></div><div class="line-worldbook-keys">'+lineEscape(keywords)+(entry.alwaysOn?' · <span>常駐</span>':"")+'</div><p>'+lineEscape(entry.content.slice(0,180))+(entry.content.length>180?"…":"")+'</p><div class="line-worldbook-card-actions"><button type="button" data-line-worldbook-action="edit" data-line-worldbook-id="'+lineEscape(entry.id)+'">編輯</button><button type="button" data-line-worldbook-action="delete" data-line-worldbook-id="'+lineEscape(entry.id)+'">刪除</button></div></article>';
+  }
+  function lineWorldbookFormHtml(editing){
+    const selectedCharacters=editing?.characterIds||["all"];
+    const selectedRelated=editing?.relatedIds||[];
+    const characterChecks=lineWorldbookCharacterOptions().map(item=>'<label><input type="checkbox" data-line-worldbook-character value="'+item.id+'" '+(selectedCharacters.includes(item.id)?"checked":"")+'> '+lineEscape(item.label)+'</label>').join("");
+    const relatedOptions=lineWorldbookEntries.filter(item=>item.id!==editing?.id).map(item=>'<option value="'+lineEscape(item.id)+'" '+(selectedRelated.includes(item.id)?"selected":"")+'>'+lineEscape(item.title)+'</option>').join("");
+    return '<form class="line-worldbook-form" id="lineWorldbookForm"><div class="line-worldbook-form-title">'+(editing?"編輯世界書條目":"新增世界書條目")+'</div><label class="line-worldbook-label" for="lineWorldbookTitle">條目名稱</label><input class="line-worldbook-input" id="lineWorldbookTitle" maxlength="80" required value="'+lineEscape(editing?.title||"")+'" placeholder="例如：怪獸的家庭背景"><label class="line-worldbook-label" for="lineWorldbookKeys">主關鍵字（每行一個）</label><textarea class="line-worldbook-textarea compact" id="lineWorldbookKeys" maxlength="1200" placeholder="溫尚翊\n怪獸\n父親">'+lineEscape((editing?.keys||[]).join("\n"))+'</textarea><label class="line-worldbook-label" for="lineWorldbookKeywordMode">關鍵字判定</label><select class="line-worldbook-select" id="lineWorldbookKeywordMode"><option value="any" '+((editing?.keywordMode||"any")==="any"?"selected":"")+'>命中任一主關鍵字即可</option><option value="all" '+(editing?.keywordMode==="all"?"selected":"")+'>必須命中全部主關鍵字</option></select><label class="line-worldbook-label" for="lineWorldbookSecondaryKeys">輔助關鍵字（選填；填寫後還需命中其中一個）</label><textarea class="line-worldbook-textarea compact" id="lineWorldbookSecondaryKeys" maxlength="1200" placeholder="律師\n內湖">'+lineEscape((editing?.secondaryKeys||[]).join("\n"))+'</textarea><div class="line-worldbook-label">適用對象</div><div class="line-worldbook-character-grid">'+characterChecks+'</div><label class="line-worldbook-label" for="lineWorldbookRelated">關聯條目（選填；觸發本條時一併載入）</label><select class="line-worldbook-select line-worldbook-related" id="lineWorldbookRelated" multiple>'+relatedOptions+'</select><div class="line-worldbook-check-row"><label><input id="lineWorldbookAlwaysOn" type="checkbox" '+(editing?.alwaysOn?"checked":"")+'> 常駐載入</label><label><input id="lineWorldbookEnabled" type="checkbox" '+(editing?.enabled===false?"":"checked")+'> 啟用條目</label></div><label class="line-worldbook-label" for="lineWorldbookPriority">優先級（0–100，數字越高越優先）</label><input class="line-worldbook-input" id="lineWorldbookPriority" type="number" min="0" max="100" step="1" value="'+(Number.isFinite(Number(editing?.priority))?editing.priority:50)+'"><label class="line-worldbook-label" for="lineWorldbookContent">世界書內容</label><textarea class="line-worldbook-textarea" id="lineWorldbookContent" maxlength="4000" required placeholder="寫下 AI 需要知道的背景、人物細節、事件經過或規則……">'+lineEscape(editing?.content||"")+'</textarea><div class="line-worldbook-form-actions"><button class="line-worldbook-save" type="submit">儲存條目</button><button class="line-worldbook-cancel" type="button" data-line-worldbook-action="cancel">取消</button></div><div class="line-worldbook-note">主關鍵字命中後才會載入；常駐條目每次都會載入。每輪最多載入 12 條，依優先級排序。資料只保存在這台裝置的瀏覽器。</div></form>';
+  }
+  function lineWorldbookPage(){
+    const editing=lineWorldbookEntries.find(item=>item.id===lineWorldbookEditingId)||null;
+    const entries=lineWorldbookEntries.slice().sort((a,b)=>b.priority-a.priority||(b.updatedAt||0)-(a.updatedAt||0));
+    const last=lineWorldbookLastMatched.length?lineWorldbookLastMatched.map(item=>'<span>'+lineEscape(item.title)+' <small>· '+lineEscape(item.matchedBy)+'</small></span>').join(""):'<span>尚未有 AI 對話載入世界書條目</span>';
+    const cards=entries.map(lineWorldbookEntryCard).join("");
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">世界書管理</span></div><div class="line-worldbook-page"><section class="line-worldbook-intro"><strong>讓 AI 記得這個世界</strong><p>把人物背景、關係、地點、事件和世界規則拆成獨立條目。聊天時會依關鍵字自動載入，不必每次重新解釋。</p><div class="line-worldbook-summary">'+entries.length+' / 100 條目 · 五位團員與群聊共用</div></section><div class="line-worldbook-toolbar"><button type="button" data-line-worldbook-action="add">＋ 新增條目</button><button type="button" data-line-worldbook-action="import">匯入 JSON</button><button type="button" data-line-worldbook-action="export">匯出備份</button></div><input id="lineWorldbookImportInput" type="file" accept=".json,application/json" hidden>'+(lineWorldbookFormOpen?lineWorldbookFormHtml(editing):"")+'<section class="line-worldbook-last"><strong>最近一次載入</strong><div>'+last+'</div></section><div class="line-worldbook-list-title"><strong>我的世界書</strong><span>'+entries.length+' 條</span></div>'+(cards||'<div class="line-worldbook-empty">還沒有世界書條目。<br>先新增人物、地點或事件，AI 就能在相關話題出現時自動讀取。</div>')+'</div>';
+  }
+  async function openLineWorldbook(){
+    lineWorldbookPreviousView=lineView;
+    lineWorldbookEditingId=null;
+    lineWorldbookFormOpen=false;
+    lineView="worldbook";
+    await hydrateLineWorldbook();
+    renderLine();
+  }
+  async function saveLineWorldbookEntry(){
+    const title=String($("#lineWorldbookTitle")?.value||"").trim();
+    const content=String($("#lineWorldbookContent")?.value||"").trim();
+    if(!title){showToast("先替這條世界書取個名字吧");return}
+    if(!content){showToast("寫下這條世界書的內容再儲存喔");return}
+    const existing=lineWorldbookEntries.find(item=>item.id===lineWorldbookEditingId)||null;
+    if(!existing&&lineWorldbookEntries.length>=100){showToast("世界書最多保存 100 條，請先整理舊條目");return}
+    const characterIds=Array.from(appWindow.querySelectorAll("[data-line-worldbook-character]:checked")).map(input=>input.value);
+    const relatedIds=Array.from($("#lineWorldbookRelated")?.selectedOptions||[]).map(option=>option.value);
+    const now=Date.now();
+    const entry=normalizeLineWorldbookEntry({
+      id:existing?.id||"worldbook-"+now+"-"+Math.random().toString(36).slice(2,8),
+      title,
+      keys:lineWorldbookCleanList($("#lineWorldbookKeys")?.value,20,60),
+      secondaryKeys:lineWorldbookCleanList($("#lineWorldbookSecondaryKeys")?.value,20,60),
+      keywordMode:$("#lineWorldbookKeywordMode")?.value||"any",
+      characterIds:characterIds.length?characterIds:["all"],
+      relatedIds,
+      priority:$("#lineWorldbookPriority")?.value||50,
+      alwaysOn:!!$("#lineWorldbookAlwaysOn")?.checked,
+      enabled:!!$("#lineWorldbookEnabled")?.checked,
+      content,
+      createdAt:existing?.createdAt||now,
+      updatedAt:now
+    });
+    if(!entry){showToast("世界書內容格式不正確");return}
+    try{
+      await putLineWorldbookEntry(entry);
+      lineWorldbookEntries=lineWorldbookEntries.filter(item=>item.id!==entry.id).concat([entry]);
+      lineWorldbookEditingId=null;lineWorldbookFormOpen=false;
+      renderLine();
+      showToast("世界書條目已保存 ♡");
+    }catch(error){showToast(error.message||"世界書儲存失敗")}
+  }
+  function editLineWorldbookEntry(id){
+    if(!lineWorldbookEntries.some(item=>item.id===id))return;
+    lineWorldbookEditingId=id;lineWorldbookFormOpen=true;renderLine();
+    $("#lineWorldbookTitle")?.focus();
+  }
+  async function deleteLineWorldbookEntry(id){
+    const entry=lineWorldbookEntries.find(item=>item.id===id);
+    if(!entry||!window.confirm("確定刪除「"+entry.title+"」嗎？"))return;
+    try{
+      await removeLineWorldbookEntry(id);
+      lineWorldbookEntries=lineWorldbookEntries.filter(item=>item.id!==id).map(item=>({...item,relatedIds:item.relatedIds.filter(relatedId=>relatedId!==id)}));
+      await writeLineWorldbookEntries(lineWorldbookEntries);
+      if(lineWorldbookEditingId===id){lineWorldbookEditingId=null;lineWorldbookFormOpen=false}
+      renderLine();showToast("世界書條目已刪除");
+    }catch(error){showToast(error.message||"世界書刪除失敗")}
+  }
+  async function toggleLineWorldbookEntry(id,enabled){
+    const entry=lineWorldbookEntries.find(item=>item.id===id);
+    if(!entry)return;
+    const updated={...entry,enabled:!!enabled,updatedAt:Date.now()};
+    try{
+      await putLineWorldbookEntry(updated);
+      lineWorldbookEntries=lineWorldbookEntries.map(item=>item.id===id?updated:item);
+      renderLine();
+      showToast(enabled?"世界書條目已啟用":"世界書條目已停用");
+    }catch(error){showToast(error.message||"世界書設定更新失敗")}
+  }
+  async function importLineWorldbookFile(file){
+    if(!file)return;
+    try{
+      const parsed=JSON.parse(await file.text());
+      let source=Array.isArray(parsed)?parsed:Array.isArray(parsed?.entries)?parsed.entries:parsed?.entries&&typeof parsed.entries==="object"?Object.values(parsed.entries):null;
+      if(!source&&parsed&&typeof parsed==="object"&&(parsed.content||parsed.text))source=[parsed];
+      if(!Array.isArray(source)||!source.length)throw new Error("找不到可匯入的世界書條目");
+      const imported=source.map(item=>{
+        if(!item||typeof item!=="object")return null;
+        return normalizeLineWorldbookEntry({
+          ...item,
+          title:item.title||item.comment||item.name,
+          keys:item.keys||item.keywords||item.primaryKeys,
+          secondaryKeys:item.secondaryKeys||item.secondary_keys||item.secondaryKeywords,
+          content:item.content||item.text||item.description,
+          alwaysOn:item.alwaysOn===true||item.constant===true,
+          priority:item.priority??item.order??50
+        });
+      }).filter(Boolean);
+      if(!imported.length)throw new Error("沒有讀取到包含名稱與內容的有效條目");
+      const next=lineWorldbookEntries.slice();
+      const signatures=new Set(next.map(item=>(item.title+"|"+item.keys.join("|")).toLocaleLowerCase()));
+      let added=0;
+      imported.forEach(item=>{
+        const signature=(item.title+"|"+item.keys.join("|")).toLocaleLowerCase();
+        if(signatures.has(signature)||next.length>=100)return;
+        let id=item.id;
+        if(next.some(existing=>existing.id===id))id="worldbook-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
+        next.push({...item,id});
+        signatures.add(signature);added++;
+      });
+      if(!added)throw new Error("沒有新增條目：可能都是重複項目，或已達 100 條上限");
+      await writeLineWorldbookEntries(next);
+      lineWorldbookEntries=next;
+      lineWorldbookFormOpen=false;lineWorldbookEditingId=null;
+      renderLine();showToast("成功匯入 "+added+" 條世界書條目 ♡");
+    }catch(error){showToast(error.message||"世界書匯入失敗")}
+  }
+  function exportLineWorldbook(){
+    const payload={format:"1128hbd-worldbook",version:1,exportedAt:new Date().toISOString(),entries:lineWorldbookEntries};
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
+    const url=URL.createObjectURL(blob);
+    const anchor=document.createElement("a");
+    anchor.href=url;anchor.download="1128hbd-worldbook-"+new Date().toISOString().slice(0,10)+".json";
+    document.body.appendChild(anchor);anchor.click();anchor.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    showToast("世界書備份已匯出");
+  }
+
   function lineStorySettingsPage(){
     const settings=normalizeLineStorySettings(lineStore.storySettings);
     const optionList=(items,selected)=>items.map(item=>'<option value="'+lineEscape(item.id)+'" '+(item.id===selected?"selected":"")+'>'+lineEscape(item.label)+'</option>').join("");
@@ -5059,7 +5411,7 @@ function lineParseTransferAmount(value){
       : "";
     const caption=character.id==="masa"?"你們是很好的朋友":"LINE 好友";
     const currentStatus=character.id==="monster"?lineMonsterCurrentStatus():null;
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero">'+avatar+avatarSettings+'<div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div>'+(character.id==="monster"?"":'<div class="line-profile-caption">'+lineEscape(caption)+'</div>')+'</div>'+(character.id==="monster"?'<button class="line-memory-open line-life-status-open" type="button" data-line-action="open-life-status"><span class="line-memory-open-icon">◷</span><span class="line-memory-open-copy"><strong>'+lineEscape(lineDisplayNameFor("monster"))+'的生活狀態</strong><small>現在：'+lineEscape(currentStatus.title)+' · '+lineEscape(currentStatus.short)+'</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open line-story-open" type="button" data-line-action="open-story-settings"><span class="line-memory-open-icon">✎</span><span class="line-memory-open-copy"><strong>角色與劇情設定</strong><small>'+lineEscape(lineStorySettingsSummary())+'</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-timeline"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同紀念日</strong><small>把重要日子和小小回憶收進時間軸 · '+lineTimelineEvents.length+' 件</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-memories"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同記憶</strong><small>妳們之間重要的事 · '+normalizeLineMemories(lineStore.memories).length+' 條</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-album"><span class="line-memory-open-icon">▧</span><span class="line-memory-open-copy"><strong>共同相簿</strong><small>一起收藏照片 · 只有妳分享後'+lineEscape(lineDisplayNameFor("monster"))+'才看得到</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-playlist"><span class="line-memory-open-icon">♫</span><span class="line-memory-open-copy"><strong>共同歌單</strong><small>一起分享喜歡的歌 · '+linePlaylistSongs.length+' 首收藏</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-call-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.79a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.89.34 1.83.58 2.79.7A2 2 0 0 1 22 16.92z"/></svg></span><span class="line-memory-open-copy"><strong>主動來電設定</strong><small>勿擾時間 · 來電頻率</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-note-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M14 3.5v4h4M8 12h8M8 16h8"/></svg></span><span class="line-memory-open-copy"><strong>每日小紙條</strong><small>偶爾分享生活 · 文字或語音</small></span><span class="line-memory-open-arrow">›</span></button>':"")+'<form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變對方的角色身份或聊天記憶。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero">'+avatar+avatarSettings+'<div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div>'+(character.id==="monster"?"":'<div class="line-profile-caption">'+lineEscape(caption)+'</div>')+'</div>'+(character.id==="monster"?'<button class="line-memory-open line-life-status-open" type="button" data-line-action="open-life-status"><span class="line-memory-open-icon">◷</span><span class="line-memory-open-copy"><strong>'+lineEscape(lineDisplayNameFor("monster"))+'的生活狀態</strong><small>現在：'+lineEscape(currentStatus.title)+' · '+lineEscape(currentStatus.short)+'</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open line-story-open" type="button" data-line-action="open-story-settings"><span class="line-memory-open-icon">✎</span><span class="line-memory-open-copy"><strong>角色與劇情設定</strong><small>'+lineEscape(lineStorySettingsSummary())+'</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-timeline"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同紀念日</strong><small>把重要日子和小小回憶收進時間軸 · '+lineTimelineEvents.length+' 件</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-memories"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同記憶</strong><small>妳們之間重要的事 · '+normalizeLineMemories(lineStore.memories).length+' 條</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-album"><span class="line-memory-open-icon">▧</span><span class="line-memory-open-copy"><strong>共同相簿</strong><small>一起收藏照片 · 只有妳分享後'+lineEscape(lineDisplayNameFor("monster"))+'才看得到</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-playlist"><span class="line-memory-open-icon">♫</span><span class="line-memory-open-copy"><strong>共同歌單</strong><small>一起分享喜歡的歌 · '+linePlaylistSongs.length+' 首收藏</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-call-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.79a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.89.34 1.83.58 2.79.7A2 2 0 0 1 22 16.92z"/></svg></span><span class="line-memory-open-copy"><strong>主動來電設定</strong><small>勿擾時間 · 來電頻率</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-note-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M14 3.5v4h4M8 12h8M8 16h8"/></svg></span><span class="line-memory-open-copy"><strong>每日小紙條</strong><small>偶爾分享生活 · 文字或語音</small></span><span class="line-memory-open-arrow">›</span></button>':"")+'<button class="line-memory-open line-worldbook-open" type="button" data-line-action="open-worldbook"><span class="line-memory-open-icon">✧</span><span class="line-memory-open-copy"><strong>世界書管理</strong><small>人物、地點、事件與世界觀 · 自動關鍵字觸發</small></span><span class="line-memory-open-arrow">›</span></button><form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變對方的角色身份或聊天記憶。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
   }
   function lineMessageTime(value){
     return new Intl.DateTimeFormat("zh-TW",{hour:"numeric",minute:"2-digit",hourCycle:"h23"}).format(new Date(value||Date.now()));
@@ -5217,6 +5569,7 @@ function linePageHtml(){
     if(lineView==="group-info")return lineGroupInfoPage();
     if(lineView==="group-member-profile")return lineGroupMemberProfilePage();
     if(lineView==="story-settings")return lineStorySettingsPage();
+    if(lineView==="worldbook")return lineWorldbookPage();
     if(lineView==="memories")return lineMemoriesPage();
     if(lineView==="timeline")return lineTimelinePage();
     if(lineView==="life-status")return lineLifeStatusPage();
@@ -5439,6 +5792,7 @@ function linePageHtml(){
     if(lineView==="group-info"){lineView=lineGroupInfoPreviousView||"group-chat";renderLine();return}
     if(lineView==="group-member-profile"){lineView=lineGroupMemberProfilePreviousView||"group-info";renderLine();return}
     if(lineView==="chat"&&linePlaylistReturnOnBack){linePlaylistReturnOnBack=false;lineView="shared-playlist";renderLine();return}
+    if(lineView==="worldbook"){lineWorldbookEditingId=null;lineWorldbookFormOpen=false;lineView=lineWorldbookPreviousView||"friend-profile";renderLine();return}
     if(lineView==="story-settings"){lineView=lineStorySettingsPreviousView||"friend-profile";renderLine();return}
     if(lineView==="memories"){lineMemoryEditingId=null;lineView=lineMemoryPreviousView||"friend-profile";renderLine();return}
     if(lineView==="timeline"){lineTimelineFormOpen=false;lineTimelineEditingId=null;lineView=lineTimelinePreviousView||"friend-profile";renderLine();return}
@@ -5513,9 +5867,9 @@ function linePageHtml(){
     if(!lineHistoryLoaded)await hydrateLineHistories();
     if(lineSending)return;
     if(!hasPlayerApiSettings()){showToast("請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key");return}
-    const requestContext=await lineApiRequestContext();
     const pending={...payload,replyTo:payload.replyTo||lineReplyTarget||null,role:"user",time:Date.now()};
     const messages=buildLineApiHistory().concat([{role:"user",content:lineApiContent(pending)}]);
+    const requestContext=await lineApiRequestContext(messages,lineActiveCharacterId);
     const hasPendingLineTransfer=lineActiveCharacterId==="monster"&&lineState.messages.some(item=>item&&item.type==="transfer"&&item.transfer&&String(item.transfer.status||"pending")==="pending");
     linePendingMessage=pending;lineSending=true;lineStickerPanelOpen=false;linePhotoPickerOpen=false;lineForceScrollBottom=true;renderLine();
     try{
@@ -5588,7 +5942,8 @@ function linePageHtml(){
     saveLineMetadata();
     renderLine();
     try{
-      const requestContext=await lineApiRequestContext();
+      const friendRequestMessages=[{role:"user",content:"妳剛剛向"+lineGroupMemberName(memberId)+"送出好友邀請。請依照目前故事設定，回覆是否接受這個好友邀請。"}];
+      const requestContext=await lineApiRequestContext(friendRequestMessages,"group");
       const response=await fetch(LINE_API_URL,{
         method:"POST",
         headers:{"Content-Type":"application/json"},
@@ -5596,7 +5951,7 @@ function linePageHtml(){
           ...requestContext,
           characterId:"group",
           friendRequest:{memberId},
-          messages:[{role:"user",content:"妳剛剛向"+lineGroupMemberName(memberId)+"送出好友邀請。請依照目前故事設定，回覆是否接受這個好友邀請。"}],
+          messages:friendRequestMessages,
           currentTime:getLineDeviceDateTime(),
           memories:lineMonsterMemoriesForPrompt(),
           storySettings:lineStorySettingsForApi(),
@@ -5670,7 +6025,6 @@ function linePageHtml(){
     }
     if(activeApp==="line"&&lineView==="group-chat")renderLine();
     try{
-      const requestContext=await lineApiRequestContext();
       const previous=lineGroupMessages.slice(0,-1).filter(message=>message.deliveryStatus!=="failed").slice(-12)
         .map(message=>(message.role==="user"?"妳":lineGroupMemberName(message.speakerId))+"："+lineGroupPromptMessageText(message).replace(/\s+/g," ").slice(0,120))
         .join("\n");
@@ -5691,7 +6045,9 @@ function linePageHtml(){
       }else if(type==="sticker"&&payload.stickerImageData){
         apiContent=[{type:"text",text:prompt},{type:"image_url",image_url:{url:payload.stickerImageData,detail:"low"}}];
       }
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,characterId:"group",messages:[{role:"user",content:apiContent}],currentTime:getLineDeviceDateTime(),memories:lineMonsterMemoriesForPrompt(),storySettings:lineStorySettingsForApi(),proactiveVoiceEligible:false})});
+      const groupApiMessages=[{role:"user",content:apiContent}];
+      const requestContext=await lineApiRequestContext(groupApiMessages,"group");
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,characterId:"group",messages:groupApiMessages,currentTime:getLineDeviceDateTime(),memories:lineMonsterMemoriesForPrompt(),storySettings:lineStorySettingsForApi(),proactiveVoiceEligible:false})});
       let data={};try{data=await response.json()}catch(_){}
       if(!response.ok)throw new Error(data.error||"群組訊息暫時沒有送達，等一下再試試看喔");
       const replies=Array.isArray(data.groupMessages)?data.groupMessages.filter(item=>item&&["monster","ashin","masa","stone","guanyou"].includes(item.speaker)&&typeof item.text==="string"&&item.text.trim()).slice(0,4):[];
@@ -5807,7 +6163,7 @@ function linePageHtml(){
     const controller=new AbortController();
     const timeoutId=setTimeout(()=>controller.abort(),timeoutMs||25000);
     try{
-      const requestPayload=url===LINE_API_URL?{...payload,...await lineApiRequestContext()}:payload;
+      const requestPayload=url===LINE_API_URL?{...payload,...await lineApiRequestContext(payload.messages,payload.characterId)}:payload;
       const response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(requestPayload),signal:controller.signal});
       let data={};try{data=await response.json()}catch(_){}
       if(!response.ok)throw new Error(data.error||fallbackMessage||"連線暫時不穩定，請再試一次");
@@ -6048,7 +6404,6 @@ function linePageHtml(){
   }
   async function sendLineDailyNote(isTest,anniversaryEvents){
     if(!hasPlayerApiSettings()){if(isTest)showToast("請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key");return}
-    const requestContext=await lineApiRequestContext();
     const isAnniversaryReminder=!isTest&&Array.isArray(anniversaryEvents)&&anniversaryEvents.length>0;
     if(lineNoteSending){showToast("怪獸正在準備另一張小紙條，等一下喔");return}
     if(lineCallActive||lineIncomingCallActive||phoneCallMode){showToast("通話結束後再收小紙條吧");return}
@@ -6081,6 +6436,7 @@ function linePageHtml(){
       ?"（今天是"+lineTimelineToday()+"，明天是"+anniversaryEvents[0].occurrenceDate+"。你和玩家目前的關係是「"+lineStoryRelationshipLabel()+"」。共同時間軸裡，明天有這些重要安排："+eventSummary+"。請依照目前關係，自然地提起明天這件事，可以有期待、關心或輕鬆的玩笑，讓她感覺是你自己記得，而不是系統通知。不要逐條照念備註，不要提到提醒功能、排程或系統。繁體中文、台灣男生自然口語，短短 1–2 句，符合溫尚翊平常的個性，不要寫動作旁白，不要一次問很多問題，只傳這一則訊息。）"
       :topicFollowUpContext+lifeShareContext+"（請以溫尚翊／怪獸本人、依照目前關係「"+lineStoryRelationshipLabel()+"」與故事設定和玩家互動的口吻，主動傳來一則很短、像平常 LINE 的訊息。若上面的【接續未完話題】判斷有合適的話題，就只自然接著那件事聊，不要同時分享無關的日常；若沒有，就分享剛結束的事情、團員間一個小插曲、正在聽的音樂、手邊正在做的小事，或只是突然想到她。這不是客服問候，也不是正式信件。不要每次都問「今天過得怎麼樣」，不要制式早安晚安，不要提到系統、排程、測試或「每日小紙條」功能。繁體中文、台灣男生自然口語，短短 1–2 句，有生活感，親近程度依照目前關係，不要動作旁白、不要一次問很多問題，也不要重複最近已經說過的內容。只傳這一則訊息。）";
     const history=buildLineApiHistory(monsterChat.messages).concat([{role:"user",content:notePrompt}]);
+    const requestContext=await lineApiRequestContext(history,"monster");
     const allowVoice=!isAnniversaryReminder&&Math.random()<0.35;
     try{
       const response=await fetch(LINE_API_URL,{
@@ -8163,6 +8519,18 @@ function mergeLineApiContent(first,next){
         if(action==="toggle-like"){toggleLineVoomLike(voomAction.dataset.postId);return}
         if(action==="retry-monster"){const post=lineVoomPosts.find(item=>item.id===voomAction.dataset.postId);if(post){post.monsterInteractionState="pending";writeLineVoomPost(post).then(()=>{renderLine();triggerMonsterVoomReaction(post)}).catch(()=>showToast("暫時無法重新送出"))}return}
       }
+      const worldbookAction=e.target.closest("[data-line-worldbook-action]");
+      if(worldbookAction){
+        const action=worldbookAction.dataset.lineWorldbookAction;
+        const id=worldbookAction.dataset.lineWorldbookId||"";
+        if(action==="add"){lineWorldbookEditingId=null;lineWorldbookFormOpen=true;renderLine();$("#lineWorldbookTitle")?.focus();return}
+        if(action==="edit"){editLineWorldbookEntry(id);return}
+        if(action==="delete"){deleteLineWorldbookEntry(id);return}
+        if(action==="toggle"){toggleLineWorldbookEntry(id,worldbookAction.checked);return}
+        if(action==="cancel"){lineWorldbookEditingId=null;lineWorldbookFormOpen=false;renderLine();return}
+        if(action==="import"){$("#lineWorldbookImportInput")?.click();return}
+        if(action==="export"){exportLineWorldbook();return}
+      }
       const storyDocDelete=e.target.closest("[data-line-doc-delete]");
       if(storyDocDelete){deleteLineStoryDocument(storyDocDelete.dataset.lineDocDelete);return}
       const timelineAction=e.target.closest("[data-line-timeline-action]");
@@ -8205,6 +8573,7 @@ function mergeLineApiContent(first,next){
         if(name==="open-friend-profile"){openLineFriendProfile();return}
         if(name==="open-memories"){openLineMemories();return}
         if(name==="open-story-settings"){openLineStorySettings();return}
+        if(name==="open-worldbook"){openLineWorldbook();return}
         if(name==="pick-story-documents"){$("#lineStoryDocumentInput")?.click();return}
         if(name==="reset-story-settings"){resetLineStorySettings();return}
         if(name==="open-timeline"){openLineTimeline();return}
@@ -8271,6 +8640,7 @@ function mergeLineApiContent(first,next){
       return;
     }
     if(e.target&&e.target.id==="lineStoryDocumentInput"){handleLineStoryDocumentFiles(e.target.files);e.target.value="";return}
+    if(e.target&&e.target.id==="lineWorldbookImportInput"){importLineWorldbookFile(e.target.files&&e.target.files[0]);e.target.value="";return}
     if(e.target&&e.target.matches("[data-line-doc-toggle]")){toggleLineStoryDocument(e.target.dataset.lineDocToggle,e.target.checked);return}
     if(e.target&&e.target.id==="photosInput"){handlePhotoFiles(e.target.files);e.target.value="";return}
     if(e.target&&e.target.id==="lineSharedAlbumInput"){handlePhotoFiles(e.target.files,"shared");e.target.value="";return}
@@ -8308,6 +8678,7 @@ function mergeLineApiContent(first,next){
     if(e.target&&e.target.id==="linePlaylistForm"){e.preventDefault();saveLinePlaylistSong();return}
     if(e.target&&e.target.id==="lineCallComposer"){e.preventDefault();sendLineCallMessage();return}
     if(e.target&&e.target.id==="lineStorySettingsForm"){e.preventDefault();saveLineStorySettings();return}
+    if(e.target&&e.target.id==="lineWorldbookForm"){e.preventDefault();saveLineWorldbookEntry();return}
     if(e.target&&e.target.id==="lineMemoryForm"){e.preventDefault();saveLineMemory();return}
     if(e.target&&e.target.id==="lineTimelineForm"){e.preventDefault();saveLineTimelineEvent();return}
     if(e.target&&e.target.id==="calendarEventForm"){e.preventDefault();saveCalendarEvent();return}
