@@ -542,15 +542,26 @@ function hasCompletedLineTransferClaim(value) {
 }
 
 function parseChineseTransferNumber(value) {
+  const raw = String(value || "").replace(/,/g, "").replace(/\s+/g, "");
   const digits = { "零":0, "〇":0, "一":1, "二":2, "兩":2, "两":2, "三":3, "四":4, "五":5, "六":6, "七":7, "八":8, "九":9 };
   const units = { "十":10, "百":100, "千":1000, "萬":10000, "万":10000 };
-  const text = String(value || "");
   let total = 0;
   let section = 0;
   let number = 0;
-  for (const char of text) {
+  for (let index = 0; index < raw.length;) {
+    if (/[0-9.]/.test(raw[index])) {
+      let end = index + 1;
+      while (end < raw.length && /[0-9.]/.test(raw[end])) end++;
+      const parsed = Number(raw.slice(index, end));
+      if (!Number.isFinite(parsed)) return 0;
+      number = parsed;
+      index = end;
+      continue;
+    }
+    const char = raw[index];
     if (Object.prototype.hasOwnProperty.call(digits, char)) {
       number = digits[char];
+      index++;
       continue;
     }
     const unit = units[char];
@@ -564,6 +575,7 @@ function parseChineseTransferNumber(value) {
       section += (number || (unit === 10 ? 1 : 0)) * unit;
       number = 0;
     }
+    index++;
   }
   const result = total + section + number;
   return Number.isSafeInteger(result) && result > 0 && result <= 999999999 ? result : 0;
@@ -571,7 +583,7 @@ function parseChineseTransferNumber(value) {
 
 function parseLineTransferAmountFromText(value) {
   const text = String(value || "");
-  const numberToken = "(?:[0-9][0-9,]{0,10}|[零〇一二兩两三四五六七八九十百千萬万]+)";
+  const numberToken = "(?:(?:[0-9][0-9,]*(?:\\.[0-9]+)?|[零〇一二兩两三四五六七八九]+)(?:[十百千萬万](?:[0-9][0-9,]*(?:\\.[0-9]+)?|[零〇一二兩两三四五六七八九]+)?)*|[十百千萬万]+)";
   const transferAction = "(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)";
   const gap = "[^0-9零〇一二兩两三四五六七八九十百千萬万]{0,12}";
   const measureGuard = "(?![筆笔次回件個个張张份項项])";
@@ -602,7 +614,7 @@ function parseLineTransferAmountFromText(value) {
 
 function parseExplicitLineTransferAmountFromText(value) {
   const text = String(value || "");
-  const numberToken = "(?:[0-9][0-9,]{0,10}|[零〇一二兩两三四五六七八九十百千萬万]+)";
+  const numberToken = "(?:(?:[0-9][0-9,]*(?:\\.[0-9]+)?|[零〇一二兩两三四五六七八九]+)(?:[十百千萬万](?:[0-9][0-9,]*(?:\\.[0-9]+)?|[零〇一二兩两三四五六七八九]+)?)*|[十百千萬万]+)";
   const measureGuard = "(?![筆笔次回件個个張张份項项])";
   const currency = "(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?";
   const transferAction = "(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)";
@@ -624,7 +636,8 @@ function parseExplicitLineTransferAmountFromText(value) {
 
 function parseStandaloneLineTransferAmount(value) {
   const text = String(value || "").trim().replace(/\s+/g, " ");
-  const match = text.match(/^(?:(?:NT\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)\s*)?([0-9][0-9,]{0,10}|[零〇一二兩两三四五六七八九十百千萬万]+)\s*(?:元|塊錢|塊|块钱|块|台幣|臺幣)?(?:\s*(?:就好|就可以|就行|可以|吧|啦|喔|好|好了))?[。！!，,]?$/i);
+  const numberToken = "(?:(?:[0-9][0-9,]*(?:\\.[0-9]+)?|[零〇一二兩两三四五六七八九]+)(?:[十百千萬万](?:[0-9][0-9,]*(?:\\.[0-9]+)?|[零〇一二兩两三四五六七八九]+)?)*|[十百千萬万]+)";
+  const match = text.match(new RegExp("^(?:(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)\\s*)?(" + numberToken + ")\\s*(?:元|塊錢|塊|块钱|块|台幣|臺幣)?(?:\\s*(?:就好|就可以|就行|可以|吧|啦|喔|好|好了))?[。！!，,]?$", "i"));
   if (!match) return 0;
   const raw = String(match[1]).replace(/,/g, "");
   const amount = /^\d+$/.test(raw) ? Number(raw) : parseChineseTransferNumber(raw);
