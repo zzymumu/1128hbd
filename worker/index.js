@@ -534,6 +534,37 @@ function parseLineTransferMarker(value) {
   return { text: cleanText, transfer };
 }
 
+function hasCompletedLineTransferClaim(value) {
+  const text = String(value || "").replace(/\s+/g, " ");
+  if (!/(?:轉帳|轉給(?:妳|你)|匯款|匯給(?:妳|你)|轉了|匯了|轉過去|匯過去)/.test(text)) return false;
+  const notCompleted = /(?:沒有|沒|尚未|還沒|不會|不想|不要|不用|要|會|想|準備|打算|等一下|待會|晚點|之後|下次|可以|能不能|如果|等我).{0,12}(?:轉帳|轉給|匯款|匯給|轉了|匯了|轉過去|匯過去)/;
+  if (notCompleted.test(text)) return false;
+  return /(?:已經|已|剛剛|剛才|剛|我.{0,10}(?:轉了|匯了|轉給(?:妳|你)|匯給(?:妳|你))|(?:轉好了|匯好了|轉過去了|匯過去了|轉給(?:妳|你)了|匯給(?:妳|你)了)|轉帳.{0,8}(?:完成|成功|好了))/.test(text);
+}
+
+async function repairMissingLineTransferMarker(apiConfig, model, messages, originalReply) {
+  const history = (Array.isArray(messages) ? messages.slice(-8) : []).map(item => {
+    const content = Array.isArray(item.content)
+      ? item.content.filter(part => part && part.type === "text").map(part => String(part.text || "")).join("\\n")
+      : typeof item.content === "string" ? item.content : "";
+    return { role: item.role === "assistant" ? "assistant" : "user", content: content.slice(-2400) };
+  }).filter(item => item.content.trim());
+  const repairMessages = [
+    {
+      role: "system",
+      content: "你是 LINE 模擬轉帳標記修復器。只修正上一則助理回覆是否正確表示轉帳，不要創作新情節。若助理明確聲稱已經把錢轉給玩家，必須在完整回覆最後另起一行加上唯一標記 [[LINE_TRANSFER:金額|備註]]。金額只能使用助理原文或近期對話中已明確出現的正整數，不可自行猜測或編造；備註可留空。若沒有明確金額，請把回覆修正為清楚表示尚未真正送出轉帳。若只是提議、打算、詢問或未來會轉帳，不要加入標記。保留原本語言、口吻和內容，只輸出完整修正版，不要解釋規則。"
+    },
+    ...history,
+    { role: "assistant", content: String(originalReply || "").slice(-5000) },
+    { role: "user", content: "請檢查上一則回覆：若已明確表示完成轉帳，補上正確標記；否則修正為不會讓玩家誤以為已經轉帳。只輸出完整修正版。" }
+  ];
+  const upstream = await requestPlayerCompletion(apiConfig, model, repairMessages, { maxTokens: 260, temperature: 0.2 });
+  if (!upstream.ok) return "";
+  const result = await upstream.json().catch(() => ({}));
+  const repaired = result?.choices?.[0]?.message?.content;
+  return typeof repaired === "string" ? repaired.trim() : "";
+}
+
 function parseGroupChatMessages(value) {
   const allowed = new Set(["monster", "ashin", "masa", "stone", "guanyou"]);
   const aliases = {
@@ -1788,14 +1819,14 @@ export default {
     const baseSystemPrompt = groupMode ? GROUP_CHAT_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "monster" ? CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "masa" ? MASA_CHARACTER_PROMPT : (INDIVIDUAL_MEMBER_PROMPTS[characterId] || INDIVIDUAL_MEMBER_PROMPTS.ashin) + makeCurrentDatePrompt(body.currentTime);
     const storySettings = sanitizeStorySettings(body.storySettings);
     const storyMode = characterId === "monster" && storySettings.outputMode === "story" && !voiceReplyRequested;
-    const lineTransferPrompt = characterId === "monster" && !storyMode && !voiceReplyRequested ? [
+    const lineTransferPrompt = characterId === "monster" && !voiceReplyRequested ? [
       "【LINE 模擬轉帳功能】",
-      "- 你可以在一對一 LINE 聊天中，依照當下對話自然地主動轉一筆模擬新台幣給玩家；這只是遊戲內的虛構互動，不涉及真實金流。",
+      "- 你可以在一對一 LINE 私訊中，依照當下對話自然地主動轉一筆模擬新台幣給玩家；一般聊天和沉浸式劇情模式都可以使用，這只是遊戲內的虛構互動，不涉及真實金流。",
       "- 不要每輪都轉帳。只在她提到餐費、車費、生活開銷、想買的東西、你想請她，或你確實想用實際行動照顧她等合理情境使用；她明確請你轉帳時，也可以依目前關係和情境決定。",
-      "- 金額要符合情境、關係和你的經濟能力，通常幾十至幾千元；較大金額要有充分理由。每次最多一筆，不要為了使用功能硬塞轉帳。",
+      "- 金額要符合情境、關係和你的經濟能力，通常幾十至幾千元；較大金額要有充分理由。每次回覆最多一筆，但這不是整個聊天室或遊戲只能轉一次；之前轉過、玩家已接收或退回，都不會停用後續轉帳。",
       "- 若你真的決定轉帳，先照平常語氣傳送自然訊息，並在整段回覆最後另起一行輸出唯一標記：[[LINE_TRANSFER:金額|備註]]。金額必須是正整數，不要加逗號、幣別或小數；備註最多 20 個中文字，例如 [[LINE_TRANSFER:500|晚餐錢]]。",
-      "- 標記由系統轉成轉帳卡片，不會顯示成文字。沒有真的轉帳就絕對不要輸出標記，也不要向玩家解釋標記或系統。",
-      "- 不要只說「我轉給妳了」卻漏掉標記；也不要在語音通話、群聊或沉浸式劇情模式使用這個功能。"
+      "- 標記由系統轉成轉帳卡片，不會顯示成文字。只要你說「已經轉了」「已轉帳」「轉給妳了」等已完成語意，就一定要附上標記；沒有標記就代表尚未完成，不可以讓玩家誤以為已經轉帳。",
+      "- 不要向玩家解釋標記或系統；不要在語音通話或群聊使用這個功能。"
     ].join("\n") : "";
     const memories = characterId === "masa" ? [] : sanitizeMemories(body.memories);
     const songRecommendationPrompt = characterId === "monster" && body.requestSongRecommendation === true
@@ -1931,8 +1962,20 @@ export default {
 
       let finalText = text.trim();
       const parsedLineTransfer = parseLineTransferMarker(finalText);
-      const lineTransfer = characterId === "monster" && !storyMode && !voiceReplyRequested ? parsedLineTransfer.transfer : null;
+      let lineTransfer = characterId === "monster" && !voiceReplyRequested ? parsedLineTransfer.transfer : null;
       finalText = parsedLineTransfer.text;
+      if (characterId === "monster" && !voiceReplyRequested && !lineTransfer && hasCompletedLineTransferClaim(finalText)) {
+        try {
+          const repairedTransferReply = await repairMissingLineTransferMarker(apiConfig, selectedModel, messages, finalText);
+          if (repairedTransferReply) {
+            const repairedTransfer = parseLineTransferMarker(repairedTransferReply);
+            finalText = repairedTransfer.text;
+            if (repairedTransfer.transfer) lineTransfer = repairedTransfer.transfer;
+          }
+        } catch {
+          // Keep the original reply if the optional transfer-marker repair is unavailable.
+        }
+      }
       const proactiveVoiceRequested = characterId === "monster" && finalText.includes("[[VOICE_MESSAGE]]");
       let topicFollowUpRequested = characterId === "monster" && finalText.includes("[[TOPIC_FOLLOWUP]]");
       finalText = finalText.replace(/\[\[VOICE_MESSAGE\]\]/g, "").replace(/\[\[TOPIC_FOLLOWUP\]\]/g, "").trim();
