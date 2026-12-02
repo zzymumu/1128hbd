@@ -2771,21 +2771,47 @@ function lineParseTransferAmount(value){
     if(!chat||!Array.isArray(chat.messages)||!chat.messages.length)return false;
     const original=chat.messages;
     const next=[];
+    const linkedTransfers=new Set();
     let recentAmount=0;
     let changed=false;
     for(let index=0;index<original.length;index++){
       const message=original[index];
       next.push(message);
+      if(message&&message.role==="user"){recentAmount=0;continue}
       if(!message||message.role!=="assistant"||message.type==="transfer"||typeof message.content!=="string")continue;
       const content=message.content;
       const explicitAmount=lineParseTransferAmount(content);
       if(explicitAmount)recentAmount=explicitAmount;
       if(!lineTransferClaimText(content))continue;
       const sourceTime=Number(message.time)||0;
-      const alreadyExists=original.some(item=>item&&item.type==="transfer"&&item.transfer&&(
-        Number(item.transfer.sourceMessageTime)===sourceTime&&sourceTime>0
-      ));
-      if(alreadyExists||original[index+1]?.type==="transfer")continue;
+      let linkedTransfer=null;
+      if(sourceTime>0){
+        linkedTransfer=original.find(item=>item&&item.type==="transfer"&&item.transfer&&Number(item.transfer.sourceMessageTime)===sourceTime)||null;
+      }
+      if(!linkedTransfer){
+        for(let lookahead=index+1;lookahead<original.length&&lookahead<=index+12;lookahead++){
+          const candidate=original[lookahead];
+          if(candidate&&candidate.role==="user")break;
+          if(candidate&&candidate.type==="transfer"&&candidate.transfer&&!linkedTransfers.has(candidate)){
+            linkedTransfer=candidate;
+            break;
+          }
+        }
+      }
+      if(linkedTransfer){
+        if(linkedTransfers.has(linkedTransfer))continue;
+        linkedTransfers.add(linkedTransfer);
+        const existing=linkedTransfer.transfer;
+        const correctedAmount=explicitAmount||recentAmount;
+        const status=String(existing.status||"pending");
+        if(status==="pending"&&Number.isSafeInteger(correctedAmount)&&correctedAmount>0&&Number(existing.amount)!==correctedAmount){
+          existing.amount=correctedAmount;
+          const fromName=lineDisplayNameFor(existing.fromCharacterId||"monster");
+          linkedTransfer.content=fromName+"轉給妳 NT$"+lineFormatTWD(correctedAmount)+(existing.note?"（"+String(existing.note).slice(0,80)+"）":"");
+          changed=true;
+        }
+        continue;
+      }
       const amount=explicitAmount||recentAmount||520;
       const id="line-transfer-backfill-"+(sourceTime||index)+"-"+index;
       const transfer={
@@ -2804,7 +2830,6 @@ function lineParseTransferAmount(value){
     if(changed)chat.messages=next;
     return changed;
   }
-
   function lineTransferCardHtml(message){
     const transfer=message&&message.transfer&&typeof message.transfer==="object"?message.transfer:{};
     const id=String(transfer.id||"");
