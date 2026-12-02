@@ -536,11 +536,39 @@ function parseLineTransferMarker(value) {
 
 function hasCompletedLineTransferClaim(value) {
   const text = String(value || "").replace(/\s+/g, " ");
-  const transferVerb = /(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|轉了|匯了|轉好|匯好|打款|打過去)/;
+  const transferVerb = /(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|轉了|匯了|轉好|匯好|打款|打過去|轉一筆|匯一筆)/;
   if (!transferVerb.test(text)) return false;
-  const futureOrNegative = /(?:沒有|沒|尚未|還沒|不會|不想|不要|不用|打算|準備|想|會|等一下|等下|待會|晚點|之後|下次|可以|能不能|如果|等我|要不要).{0,14}(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|轉了|匯了|轉好|匯好|打款|打過去)/;
+  const futureOrNegative = /(?:沒有|沒|尚未|還沒|不會|不想|不要|不用|打算|準備|想|會|等一下|等下|待會|晚點|之後|下次|可以|能不能|如果|等我|要不要).{0,14}(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|轉了|匯了|轉好|匯好|打款|打過去|轉一筆|匯一筆)/;
   if (futureOrNegative.test(text)) return false;
-  return /(?:已經|已|剛剛|剛才|剛|完成|成功|好了|過去了|給妳了|給你了|轉給妳|轉給你|匯給妳|匯給你|我.{0,12}(?:轉|匯|打款).{0,12}(?:了|囉|啦|好|過去|完成|成功)?)/.test(text);
+  return /(?:轉了\s*轉了|匯了\s*匯了|又\s*轉(?:了)?一筆|再\s*轉(?:了)?一筆|轉(?:了)?一筆|匯(?:了)?一筆|已經|已|剛剛|剛才|剛|完成|成功|好了|過去了|給妳了|給你了|轉給妳|轉給你|匯給妳|匯給你|我.{0,12}(?:轉|匯|打款).{0,12}(?:了|囉|啦|好|過去|完成|成功)?)/.test(text);
+}
+
+function parseChineseTransferNumber(value) {
+  const digits = { "零":0, "〇":0, "一":1, "二":2, "兩":2, "三":3, "四":4, "五":5, "六":6, "七":7, "八":8, "九":9 };
+  const units = { "十":10, "百":100, "千":1000, "萬":10000 };
+  const text = String(value || "");
+  let total = 0;
+  let section = 0;
+  let number = 0;
+  for (const char of text) {
+    if (Object.prototype.hasOwnProperty.call(digits, char)) {
+      number = digits[char];
+      continue;
+    }
+    const unit = units[char];
+    if (!unit) return 0;
+    if (unit === 10000) {
+      section += number;
+      total += (section || 1) * unit;
+      section = 0;
+      number = 0;
+    } else {
+      section += (number || (unit === 10 ? 1 : 0)) * unit;
+      number = 0;
+    }
+  }
+  const result = total + section + number;
+  return Number.isSafeInteger(result) && result > 0 && result <= 999999999 ? result : 0;
 }
 
 function parseLineTransferAmountFromText(value) {
@@ -549,12 +577,15 @@ function parseLineTransferAmountFromText(value) {
     /(?:NT\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)\s*([0-9][0-9,]{0,10})/i,
     /([0-9][0-9,]{0,10})\s*(?:元|塊錢|塊)/,
     /(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|轉了|匯了|打款|打過去)[^0-9]{0,14}([0-9][0-9,]{0,10})/,
-    /([0-9][0-9,]{0,10})[^0-9]{0,14}(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|打款)/
+    /([0-9][0-9,]{0,10})[^0-9]{0,14}(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|打款)/,
+    /(?:再|多給|多轉|再給|再轉|轉|匯|給妳|給你|加)\s*([零〇一二兩三四五六七八九十百千萬]+)\s*(?:元|塊錢|塊)?/,
+    /([零〇一二兩三四五六七八九十百千萬]+)\s*(?:元|塊錢|塊)/
   ];
   for (const pattern of patterns) {
     const match = text.match(pattern);
     if (!match) continue;
-    const amount = Number(String(match[1]).replace(/,/g, ""));
+    const rawAmount = String(match[1]).replace(/,/g, "");
+    const amount = /^\d+$/.test(rawAmount) ? Number(rawAmount) : parseChineseTransferNumber(rawAmount);
     if (Number.isSafeInteger(amount) && amount > 0 && amount <= 999999999) return amount;
   }
   return 0;
@@ -563,15 +594,17 @@ function parseLineTransferAmountFromText(value) {
 function inferLineTransferAmount(replyText, messages) {
   const fromReply = parseLineTransferAmountFromText(replyText);
   if (fromReply) return fromReply;
-  const history = Array.isArray(messages) ? messages.slice(-8).reverse() : [];
+  const history = Array.isArray(messages) ? messages.slice(-16).reverse() : [];
   for (const item of history) {
-    if (!item || item.role !== "user") continue;
+    if (!item || !["user", "assistant"].includes(item.role)) continue;
     const content = Array.isArray(item.content)
       ? item.content.filter(part => part && part.type === "text").map(part => String(part.text || "")).join("\n")
       : typeof item.content === "string" ? item.content : "";
-    if (!/(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|轉錢|匯錢|錢給我)/.test(content)) continue;
+    if (!content) continue;
     const amount = parseLineTransferAmountFromText(content);
-    if (amount) return amount;
+    if (!amount) continue;
+    const transferContext = /(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|轉錢|匯錢|錢給我|再來一點|再多一點|多給|再給|再轉|又轉|一筆|買包|買衣服)/.test(content);
+    if (transferContext) return amount;
   }
   // This is a fictional in-game transfer. If the character claims it is complete
   // but omitted the amount and marker, use a modest default so the promised card
