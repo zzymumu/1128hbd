@@ -1861,7 +1861,8 @@ export default {
 
     try {
       const deepSeekController = new AbortController();
-      const deepSeekTimeoutId = setTimeout(() => deepSeekController.abort(), 20000);
+      const deepSeekTimeoutMs = hasImages ? 45000 : 20000;
+      const deepSeekTimeoutId = setTimeout(() => deepSeekController.abort(), deepSeekTimeoutMs);
       let upstream, result;
       try {
         upstream = await requestPlayerCompletion(apiConfig, selectedModel, [
