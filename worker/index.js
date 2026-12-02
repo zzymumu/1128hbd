@@ -544,8 +544,8 @@ function hasCompletedLineTransferClaim(value) {
 }
 
 function parseChineseTransferNumber(value) {
-  const digits = { "零":0, "〇":0, "一":1, "二":2, "兩":2, "三":3, "四":4, "五":5, "六":6, "七":7, "八":8, "九":9 };
-  const units = { "十":10, "百":100, "千":1000, "萬":10000 };
+  const digits = { "零":0, "〇":0, "一":1, "二":2, "兩":2, "两":2, "三":3, "四":4, "五":5, "六":6, "七":7, "八":8, "九":9 };
+  const units = { "十":10, "百":100, "千":1000, "萬":10000, "万":10000 };
   const text = String(value || "");
   let total = 0;
   let section = 0;
@@ -573,9 +573,9 @@ function parseChineseTransferNumber(value) {
 
 function parseLineTransferAmountFromText(value) {
   const text = String(value || "");
-  const numberToken = "(?:[0-9][0-9,]{0,10}|[零〇一二兩三四五六七八九十百千萬]+)";
+  const numberToken = "(?:[0-9][0-9,]{0,10}|[零〇一二兩两三四五六七八九十百千萬万]+)";
   const transferAction = "(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)";
-  const gap = "[^0-9零〇一二兩三四五六七八九十百千萬]{0,12}";
+  const gap = "[^0-9零〇一二兩两三四五六七八九十百千萬万]{0,12}";
   const patterns = [
     new RegExp(transferAction + gap + "(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\s*(" + numberToken + ")(?!筆)\\s*(?:元|塊錢|塊)?", "gi"),
     new RegExp("(?:轉|匯)(?:了)?一筆" + gap + "(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\s*(" + numberToken + ")\\s*(?:元|塊錢|塊)?", "gi"),
@@ -603,22 +603,55 @@ function parseLineTransferAmountFromText(value) {
 
 function parseExplicitLineTransferAmountFromText(value) {
   const text = String(value || "");
-  const numberToken = "(?:[0-9][0-9,]{0,10}|[零〇一二兩三四五六七八九十百千萬]+)";
+  const numberToken = "(?:[0-9][0-9,]{0,10}|[零〇一二兩两三四五六七八九十百千萬万]+)";
   const currency = "(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?";
   const direct = new RegExp("(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)\\s*" + currency + "\\s*(" + numberToken + ")", "gi");
-  const reverse = new RegExp("(^|[^0-9零〇一二兩三四五六七八九十百千萬])(" + numberToken + ")\\s*(?:元|塊錢|塊)?\\s*(?:已經|已|剛剛|剛才|剛)?\\s*(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)", "gi");
+  const reverse = new RegExp("(^|[^0-9零〇一二兩两三四五六七八九十百千萬万])(" + numberToken + ")\\s*(?:元|塊錢|塊)?\\s*(?:已經|已|剛剛|剛才|剛)?\\s*(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)", "gi");
   const candidates = [];
   for (const match of text.matchAll(direct)) candidates.push(match[1]);
   for (const match of text.matchAll(reverse)) candidates.push(match[2]);
   for (const raw of candidates) {
     const normalized = String(raw).replace(/,/g, "");
-    const amount = /^\\d+$/.test(normalized) ? Number(normalized) : parseChineseTransferNumber(normalized);
+    const amount = /^\d+$/.test(normalized) ? Number(normalized) : parseChineseTransferNumber(normalized);
     if (Number.isSafeInteger(amount) && amount > 0 && amount <= 999999999) return amount;
   }
   return 0;
 }
 
+function parseStandaloneLineTransferAmount(value) {
+  const text = String(value || "").trim().replace(/\s+/g, " ");
+  const match = text.match(/^(?:(?:NT\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)\s*)?([0-9][0-9,]{0,10}|[零〇一二兩两三四五六七八九十百千萬万]+)\s*(?:元|塊錢|塊|块钱|块|台幣|臺幣)?(?:\s*(?:就好|就可以|就行|可以|吧|啦|喔|好|好了))?[。！!，,]?$/i);
+  if (!match) return 0;
+  const raw = String(match[1]).replace(/,/g, "");
+  const amount = /^\d+$/.test(raw) ? Number(raw) : parseChineseTransferNumber(raw);
+  return Number.isSafeInteger(amount) && amount > 0 && amount <= 999999999 ? amount : 0;
+}
+
+function inferRequestedLineTransferAmount(messages) {
+  const list = Array.isArray(messages) ? messages : [];
+  let latestUserIndex = -1;
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (list[i] && list[i].role === "user") { latestUserIndex = i; break; }
+  }
+  if (latestUserIndex < 0) return 0;
+  const contentOf = item => Array.isArray(item?.content)
+    ? item.content.filter(part => part && part.type === "text").map(part => String(part.text || "")).join("\n")
+    : typeof item?.content === "string" ? item.content : "";
+  const latestUserText = contentOf(list[latestUserIndex]);
+  const directAmount = parseExplicitLineTransferAmountFromText(latestUserText);
+  if (directAmount) return directAmount;
+  for (let i = latestUserIndex - 1; i >= Math.max(0, latestUserIndex - 8); i--) {
+    const item = list[i];
+    if (!item || item.role !== "assistant") continue;
+    if (!/(?:要多少|多少(?:錢|钱)|說個數字|说个数字|講個數字|讲个数字|告訴我.*(?:金額|數字)|告诉我.*(?:金额|数字))/.test(contentOf(item))) continue;
+    return parseStandaloneLineTransferAmount(latestUserText);
+  }
+  return 0;
+}
+
 function inferLineTransferAmount(replyText, messages) {
+  const requestedAmount = inferRequestedLineTransferAmount(messages);
+  if (requestedAmount) return requestedAmount;
   const fromReply = parseExplicitLineTransferAmountFromText(replyText) || parseLineTransferAmountFromText(replyText);
   if (fromReply) return fromReply;
   const history = Array.isArray(messages) ? messages.slice(-16).reverse() : [];
@@ -1900,6 +1933,7 @@ export default {
     const characterId = groupMode ? "group" : ["monster", "ashin", "masa", "stone", "guanyou"].includes(requestedCharacterId) ? requestedCharacterId : "monster";
     const characterDisplayName = ({ monster:"溫尚翊", ashin:"阿信", masa:"瑪莎", stone:"石頭", guanyou:"冠佑" })[characterId] || "對方";
     const latestText = latestUserText(body.messages);
+    const requestedLineTransferAmount = characterId === "monster" ? inferRequestedLineTransferAmount(body.messages) : 0;
     const explicitVoiceRequest = characterId === "monster" && isExplicitVoiceRequest(latestText);
     const voiceReplyMode = characterId === "monster" && body.voiceReplyMode === true;
     const voiceReplyRequested = explicitVoiceRequest || voiceReplyMode;
@@ -1912,12 +1946,17 @@ export default {
       "【LINE 模擬轉帳功能】",
       "- 你可以在一對一 LINE 私訊中，依照當下對話自然地主動轉一筆模擬新台幣給玩家；一般聊天和沉浸式劇情模式都可以使用，這只是遊戲內的虛構互動，不涉及真實金流。",
       "- 不要每輪都轉帳。只在她提到餐費、車費、生活開銷、想買的東西、你想請她，或你確實想用實際行動照顧她等合理情境使用；她明確請你轉帳時，也可以依目前關係和情境決定。",
-      "- 金額要符合情境、關係和你的經濟能力，通常幾十至幾千元；較大金額要有充分理由。每次回覆最多一筆，但這不是整個聊天室或遊戲只能轉一次；之前轉過、玩家已接收或退回，都不會停用後續轉帳。",
+      "- 金額要符合情境、關係和你的經濟能力，通常幾十至幾千元；較大金額要有充分理由。若玩家明確指定金額，或回答你剛問的「要多少」，必須照她指定的完整金額，不可自行縮小、改成 1 元或用玩笑數字取代。只有玩家明確要求 1 元時才可轉 1 元。每次回覆最多一筆，但這不是整個聊天室或遊戲只能轉一次；之前轉過、玩家已接收或退回，都不會停用後續轉帳。",
       "- 若你真的決定轉帳，先照平常語氣傳送自然訊息，並在整段回覆最後另起一行輸出唯一標記：[[LINE_TRANSFER:金額|備註]]。金額必須是正整數，不要加逗號、幣別或小數；備註最多 20 個中文字，例如 [[LINE_TRANSFER:500|晚餐錢]]。",
       "- 標記由系統轉成轉帳卡片，不會顯示成文字。只要你說「已經轉了」「已轉帳」「轉給妳了」等已完成語意，就一定要附上標記；沒有標記就代表尚未完成，不可以讓玩家誤以為已經轉帳。",
       "- 標記中的金額必須和訊息裡實際轉帳操作的金額完全一致；不要把「再一塊我摔手機」等玩笑、威脅或其他無關數字當成轉帳金額。",
       "- 聊天歷史中的既有轉帳卡片描述只是系統背景，不是要傳給玩家的訊息；不要照抄或另發「你曾傳給她一筆 NT$... 的模擬轉帳」等內部摘要，轉帳卡片已負責呈現狀態。",
       "- 不要向玩家解釋標記或系統；不要在語音通話或群聊使用這個功能。"
+    ].join("\n") : "";
+    const lineTransferRequestPrompt = requestedLineTransferAmount > 0 ? [
+      "【本輪轉帳金額鎖定】",
+      "玩家本輪指定的轉帳金額是 NT$ " + requestedLineTransferAmount + "。如果你本輪決定完成轉帳，卡片標記必須使用這個完整金額，不得改成 1 元或其他玩笑數字。",
+      "只把玩家明確指定的金額當成轉帳金額；其他玩笑、比喻或無關數字都不能覆蓋它。"
     ].join("\n") : "";
     const memories = characterId === "masa" ? [] : sanitizeMemories(body.memories);
     const songRecommendationPrompt = characterId === "monster" && body.requestSongRecommendation === true
@@ -1944,7 +1983,7 @@ export default {
     const groupSharedContextPrompt = groupMode ? "" : buildGroupChatContextPrompt(body.groupContext);
     const systemPrompt = (groupMode
       ? baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories) + (groupFriendRequestPrompt ? "\n\n" + groupFriendRequestPrompt : "")
-      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + (lineTransferPrompt ? "\n\n" + lineTransferPrompt : "") + uploadedDocumentsPrompt + groupSharedContextPrompt + TAIWAN_LANGUAGE_RULE;
+      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + (lineTransferPrompt ? "\n\n" + lineTransferPrompt : "") + (lineTransferRequestPrompt ? "\n\n" + lineTransferRequestPrompt : "") + uploadedDocumentsPrompt + groupSharedContextPrompt + TAIWAN_LANGUAGE_RULE;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 100) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
@@ -2058,16 +2097,19 @@ export default {
       let lineTransfer = characterId === "monster" && !voiceReplyRequested ? parsedLineTransfer.transfer : null;
       if (lineTransfer) {
         const spokenAmount = parseExplicitLineTransferAmountFromText(finalText) || parseLineTransferAmountFromText(finalText);
-        if (spokenAmount && spokenAmount !== lineTransfer.amount) {
-          lineTransfer = { ...lineTransfer, amount: spokenAmount };
+        const authoritativeAmount = requestedLineTransferAmount || spokenAmount;
+        if (authoritativeAmount && authoritativeAmount !== lineTransfer.amount) {
+          lineTransfer = { ...lineTransfer, amount: authoritativeAmount };
         }
       }
       if (characterId === "monster" && !voiceReplyRequested && !lineTransfer && hasCompletedLineTransferClaim(finalText)) {
-        lineTransfer = { amount: inferLineTransferAmount(finalText, messages), note: "" };
+        lineTransfer = { amount: requestedLineTransferAmount || inferLineTransferAmount(finalText, messages), note: "" };
       }
       const proactiveVoiceRequested = characterId === "monster" && finalText.includes("[[VOICE_MESSAGE]]");
       let topicFollowUpRequested = characterId === "monster" && finalText.includes("[[TOPIC_FOLLOWUP]]");
       finalText = finalText.replace(/\[\[VOICE_MESSAGE\]\]/g, "").replace(/\[\[TOPIC_FOLLOWUP\]\]/g, "").trim();
+      const leakedTransferContext = /(?:【系統背景資料|【系统背景资料|你之前發出的 LINE 轉帳卡片金額|玩家已看得到對應卡片)/.test(finalText);
+      if (leakedTransferContext) finalText = "欸，剛剛那句訊息有點亂掉了，妳剛剛說到哪裡？";
       const leakedVoiceContext = /(?:她傳來一則語音訊息|語音逐字稿|請依照逐字稿自然回應|不要假裝聽到逐字稿以外的內容|你先前傳給她的語音內容|妳先前傳給她的語音內容|她先前傳給你的語音內容|你先前有一則語音訊息因系統錯誤)/.test(finalText);
       if (voiceReplyMode && leakedVoiceContext) {
         // Never expose internal history wrappers or prompt scaffolding as a spoken reply.
