@@ -2795,10 +2795,12 @@ function lineParseTransferAmount(value){
     const start=Math.max(0,Number(beforeIndex||0)-16);
     const history=source.slice(start,Math.max(start,Number(beforeIndex||0)));
     const contentOf=item=>Array.isArray(item?.content)?item.content.filter(part=>part&&part.type==="text").map(part=>String(part.text||"")).join("\n"):String(item?.content||"");
+    let latestUser=null;
     for(let i=history.length-1;i>=0;i--){
-      const item=history[i];
-      if(!item||item.role!=="user")continue;
-      const direct=lineParseExplicitTransferAmount(contentOf(item));
+      if(history[i]&&history[i].role==="user"){latestUser=history[i];break}
+    }
+    if(latestUser){
+      const direct=lineParseExplicitTransferAmount(contentOf(latestUser));
       if(direct)return direct;
     }
     for(let i=history.length-1;i>=0;i--){
@@ -2827,11 +2829,13 @@ function lineParseTransferAmount(value){
       const message=original[index];
       if(message&&message.type==="transfer"&&message.transfer){
         const requestedAmount=lineRequestedTransferAmountFromHistory(original,index);
+        const currentAmount=Number(message.transfer.amount);
+        const correctedAmount=requestedAmount||(currentAmount===1?520:0);
         const status=String(message.transfer.status||"pending");
-        if(status==="pending"&&Number.isSafeInteger(requestedAmount)&&requestedAmount>0&&Number(message.transfer.amount)!==requestedAmount){
-          message.transfer.amount=requestedAmount;
+        if(status==="pending"&&Number.isSafeInteger(correctedAmount)&&correctedAmount>0&&currentAmount!==correctedAmount){
+          message.transfer.amount=correctedAmount;
           const fromName=lineDisplayNameFor(message.transfer.fromCharacterId||"monster");
-          message.content=fromName+"轉給妳 NT$"+lineFormatTWD(requestedAmount)+(message.transfer.note?"（"+String(message.transfer.note).slice(0,80)+"）":"");
+          message.content=fromName+"轉給妳 NT$"+lineFormatTWD(correctedAmount)+(message.transfer.note?"（"+String(message.transfer.note).slice(0,80)+"）":"");
           changed=true;
         }
         next.push(message);
