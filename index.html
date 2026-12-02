@@ -1733,6 +1733,15 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
     {id:"monster",name:"溫尚翊",nickname:"怪獸",avatar:LINE_AVATAR_URL,initial:"怪",color:"#d9c3aa"},
     {id:"masa",name:"瑪莎",nickname:"瑪莎",avatar:"/1128hbd/assets/avatars/masa.png.jpg",initial:"莎",color:"#d9d4b5"}
   ];
+  const LINE_GROUP_ID="mayday-group";
+  const LINE_GROUP_STORAGE_KEY="1128hbd_line_group_v1";
+  const LINE_GROUP_MEMBERS=[
+    {id:"monster",name:"溫尚翊",nickname:"怪獸",avatar:LINE_AVATAR_URL,initial:"怪",color:"#d9c3aa"},
+    {id:"ashin",name:"陳信宏",nickname:"阿信",avatar:"/1128hbd/assets/avatars/ashin.jpg",initial:"信",color:"#d9c8bd"},
+    {id:"masa",name:"蔡昇晏",nickname:"瑪莎",avatar:"/1128hbd/assets/avatars/masa.png.jpg",initial:"莎",color:"#d9d4b5"},
+    {id:"stone",name:"石錦航",nickname:"石頭",avatar:"/1128hbd/assets/avatars/stone.jpg",initial:"石",color:"#c8d6d1"},
+    {id:"guanyou",name:"劉冠佑",nickname:"冠佑",avatar:"/1128hbd/assets/avatars/guanyou.jpg",initial:"佑",color:"#c9d2e2"}
+  ];
   const LINE_MEMORY_CATEGORIES=[{id:"profile",label:"個人資訊"},{id:"relationship",label:"戀愛關係"},{id:"preference",label:"喜好與習慣"},{id:"shared",label:"共同經歷"}];
   const LINE_STORY_RELATIONSHIPS=[
     {id:"strangers",label:"陌生人"},{id:"acquaintances",label:"認識但不熟"},{id:"friends",label:"普通朋友"},
@@ -1873,6 +1882,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
   let lineIncomingCallActive=false,lineIncomingCallTimer=null,lineIncomingCallRingTimer=null,lineIncomingCallTestMode=false;
   let lineNoteTimer=null,lineNoteSending=false,lineNoteSettingsPreviousView="friend-profile";
   let lineActiveCharacterId="monster",lineHistoryDbPromise=null,lineHistoryLoaded=false,lineHistoryLoading=null,lineHistoryFallback=false,lineScrollPositions={},lineForceScrollBottom=false;
+  let lineGroupMessages=[],lineGroupSending=false,lineGroupScrollTop=0;
   let lineMemoryPreviousView="friend-profile",lineMemoryEditingId=null,lineCallSettingsPreviousView="friend-profile",lineLifeStatusPreviousView="friend-profile",lineStorySettingsPreviousView="friend-profile";
   const LINE_VOOM_DB_NAME="1128hbd-line-voom";
   let lineVoomDbPromise=null,lineVoomLoaded=false,lineVoomLoading=null,lineVoomPosts=[];
@@ -1914,6 +1924,23 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       })
       .flatMap(message=>message.role==="assistant"&&message.type!=="voice"&&message.type!=="music"?splitAssistantReply(message.content).map(content=>({...message,content})): [{...message}]);
   }
+
+  function normalizeLineGroupMessages(raw){
+    const allowed=new Set(LINE_GROUP_MEMBERS.map(member=>member.id));
+    return (Array.isArray(raw)?raw:[]).filter(item=>item&&typeof item==="object"&&["user","assistant"].includes(item.role)&&typeof item.content==="string")
+      .slice(-500).map((item,index)=>{
+        const role=item.role==="user"?"user":"assistant";
+        const speakerId=role==="user"?"user":allowed.has(item.speakerId)?item.speakerId:"monster";
+        const content=String(item.content||"").trim().slice(0,1200);
+        return {
+          id:typeof item.id==="string"?item.id:"group-"+index+"-"+String(item.time||Date.now()),
+          role,speakerId,content,
+          time:Number.isFinite(Number(item.time))?Number(item.time):Date.now(),
+          deliveryStatus:["pending","sent","failed"].includes(item.deliveryStatus)?item.deliveryStatus:"sent"
+        };
+      }).filter(item=>item.content);
+  }
+
   function safeReadLineStorage(key){
     try{return JSON.parse(localStorage.getItem(key)||"{}")}catch(_){return {}}
   }
@@ -2323,6 +2350,24 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
       }catch(error){reject(error)}
     });
   }
+
+  async function saveLineGroupHistory(){
+    lineGroupMessages=normalizeLineGroupMessages(lineGroupMessages);
+    if(lineHistoryFallback){
+      try{localStorage.setItem(LINE_GROUP_STORAGE_KEY,JSON.stringify({messages:lineGroupMessages}));return true}
+      catch(error){showToast("群組聊天記錄儲存空間不足");return false}
+    }
+    try{
+      await writeLineHistory(LINE_GROUP_ID,lineGroupMessages);
+      try{localStorage.removeItem(LINE_GROUP_STORAGE_KEY)}catch(_){}
+      return true;
+    }catch(error){
+      lineHistoryFallback=true;
+      try{localStorage.setItem(LINE_GROUP_STORAGE_KEY,JSON.stringify({messages:lineGroupMessages}));return true}
+      catch(_){showToast("群組聊天記錄儲存失敗，請確認瀏覽器儲存空間");return false}
+    }
+  }
+
   function saveLineMetadata(){
     const chats={};
     LINE_CHARACTERS.forEach(character=>{
@@ -2417,6 +2462,15 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
             await writeLineHistory(character.id,normalized);
           }
         }
+        const storedGroup=await readLineHistory(LINE_GROUP_ID);
+        const legacyGroup=safeReadLineStorage(LINE_GROUP_STORAGE_KEY);
+        if(storedGroup&&Array.isArray(storedGroup.messages)){
+          lineGroupMessages=normalizeLineGroupMessages(storedGroup.messages);
+          if(JSON.stringify(lineGroupMessages)!==JSON.stringify(storedGroup.messages))await writeLineHistory(LINE_GROUP_ID,lineGroupMessages);
+        }else if(Array.isArray(legacyGroup.messages)&&legacyGroup.messages.length){
+          lineGroupMessages=normalizeLineGroupMessages(legacyGroup.messages);
+          await writeLineHistory(LINE_GROUP_ID,lineGroupMessages);
+        }
         lineHistoryLoaded=true;
         saveLineMetadata();
         scheduleLineIncomingCall();
@@ -2425,6 +2479,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
         try{localStorage.removeItem(LINE_LEGACY_STORAGE_KEY)}catch(_){}
       }catch(error){
         lineHistoryFallback=true;
+        lineGroupMessages=normalizeLineGroupMessages(safeReadLineStorage(LINE_GROUP_STORAGE_KEY).messages);
         lineHistoryLoaded=true;
         saveLineMetadata();
         showToast("聊天記錄儲存空間暫時無法開啟，請先不要清除網站資料");
