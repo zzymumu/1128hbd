@@ -1555,6 +1555,38 @@ async function handleSocialRequest(request, env, url, origin) {
       return reply({ ok: true, title }, 200, origin);
     }
 
+    if (method === "POST" && path === "/social/groups/add") {
+      const conversationId = socialCleanText(body.conversationId, 80);
+      const memberIds = Array.from(new Set((Array.isArray(body.memberIds) ? body.memberIds : [])
+        .filter(id => typeof id === "string" && id !== playerId))).slice(0, 50);
+      if (!memberIds.length) return reply({ error: "請先選擇要加入群組的 LINE 好友。" }, 400, origin);
+      const group = await db.prepare(
+        "SELECT c.type, cm.player_id FROM conversations c JOIN conversation_members cm ON cm.conversation_id = c.id " +
+        "WHERE c.id = ? AND cm.player_id = ? AND cm.left_at IS NULL LIMIT 1"
+      ).bind(conversationId, playerId).first();
+      if (!group || group.type !== "group") return reply({ error: "找不到群組，或你已經不在群組裡。" }, 404, origin);
+      for (const friendId of memberIds) {
+        const pair = socialFriendPair(playerId, friendId);
+        const friendship = await db.prepare(
+          "SELECT 1 AS yes FROM friendships WHERE player_low = ? AND player_high = ?"
+        ).bind(pair[0], pair[1]).first();
+        if (!friendship) return reply({ error: "只能邀請已經互相成為 LINE 好友的玩家。" }, 403, origin);
+      }
+      const activeRows = await db.prepare(
+        "SELECT player_id FROM conversation_members WHERE conversation_id = ? AND left_at IS NULL"
+      ).bind(conversationId).all();
+      const activeIds = new Set((activeRows.results || []).map(row => row.player_id));
+      const toAdd = memberIds.filter(id => !activeIds.has(id));
+      if (!toAdd.length) return reply({ ok: true, added: 0, alreadyMember: memberIds.length }, 200, origin);
+      const statements = toAdd.map(friendId => db.prepare(
+        "INSERT INTO conversation_members (conversation_id, player_id, role, joined_at, last_read_at) VALUES (?, ?, 'member', ?, ?) " +
+        "ON CONFLICT(conversation_id, player_id) DO UPDATE SET role = 'member', joined_at = excluded.joined_at, last_read_at = excluded.last_read_at, left_at = NULL"
+      ).bind(conversationId, friendId, now, now));
+      statements.push(db.prepare("UPDATE conversations SET updated_at = ? WHERE id = ?").bind(now, conversationId));
+      await db.batch(statements);
+      return reply({ ok: true, added: toAdd.length, alreadyMember: memberIds.length - toAdd.length }, 200, origin);
+    }
+
     if (method === "POST" && path === "/social/groups/remove") {
       const conversationId = socialCleanText(body.conversationId, 80);
       const targetId = socialCleanText(body.memberId, 80);
