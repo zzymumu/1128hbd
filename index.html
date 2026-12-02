@@ -5562,7 +5562,7 @@ function linePageHtml(){
     return String(message.content||"");
   }
   function buildLineGroupSharedContext(){
-    const source=lineGroupMessages.filter(message=>message&&message.deliveryStatus!=="failed"&&message.deliveryStatus!=="pending"&&message.deliveryStatus!=="sending").slice(-48);
+    const source=lineGroupMessages.filter(message=>message&&message.deliveryStatus!=="failed"&&message.deliveryStatus!=="pending"&&message.deliveryStatus!=="sending");
     const lines=source.map(message=>{
       const speaker=message.role==="user"?"妳":lineGroupMemberDisplayName(message.speakerId);
       const content=lineGroupPromptMessageText(message).replace(/\s+/g," ").trim().slice(0,240);
