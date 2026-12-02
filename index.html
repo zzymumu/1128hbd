@@ -3000,7 +3000,7 @@ button.line-group-member-row{cursor:pointer}
       if(!response.ok)throw new Error(data.error||"帳號恢復失敗");
       lineSocialSaveProfile(data.profile,data.token);
       await lineSocialRefresh();
-      lineView="social-friends";renderLine();showToast("已登入原本的玩家 LINE 帳號");
+      lineView="tabs";activeLineTab="home";renderLine();showToast("已登入原本的玩家 LINE 帳號");
     }catch(error){showToast(error.message||"帳號恢復失敗")}
   }
   function lineSocialNotify(title,body,tag){
@@ -3123,6 +3123,7 @@ button.line-group-member-row{cursor:pointer}
     renderLine();
   }
   async function lineSocialOpenAddFriend(){
+    lineSocialCurrentViewReturn=lineView==="social-friends"?"social-friends":"tabs";
     lineSocialAddMenuOpen=false;
     if(!await lineSocialCheckStorage()){showToast("玩家社交資料庫正在初始化，完成後就能使用好友功能");return}
     if(!lineSocialSession?.token){lineView="social-account";renderLine();return}
@@ -3140,7 +3141,7 @@ button.line-group-member-row{cursor:pointer}
     if(!lineSocialAddMenuOpen)return "";
     const count=lineSocialIncoming.length;
     return '<div class="line-social-add-menu-backdrop"><div class="line-social-add-menu" role="dialog" aria-label="新增好友">'+
-      '<div class="line-social-add-menu-title">新增／好友</div>'+
+      '<div class="line-social-add-menu-title">新增好友</div>'+
       '<button data-social-action="open-add-friend"><span>⌕</span><strong>搜尋 LINE ID</strong>›</button>'+
       '<button data-social-action="open-friend-requests"><span>♙</span><strong>好友邀請</strong>'+(count?'<i class="line-social-add-menu-count">'+lineSocialBadgeText(count)+'</i>':'')+'</button>'+
       '<div class="line-social-add-menu-divider"></div>'+
@@ -3394,7 +3395,7 @@ button.line-group-member-row{cursor:pointer}
       const data=await lineSocialApi("/friends/request",{method:"POST",body:{friendCode:code}});
       await lineSocialRefresh();
       lineSocialSearchResult=null;lineSocialSearchQuery="";lineSocialSearchStatus="idle";
-      lineView="social-friends";renderLine();showToast(data.message||"好友邀請已送出");
+      lineView=lineSocialCurrentViewReturn==="social-friends"?"social-friends":"tabs";activeLineTab="home";renderLine();showToast(data.message||"好友邀請已送出");
     }catch(error){showToast(error.message||"好友邀請送出失敗")}
   }
   async function lineSocialRespond(requestId,accept){
@@ -3538,7 +3539,7 @@ button.line-group-member-row{cursor:pointer}
     catch(_){showToast("複製失敗，請長按文字自行複製")}
   }
   async function lineSocialFinishRecovery(){
-    lineSocialRecoveryCode="";lineView="social-friends";await lineSocialRefresh();renderLine();
+    lineSocialRecoveryCode="";await lineSocialRefresh();lineView="tabs";activeLineTab="home";renderLine();
   }
   function lineHomePage(){
     return lineTop("好友",'<button data-toast="搜尋好友">'+lineIcons.search+'</button>'+lineSocialAddButtonHtml()+'<button data-toast="QR Code">'+lineIcons.qr+'</button>')+
@@ -7326,7 +7327,7 @@ function mergeLineApiContent(first,next){
         if(action==="pick-avatar"){$("#lineSocialAvatarInput")?.click();return}
         if(action==="reset-avatar"){lineSocialResetAvatar();return}
         if(action==="add-friend-result"){lineSocialSendFriendRequest();return}
-        if(action==="back-friends"){lineView="social-friends";renderLine();return}
+        if(action==="back-friends"){lineView=lineSocialCurrentViewReturn==="social-friends"?"social-friends":"tabs";activeLineTab="home";renderLine();return}
         if(action==="respond"){lineSocialRespond(socialAction.dataset.requestId||"",socialAction.dataset.accept==="1");return}
         if(action==="open-friend-chat"){lineSocialOpenFriendChat(socialAction.dataset.friendId||"");return}
         if(action==="open-conversation"){lineSocialOpenConversation(socialAction.dataset.conversationId||"");return}
