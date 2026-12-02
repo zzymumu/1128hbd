@@ -2830,7 +2830,7 @@ function lineParseTransferAmount(value){
       if(message&&message.type==="transfer"&&message.transfer){
         const requestedAmount=lineRequestedTransferAmountFromHistory(original,index);
         const currentAmount=Number(message.transfer.amount);
-        const correctedAmount=requestedAmount||(currentAmount===1?520:0);
+        const correctedAmount=requestedAmount||(currentAmount===1?30000:0);
         const status=String(message.transfer.status||"pending");
         if(status==="pending"&&Number.isSafeInteger(correctedAmount)&&correctedAmount>0&&currentAmount!==correctedAmount){
           message.transfer.amount=correctedAmount;
