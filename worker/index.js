@@ -1706,8 +1706,23 @@ export default {
         ], { maxTokens: 12, temperature: 0.1 });
         const result = await upstream.json().catch(() => ({}));
         if (!upstream.ok) {
-          const detail = result && result.error && typeof result.error.message === "string" ? result.error.message : "HTTP " + upstream.status;
-          return reply({ error: "API 連線失敗：" + detail.slice(0, 240) }, 502, origin);
+          const rawError = result && result.error;
+          const providerError = rawError && typeof rawError === "object" ? rawError : {};
+          const detail = typeof providerError.message === "string"
+            ? providerError.message
+            : typeof rawError === "string" ? rawError : "HTTP " + upstream.status;
+          const upstreamCode = String(providerError.code || providerError.type || result.code || "").slice(0, 80);
+          const requestId = String(upstream.headers.get("x-request-id") || "").slice(0, 120);
+          const hint = upstream.status === 404
+            ? "；若使用 OpenAI，常見原因是模型 ID 不存在，或這把 API Key 所屬的 Project 沒有該模型權限；請用同一把 Key 確認 GET /v1/models 回傳的模型清單"
+            : "";
+          const label = "API 連線失敗（上游 HTTP " + upstream.status + (upstreamCode ? " / " + upstreamCode : "") + "）：";
+          return reply({
+            error: label + detail.slice(0, 180) + hint + (requestId ? "（Request ID: " + requestId + "）" : ""),
+            upstreamStatus: upstream.status,
+            upstreamCode,
+            requestId
+          }, 502, origin);
         }
         const answer = result && result.choices && result.choices[0] && result.choices[0].message;
         if (!answer) return reply({ error: "API 已連線，但沒有返回標準聊天回覆格式。" }, 502, origin);
