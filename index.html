@@ -3170,6 +3170,10 @@ function lineParseTransferAmount(value){
         try{localStorage.removeItem(LINE_LEGACY_STORAGE_KEY)}catch(_){}
       }catch(error){
         lineHistoryFallback=true;
+        LINE_CHARACTERS.forEach(character=>{
+          const chat=lineStore.chats[character.id];
+          if(chat&&Array.isArray(chat.messages))chat.messages=chat.messages.filter(message=>!isLineInternalScaffoldMessage(message));
+        });
         backfillMissingLineTransferCards();
         lineGroupMessages=normalizeLineGroupMessages(safeReadLineStorage(LINE_GROUP_STORAGE_KEY).messages);
         lineHistoryLoaded=true;
