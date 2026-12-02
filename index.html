@@ -2728,8 +2728,8 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
     return /(?:轉了\s*轉了|转了\s*转了|又\s*轉(?:了)?一筆|又\s*转(?:了)?一笔|再\s*轉(?:了)?一筆|再\s*转(?:了)?一笔|(?:轉|转)(?:了)?一筆|(?:匯|汇)(?:了)?一筆|(?:已經|已|剛剛|剛才|剛|完成|成功|好了|過去了|給妳了|給你了|转给你了|轉給妳|轉給你|匯給妳|匯給你))/.test(text);
   }
   function lineParseChineseTransferAmount(value){
-    const digits={"零":0,"〇":0,"一":1,"二":2,"兩":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9};
-    const units={"十":10,"百":100,"千":1000,"萬":10000};
+    const digits={"零":0,"〇":0,"一":1,"二":2,"兩":2,"两":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9};
+    const units={"十":10,"百":100,"千":1000,"萬":10000,"万":10000};
     let total=0,section=0,number=0;
     for(const char of String(value||"")){
       if(Object.prototype.hasOwnProperty.call(digits,char)){number=digits[char];continue}
@@ -2742,25 +2742,33 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
   }
 function lineParseExplicitTransferAmount(value){
     const text=String(value||"");
-    const numberToken="(?:[0-9][0-9,]{0,10}|[零〇一二兩三四五六七八九十百千萬]+)";
+    const numberToken="(?:[0-9][0-9,]{0,10}|[零〇一二兩两三四五六七八九十百千萬万]+)";
     const currency="(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?";
     const direct=new RegExp("(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)\\s*"+currency+"\\s*("+numberToken+")","gi");
-    const reverse=new RegExp("(^|[^0-9零〇一二兩三四五六七八九十百千萬])("+numberToken+")\\s*(?:元|塊錢|塊)?\\s*(?:已經|已|剛剛|剛才|剛)?\\s*(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)","gi");
+    const reverse=new RegExp("(^|[^0-9零〇一二兩两三四五六七八九十百千萬万])("+numberToken+")\\s*(?:元|塊錢|塊)?\\s*(?:已經|已|剛剛|剛才|剛)?\\s*(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)","gi");
     const candidates=[];
     for(const match of text.matchAll(direct))candidates.push(match[1]);
     for(const match of text.matchAll(reverse))candidates.push(match[2]);
     for(const raw of candidates){
       const normalized=String(raw).replace(/,/g,"");
-      const amount=/^\\d+$/.test(normalized)?Number(normalized):lineParseChineseTransferAmount(normalized);
+      const amount=/^\d+$/.test(normalized)?Number(normalized):lineParseChineseTransferAmount(normalized);
       if(Number.isSafeInteger(amount)&&amount>0&&amount<=999999999)return amount;
     }
     return 0;
   }
+  function lineParseStandaloneTransferAmount(value){
+    const text=String(value||"").trim().replace(/\s+/g," ");
+    const match=text.match(/^(?:(?:NT\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)\s*)?([0-9][0-9,]{0,10}|[零〇一二兩两三四五六七八九十百千萬万]+)\s*(?:元|塊錢|塊|块钱|块|台幣|臺幣)?(?:\s*(?:就好|就可以|就行|可以|吧|啦|喔|好|好了))?[。！!，,]?$/i);
+    if(!match)return 0;
+    const raw=String(match[1]).replace(/,/g,"");
+    const amount=/^\d+$/.test(raw)?Number(raw):lineParseChineseTransferAmount(raw);
+    return Number.isSafeInteger(amount)&&amount>0&&amount<=999999999?amount:0;
+  }
 function lineParseTransferAmount(value){
     const text=String(value||"");
-    const numberToken="(?:[0-9][0-9,]{0,10}|[零〇一二兩三四五六七八九十百千萬]+)";
+    const numberToken="(?:[0-9][0-9,]{0,10}|[零〇一二兩两三四五六七八九十百千萬万]+)";
     const transferAction="(?:轉帳|轉給(?:妳|你|她)?|轉過去|轉了|轉好|轉|匯款|匯給(?:妳|你|她)?|匯過去|匯了|匯好|匯|打款|打過去)";
-    const gap="[^0-9零〇一二兩三四五六七八九十百千萬]{0,12}";
+    const gap="[^0-9零〇一二兩两三四五六七八九十百千萬万]{0,12}";
     const patterns=[
       new RegExp(transferAction+gap+"(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\s*("+numberToken+")(?!筆)\\s*(?:元|塊錢|塊)?","gi"),
       new RegExp("(?:轉|匯)(?:了)?一筆"+gap+"(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\s*("+numberToken+")\\s*(?:元|塊錢|塊)?","gi"),
@@ -2782,6 +2790,31 @@ function lineParseTransferAmount(value){
     }
     return lastAmount;
   }
+  function lineRequestedTransferAmountFromHistory(messages,beforeIndex){
+    const source=Array.isArray(messages)?messages:[];
+    const start=Math.max(0,Number(beforeIndex||0)-16);
+    const history=source.slice(start,Math.max(start,Number(beforeIndex||0)));
+    const contentOf=item=>Array.isArray(item?.content)?item.content.filter(part=>part&&part.type==="text").map(part=>String(part.text||"")).join("\n"):String(item?.content||"");
+    for(let i=history.length-1;i>=0;i--){
+      const item=history[i];
+      if(!item||item.role!=="user")continue;
+      const direct=lineParseExplicitTransferAmount(contentOf(item));
+      if(direct)return direct;
+    }
+    for(let i=history.length-1;i>=0;i--){
+      const item=history[i];
+      if(!item||item.role!=="assistant")continue;
+      if(!/(?:要多少|多少(?:錢|钱)|說個數字|说个数字|講個數字|讲个数字|告訴我.*(?:金額|數字)|告诉我.*(?:金额|数字))/.test(contentOf(item)))continue;
+      const answer=history.slice(i+1).find(entry=>entry&&entry.role==="user");
+      if(answer){
+        const text=contentOf(answer);
+        const amount=lineParseStandaloneTransferAmount(text)||lineParseExplicitTransferAmount(text);
+        if(amount)return amount;
+      }
+      break;
+    }
+    return 0;
+  }
   function backfillMissingLineTransferCards(){
     const chat=lineStore.chats.monster;
     if(!chat||!Array.isArray(chat.messages)||!chat.messages.length)return false;
@@ -2792,9 +2825,21 @@ function lineParseTransferAmount(value){
     let changed=false;
     for(let index=0;index<original.length;index++){
       const message=original[index];
+      if(message&&message.type==="transfer"&&message.transfer){
+        const requestedAmount=lineRequestedTransferAmountFromHistory(original,index);
+        const status=String(message.transfer.status||"pending");
+        if(status==="pending"&&Number.isSafeInteger(requestedAmount)&&requestedAmount>0&&Number(message.transfer.amount)!==requestedAmount){
+          message.transfer.amount=requestedAmount;
+          const fromName=lineDisplayNameFor(message.transfer.fromCharacterId||"monster");
+          message.content=fromName+"轉給妳 NT$"+lineFormatTWD(requestedAmount)+(message.transfer.note?"（"+String(message.transfer.note).slice(0,80)+"）":"");
+          changed=true;
+        }
+        next.push(message);
+        continue;
+      }
       next.push(message);
       if(message&&message.role==="user"){recentAmount=0;continue}
-      if(!message||message.role!=="assistant"||message.type==="transfer"||typeof message.content!=="string")continue;
+      if(!message||message.role!=="assistant"||typeof message.content!=="string")continue;
       const content=message.content;
       const explicitAmount=lineParseExplicitTransferAmount(content)||lineParseTransferAmount(content);
       if(explicitAmount)recentAmount=explicitAmount;
@@ -3091,12 +3136,14 @@ function lineParseTransferAmount(value){
           const legacyMessages=lineStore.chats[character.id].messages;
           if(stored&&Array.isArray(stored.messages)){
             const normalized=normalizeLineMessages(stored.messages);
-            lineStore.chats[character.id].messages=normalized;
-            if(JSON.stringify(normalized)!==JSON.stringify(stored.messages))await writeLineHistory(character.id,normalized);
+            const sanitized=normalized.filter(message=>!isLineInternalScaffoldMessage(message));
+            lineStore.chats[character.id].messages=sanitized;
+            if(JSON.stringify(sanitized)!==JSON.stringify(stored.messages))await writeLineHistory(character.id,sanitized);
           }else if(legacyMessages.length){
             const normalized=normalizeLineMessages(legacyMessages);
-            lineStore.chats[character.id].messages=normalized;
-            await writeLineHistory(character.id,normalized);
+            const sanitized=normalized.filter(message=>!isLineInternalScaffoldMessage(message));
+            lineStore.chats[character.id].messages=sanitized;
+            await writeLineHistory(character.id,sanitized);
           }
         }
         const storedGroup=await readLineHistory(LINE_GROUP_ID);
@@ -3133,8 +3180,9 @@ function lineParseTransferAmount(value){
     const historyMessages=Array.isArray(sourceMessages)?sourceMessages:lineState.messages;
     const messageLimit=Number.isFinite(Number(maxMessages))?Math.max(2,Math.min(98,Math.floor(Number(maxMessages)))):98;
     const charLimit=Number.isFinite(Number(maxChars))?Math.max(1000,Math.min(22000,Math.floor(Number(maxChars)))):22000;
-    historyMessages.filter(message=>message.type!=="call"&&message.deliveryStatus!=="failed"&&!isLineVoiceScaffoldMessage(message)).forEach(message=>{
+    historyMessages.filter(message=>message.type!=="call"&&message.type!=="transfer"&&message.deliveryStatus!=="failed"&&!isLineVoiceScaffoldMessage(message)&&!isLineInternalScaffoldMessage(message)).forEach(message=>{
       const content=lineApiContent(message);
+      if(!content||(typeof content==="string"&&!content.trim()))return;
       const previous=grouped[grouped.length-1];
       if(previous&&previous.role===message.role)previous.content=mergeLineApiContent(previous.content,content);
       else grouped.push({role:message.role,content:content});
@@ -7728,6 +7776,11 @@ function linePageHtml(){
     }
     return parts.length?"\n（"+parts.join(" ")+"）":"";
   }
+  function isLineInternalScaffoldMessage(message){
+    if(!message||message.role!=="assistant"||message.type==="transfer")return false;
+    const content=String(message.content||"");
+    return /(?:【系統背景資料|【系统背景资料|你之前發出的 LINE 轉帳卡片金額|玩家已看得到對應卡片)/.test(content);
+  }
   function lineApiContent(message){
     const suffix=lineMessageContextSuffix(message);
     if(message.type==="image"&&message.imageData){
@@ -7746,11 +7799,7 @@ function linePageHtml(){
       ];
     }
     if(message.type==="sticker")return (message.content||("她傳了一張貼圖："+(message.stickerLabel||"貼圖")))+suffix;
-    if(message.type==="transfer"){
-      const transfer=message.transfer||{},amount=lineFormatTWD(transfer.amount||0),note=String(transfer.note||"");
-      const status=transfer.status==="accepted"?"她已接收":transfer.status==="returned"?"她已退回":"尚待她處理";
-      return "【系統背景資料，僅供理解，不是要傳給玩家的訊息】你之前發出的 LINE 轉帳卡片金額：NT$ "+amount+"；目前狀態："+status+(note?"；備註："+note:"")+"。玩家已看得到對應卡片，不要複述這段背景。"+suffix;
-    }
+    if(message.type==="transfer")return "";
     const messageText=String(message.content||"").trim();
     const leakedVoiceScaffold=/(?:她傳來一則語音訊息|語音逐字稿|請依照逐字稿自然回應|不要假裝聽到逐字稿以外的內容|你先前傳給她的語音內容|妳先前傳給她的語音內容|她先前傳給你的語音內容|你先前有一則語音訊息因系統錯誤)/.test(messageText);
     if(message.role==="assistant"&&leakedVoiceScaffold){
