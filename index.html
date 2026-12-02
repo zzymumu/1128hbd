@@ -3054,6 +3054,9 @@ button.line-group-member-row{cursor:pointer}
   }
   async function lineSocialLoadMessages(afterId){
     if(!lineSocialActiveConversationId)return;
+    const beforeList=$("#lineSocialMessages");
+    const savedScrollTop=beforeList?.scrollTop||0;
+    const nearBottom=!beforeList||beforeList.scrollHeight-beforeList.scrollTop-beforeList.clientHeight<120;
     const query="?conversationId="+encodeURIComponent(lineSocialActiveConversationId)+(afterId?"&after="+encodeURIComponent(afterId):"");
     const data=await lineSocialApi("/messages"+query);
     const incoming=data.messages||[];
@@ -3063,18 +3066,18 @@ button.line-group-member-row{cursor:pointer}
       const fresh=incoming.filter(item=>!known.has(item.id));
       if(fresh.length)lineSocialMessages.push(...fresh);
     }
-    if(lineView==="social-chat"&&activeApp==="line"){
-      const list=$("#lineSocialMessages");
-      const nearBottom=!list||list.scrollHeight-list.scrollTop-list.clientHeight<120;
-      if(incoming.length||!afterId){renderLine();if(nearBottom)$("#lineSocialMessages")?.scrollTo({top:$("#lineSocialMessages").scrollHeight,behavior:"smooth"});}
+    if(lineView==="social-chat"&&activeApp==="line"&&(incoming.length||!afterId)){
+      renderLine();
+      const nextList=$("#lineSocialMessages");
+      if(nextList)nextList.scrollTop=nearBottom?nextList.scrollHeight:savedScrollTop;
     }
   }
   async function lineSocialPoll(){
     if(lineSocialPollingBusy||document.hidden||activeApp!=="line"||lineView!=="social-chat"||!lineSocialActiveConversationId)return;
     lineSocialPollingBusy=true;
     try{
-      const last=lineSocialMessages[lineSocialMessages.length-1]?.id||"";
-      await lineSocialLoadMessages(last);
+      // Refresh the latest window as well as read receipts, not only new messages.
+      await lineSocialLoadMessages("");
     }catch(error){console.warn("Player chat sync skipped:",error)}
     finally{lineSocialPollingBusy=false}
   }
