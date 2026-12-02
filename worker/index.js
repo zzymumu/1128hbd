@@ -1555,6 +1555,24 @@ async function handleSocialRequest(request, env, url, origin) {
       return reply({ ok: true, title }, 200, origin);
     }
 
+    if (method === "POST" && path === "/social/groups/avatar") {
+      const conversationId = socialCleanText(body.conversationId, 80);
+      const avatarInput = body.avatar;
+      const avatar = socialNormalizeAvatar(avatarInput);
+      if (typeof avatarInput !== "string" || !/^data:image\/(?:jpeg|png|webp);base64,/.test(avatar)) {
+        return reply({ error: "群組頭像格式不正確，請重新選擇照片。" }, 400, origin);
+      }
+      const group = await db.prepare(
+        "SELECT c.type, c.owner_id FROM conversations c JOIN conversation_members cm ON cm.conversation_id = c.id " +
+        "WHERE c.id = ? AND cm.player_id = ? AND cm.left_at IS NULL LIMIT 1"
+      ).bind(conversationId, playerId).first();
+      if (!group || group.type !== "group") return reply({ error: "找不到群組，或你已經不在群組裡。" }, 404, origin);
+      if (group.owner_id !== playerId) return reply({ error: "只有群組建立者可以更換群組頭像。" }, 403, origin);
+      await db.prepare("UPDATE conversations SET avatar = ?, updated_at = ? WHERE id = ?")
+        .bind(avatar, now, conversationId).run();
+      return reply({ ok: true, avatar }, 200, origin);
+    }
+
     if (method === "POST" && path === "/social/groups/add") {
       const conversationId = socialCleanText(body.conversationId, 80);
       const memberIds = Array.from(new Set((Array.isArray(body.memberIds) ? body.memberIds : [])
