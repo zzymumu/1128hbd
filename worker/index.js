@@ -760,6 +760,47 @@ function buildStorySettingsPrompt(settings, voiceReplyMode) {
   return lines.join("\n");
 }
 
+
+function buildGroupStorySettingsPrompt(settings) {
+  if (!settings) return "";
+  const relationshipLabels = {
+    strangers:"陌生人", acquaintances:"認識但不熟", friends:"普通朋友",
+    close_friends:"非常要好的朋友", childhood_friends:"青梅竹馬",
+    crush:"暗戀／單向好感", ambiguous:"曖昧中", dating:"戀愛中",
+    long_term:"穩定交往多年", conflict:"戀愛中／冷戰", exes:"已分手的前任",
+    reunion:"破鏡重圓／重新靠近", married:"夫妻／已婚",
+    custom:settings.relationshipCustom || "玩家自訂關係"
+  };
+  const worldLabels = {
+    modern:"現代平行世界", campus:"校園／學生生活", entertainment:"娛樂圈／音樂產業",
+    workplace:"職場／工作場合", "1990s":"1990 年代背景", fantasy:"架空／奇幻世界",
+    custom:settings.storyWorldCustom || "玩家自訂世界"
+  };
+  const toneLabels = {
+    natural:"自然生活化", slow_burn:"慢熱曖昧", sweet:"甜蜜親近",
+    dramatic:"戲劇張力", comedy:"輕鬆幽默", realistic:"寫實克制",
+    custom:settings.toneCustom || "玩家自訂風格"
+  };
+  return [
+    "",
+    "【玩家目前主動設定的故事背景｜群聊共用】",
+    "- 玩家姓名：" + (settings.playerName || "未指定，不要自行猜名字"),
+    "- 玩家代名詞：" + settings.playerPronoun,
+    "- 玩家身份：" + (settings.playerIdentity || "未指定"),
+    "- 玩家個人背景：" + (settings.playerProfile || "未補充"),
+    "- 玩家與怪獸目前的關係：" + (relationshipLabels[settings.relationship] || "依玩家最新設定"),
+    "- 玩家與怪獸的關係歷史：" + (settings.relationshipHistory || "未補充"),
+    "- 故事世界：" + (worldLabels[settings.storyWorld] || "依玩家最新設定"),
+    "- 故事背景：" + (settings.storyBackground || "未補充"),
+    "- 怪獸的人設補充：" + (settings.monsterPersona || "沿用怪獸原有人物設定"),
+    "- 目前劇情：" + (settings.currentPlot || "日常群聊，依玩家最新訊息自然延續"),
+    "- 故事風格：" + (toneLabels[settings.tone] || "自然生活化"),
+    "- 玩家額外界線：" + (settings.boundaries || "尊重玩家意願，不替玩家決定重要行動"),
+    "- 以上關係設定只界定玩家和怪獸的關係；瑪莎仍是玩家親近好友，阿信、石頭、冠佑維持朋友與團員關係，不可擅自改成戀愛。",
+    "- 不要把「你是溫尚翊／怪獸」當成群聊的單一角色指令；本輪必須依群聊人物卡，讓不同團員各自發言。"
+  ].join("\n");
+}
+
 function buildMemoryPrompt(memories) {
   if (!memories.length) return "";
   const labels = { profile: "個人資訊", relationship: "關係", preference: "喜好與習慣", shared: "共同經歷" };
@@ -1037,7 +1078,7 @@ export default {
       "- 只自然回應最新一則 user 訊息；不要複述歷史格式、系統描述或任何內部上下文。"
     ].join("\n") : "";
     const systemPrompt = (groupMode
-      ? baseSystemPrompt + buildStorySettingsPrompt({ ...storySettings, outputMode: "line" }, false) + buildMemoryPrompt(memories)
+      ? baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories)
       : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : baseSystemPrompt) + uploadedDocumentsPrompt + TAIWAN_LANGUAGE_RULE;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 100) {
