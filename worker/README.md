@@ -34,11 +34,19 @@ This is the server-side prompt and response adapter for the 1128 birthday phone 
 ## Deployment
 
 1. Keep the Cloudflare Worker named `1128hbd-line-ai`.
-2. Create a Cloudflare API token with permission to edit Workers Scripts for the account.
+2. Create a Cloudflare API token scoped to the account with **Workers Scripts: Edit** and **D1: Edit** permissions.
 3. In this GitHub repository, open **Settings → Secrets and variables → Actions** and add:
    - `CLOUDFLARE_API_TOKEN`: the Cloudflare API token
    - `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID
-4. Changes to `worker/index.js` automatically deploy the Worker through **Deploy LINE AI Worker**. You can also run that workflow manually from the Actions tab.
+4. The **Deploy LINE AI Worker** workflow creates or reuses the `1128hbd-player-social` D1 database, applies `migrations/0001_player_social.sql`, and deploys the Worker with the `DB` binding. Changes to `worker/index.js` or `migrations/**` repeat this process. You can also run the workflow manually from the Actions tab.
+
+## Player-to-player LINE social features
+
+- Players create an account without a phone number or email address. The service assigns a unique `1128-XXXXXXXX` friend ID and displays a one-time recovery code.
+- Only a hash of the recovery code and session tokens are stored in D1. The raw recovery code is shown once; players must save it themselves.
+- Friend requests, accepted friendships, direct conversations, group conversations, messages, membership roles, read receipts, and expiring group invitation codes are stored in D1.
+- Every private conversation and group API checks the authenticated player session and conversation membership. A player cannot read messages from a conversation they do not belong to.
+- The browser stores the current session token locally. If browser data is cleared or the player changes devices, they can restore the account using the friend ID and recovery code.
 
 If those two GitHub secrets are not configured, the Worker deployment workflow safely skips deployment. The GitHub Pages website can still deploy independently.
 
