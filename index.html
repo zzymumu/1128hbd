@@ -1371,7 +1371,7 @@ button.line-group-member-row{cursor:pointer}
 .line-social-avatar,.line-social-my-avatar{display:inline-flex;align-items:center;justify-content:center;width:39px;height:39px;flex:0 0 39px;border-radius:50%;background:#e5f7eb;color:#159d4f;font-size:16px;font-weight:750;overflow:hidden}
 .line-social-my-avatar{width:48px;height:48px;flex-basis:48px;font-size:18px}
 .line-social-inline-form{display:flex;gap:8px;padding:10px 0 5px}
-.line-social-inline-form input{flex:1;min-width:0}
+.line-social-inline-form input{flex:1;min-width:0}.line-social-inline-form select{width:54px;height:43px;border:1px solid #e2e6e9;border-radius:9px;background:#fff;font-size:17px;text-align:center}
 .line-social-inline-form button{border:0;border-radius:9px;padding:0 13px;background:#fff;color:#299a55;font-size:11px;font-weight:700}
 .line-social-action-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0 19px}
 .line-social-action-grid button{min-height:42px;border:0;border-radius:10px;background:#e8f8ee;color:#149b4d;font-size:12px;font-weight:700}
@@ -2986,7 +2986,7 @@ button.line-group-member-row{cursor:pointer}
     const friends=lineSocialFriends.map(item=>'<button class="line-social-person-row clickable" data-social-action="open-friend-chat" data-friend-id="'+lineEscape(item.id)+'">'+lineSocialAvatarHtml(item)+'<span class="line-social-person-copy"><strong>'+lineEscape(item.displayName)+'</strong><small>'+lineEscape(item.friendCode)+'</small></span><span class="line-social-chevron">›</span></button>').join("");
     return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">玩家好友</span><button data-social-action="open-add-friend">＋</button></div><div class="line-social-page">'+
       '<div class="line-social-my-card">'+lineSocialAvatarHtml(lineSocialProfile,"line-social-my-avatar")+'<div><strong>'+lineEscape(lineSocialProfile?.displayName||"玩家")+'</strong><small>我的 LINE ID：'+lineEscape(lineSocialProfile?.friendCode||"")+'</small></div><button data-social-action="copy-id">複製</button></div>'+
-      '<form id="lineSocialProfileForm" class="line-social-inline-form"><input id="lineSocialDisplayName" maxlength="24" value="'+lineEscape(lineSocialProfile?.displayName||"玩家")+'" aria-label="我的暱稱"><button type="submit">更新暱稱</button></form>'+
+      '<form id="lineSocialProfileForm" class="line-social-inline-form"><input id="lineSocialDisplayName" maxlength="24" value="'+lineEscape(lineSocialProfile?.displayName||"玩家")+'" aria-label="我的暱稱"><select id="lineSocialAvatar" aria-label="選擇頭像">'+["🌷","🌙","🐱","🐰","🐻","🍓","☁️","⭐","🐼","🌼","🦋","🧸"].map(emoji=>'<option value="'+emoji+'" '+((lineSocialProfile?.avatar||"")===emoji?"selected":"")+'>'+emoji+'</option>').join("")+'</select><button type="submit">更新</button></form>'+
       '<div class="line-social-action-grid"><button data-social-action="open-add-friend">＋ 加好友</button><button data-social-action="open-create-group">建立群組</button></div>'+
       '<div class="line-social-section-title">好友邀請 <span>'+lineSocialIncoming.length+'</span></div>'+(incoming||'<div class="line-social-empty-small">目前沒有新的好友邀請</div>')+
       '<div class="line-social-section-title">我的好友 <span>'+lineSocialFriends.length+'</span></div>'+(friends||'<div class="line-social-empty-small">還沒有玩家好友，複製 LINE ID 分享給朋友吧</div>')+
@@ -3117,8 +3117,9 @@ button.line-group-member-row{cursor:pointer}
   }
   async function lineSocialSaveDisplayName(){
     const displayName=String($("#lineSocialDisplayName")?.value||"").trim();
+    const avatar=String($("#lineSocialAvatar")?.value||"").trim();
     try{
-      const data=await lineSocialApi("/profile",{method:"POST",body:{displayName,avatar:lineSocialProfile?.avatar||""}});
+      const data=await lineSocialApi("/profile",{method:"POST",body:{displayName,avatar}});
       lineSocialSaveProfile(data.profile);await lineSocialRefresh();renderLine();showToast("LINE 暱稱已更新");
     }catch(error){showToast(error.message||"暱稱更新失敗")}
   }
