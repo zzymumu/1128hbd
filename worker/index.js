@@ -1073,6 +1073,14 @@ function socialCleanText(value, maxLength) {
     : "";
 }
 
+function socialNormalizeAvatar(value) {
+  if (typeof value !== "string") return "";
+  const avatar = value.trim();
+  if (!avatar) return "";
+  if (avatar.length <= 100000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(avatar)) return avatar;
+  return avatar.length <= 16 ? socialCleanText(avatar, 16) : "";
+}
+
 function socialNormalizeFriendCode(value) {
   const code = String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   return code.startsWith("1128") && code.length === 12 ? "1128-" + code.slice(4) : "";
@@ -1233,8 +1241,12 @@ async function handleSocialRequest(request, env, url, origin) {
 
     if (method === "POST" && path === "/social/profile") {
       const displayName = socialCleanText(body.displayName, 24);
-      const avatar = socialCleanText(body.avatar, 16);
+      const avatarInput = body.avatar === undefined ? (player.avatar || "") : body.avatar;
+      const avatar = socialNormalizeAvatar(avatarInput);
       if (!displayName) return reply({ error: "暱稱不能空白。" }, 400, origin);
+      if (typeof avatarInput !== "string" || (avatarInput.trim() && !avatar)) {
+        return reply({ error: "頭像格式不正確，請重新選擇照片。" }, 400, origin);
+      }
       await db.prepare("UPDATE players SET display_name = ?, avatar = ?, updated_at = ? WHERE id = ?")
         .bind(displayName, avatar, now, playerId).run();
       const updated = await db.prepare("SELECT * FROM players WHERE id = ?").bind(playerId).first();
@@ -1263,6 +1275,40 @@ async function handleSocialRequest(request, env, url, origin) {
         incoming: (incoming.results || []).map(row => ({ requestId: row.id, id: row.player_id, friendCode: row.friend_code, displayName: row.display_name, avatar: row.avatar || "", createdAt: Number(row.created_at || 0) })),
         outgoing: (outgoing.results || []).map(row => ({ requestId: row.id, id: row.player_id, friendCode: row.friend_code, displayName: row.display_name, avatar: row.avatar || "", createdAt: Number(row.created_at || 0) }))
       }, 200, origin);
+    }
+
+    if (method === "GET" && path === "/social/friends/search") {
+      if (!await socialRateAllowed(db, request, "friend-search-" + playerId, 60, 3600000)) {
+        return reply({ error: "搜尋次數太多，請稍後再試。" }, 429, origin);
+      }
+      const friendCode = socialNormalizeFriendCode(url.searchParams.get("friendCode"));
+      if (!friendCode) return reply({ error: "請輸入完整的 1128 LINE ID。" }, 400, origin);
+      const target = await db.prepare(
+        "SELECT id, friend_code, display_name, avatar, created_at FROM players WHERE friend_code = ? LIMIT 1"
+      ).bind(friendCode).first();
+      if (!target) return reply({ ok: true, player: null, status: "not_found" }, 200, origin);
+      if (target.id === playerId) return reply({ error: "這是你自己的 LINE ID 喔。" }, 400, origin);
+
+      const pair = socialFriendPair(playerId, target.id);
+      const friendship = await db.prepare(
+        "SELECT 1 AS yes FROM friendships WHERE player_low = ? AND player_high = ? LIMIT 1"
+      ).bind(pair[0], pair[1]).first();
+      let status = friendship ? "accepted" : "available";
+      let requestId = "";
+      if (!friendship) {
+        const outgoing = await db.prepare(
+          "SELECT id FROM friend_requests WHERE from_player_id = ? AND to_player_id = ? AND status = 'pending' LIMIT 1"
+        ).bind(playerId, target.id).first();
+        const incoming = await db.prepare(
+          "SELECT id FROM friend_requests WHERE from_player_id = ? AND to_player_id = ? AND status = 'pending' LIMIT 1"
+        ).bind(target.id, playerId).first();
+        if (outgoing) status = "pending";
+        else if (incoming) {
+          status = "incoming";
+          requestId = incoming.id;
+        }
+      }
+      return reply({ ok: true, player: socialPublicPlayer(target), status, requestId }, 200, origin);
     }
 
     if (method === "POST" && path === "/social/friends/request") {
