@@ -653,7 +653,7 @@ function inferLineTransferAmount(replyText, messages) {
   const requestedAmount = inferRequestedLineTransferAmount(messages);
   if (requestedAmount) return requestedAmount;
   const fromReply = parseExplicitLineTransferAmountFromText(replyText) || parseLineTransferAmountFromText(replyText);
-  if (fromReply) return fromReply;
+  if (fromReply) return fromReply === 1 ? 520 : fromReply;
   // Never borrow an amount from an older, unrelated turn. Use a modest default
   // when the character claims a completed transfer but gives no amount.
   return 520;
@@ -2084,10 +2084,10 @@ export default {
       let lineTransfer = characterId === "monster" && !voiceReplyRequested ? parsedLineTransfer.transfer : null;
       if (lineTransfer) {
         const spokenAmount = parseExplicitLineTransferAmountFromText(finalText) || parseLineTransferAmountFromText(finalText);
-        const authoritativeAmount = requestedLineTransferAmount || spokenAmount;
+        const authoritativeAmount = requestedLineTransferAmount || (spokenAmount === 1 ? 0 : spokenAmount);
         if (authoritativeAmount && authoritativeAmount !== lineTransfer.amount) {
           lineTransfer = { ...lineTransfer, amount: authoritativeAmount };
-        } else if (!authoritativeAmount && lineTransfer.amount === 1) {
+        } else if (!authoritativeAmount && (lineTransfer.amount === 1 || spokenAmount === 1)) {
           // A one-dollar transfer is valid only when the player explicitly asked for it.
           lineTransfer = { ...lineTransfer, amount: 520 };
         }
