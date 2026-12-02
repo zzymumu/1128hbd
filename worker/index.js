@@ -779,6 +779,12 @@ function sanitizeWorldbookEntries(raw) {
   return result;
 }
 
+function storyStartYear(value, legacy) {
+  const periods = {"1990-2000":"1990", "2000-2010":"2000", "2010-2020":"2010", "2020-now":"2020"};
+  const year = String(value ?? "");
+  if (/^\d{4}$/.test(year) && +year >= 1990 && +year <= 2026) return year;
+  return Object.hasOwn(periods, year) ? periods[year] : legacy ? "1990" : "2026";
+}
 function sanitizeStorySettings(raw) {
   const value = raw && typeof raw === "object" ? raw : {};
   const clean = (key, max) => typeof value[key] === "string"
@@ -786,10 +792,12 @@ function sanitizeStorySettings(raw) {
     : "";
   const relations = new Set(["strangers", "acquaintances", "friends", "close_friends", "childhood_friends", "crush", "ambiguous", "dating", "long_term", "conflict", "exes", "reunion", "married", "custom"]);
   const worlds = new Set(["modern", "campus", "entertainment", "workplace", "fantasy", "custom"]);
-  const timelines = new Set(["1990-2000", "2000-2010", "2010-2020", "2020-now", "2026"]);
+
   const tones = new Set(["natural", "slow_burn", "sweet", "dramatic", "comedy", "realistic", "custom"]);
   const pronouns = new Set(["妳", "你", "TA"]);
   const legacy1990s = value.storyWorld === "1990s";
+    const start = storyStartYear(value.storyPeriod, legacy1990s);
+    const progress = Number(value.currentStoryYear);
   return {
     playerName: clean("playerName", 40),
     playerPronoun: pronouns.has(value.playerPronoun) ? value.playerPronoun : "妳",
@@ -799,7 +807,8 @@ function sanitizeStorySettings(raw) {
     relationshipCustom: clean("relationshipCustom", 240),
     relationshipHistory: clean("relationshipHistory", 1200),
     storyWorld: legacy1990s ? "modern" : worlds.has(value.storyWorld) ? value.storyWorld : "modern",
-    storyPeriod: timelines.has(value.storyPeriod) ? value.storyPeriod : legacy1990s ? "1990-2000" : "2026",
+    storyPeriod: start,
+      currentStoryYear: Number.isInteger(progress) && progress >= +start && progress <= 9999 ? progress : +start,
     storyWorldCustom: clean("storyWorldCustom", 160),
     storyBackground: clean("storyBackground", 1600),
     monsterPersona: clean("monsterPersona", 1600),
@@ -983,7 +992,7 @@ function buildStorySettingsPrompt(settings, voiceReplyMode) {
     "- 你與玩家目前的關係：" + relationshipLabels[settings.relationship],
     "- 關係歷史／未解事件：" + (settings.relationshipHistory || "未補充；不要自行編造分手原因、共同往事或秘密"),
     "- 故事世界：" + worldLabels[settings.storyWorld],
-    "- 故事時間線：" + (settings.storyWorld === "modern" ? ({ "1990-2000":"1990–2000", "2000-2010":"2000–2010", "2010-2020":"2010–2020", "2020-now":"2020–現在", "2026":"2026 當下" }[settings.storyPeriod] || "2026 當下") : "由所選世界類型與玩家補充背景決定"),
+    "- 故事時間線：" + (settings.storyWorld === "modern" ? settings.storyPeriod + " 年開局，目前 " + settings.currentStoryYear + " 年" : "由所選世界類型與玩家補充背景決定"),
     "- 世界背景：" + (settings.storyBackground || "未補充；沿用既有 1128 平行世界設定"),
     "- 怪獸的人設補充／覆蓋：" + (settings.monsterPersona || "未補充；沿用既有溫尚翊人物卡"),
     "- 目前劇情與進度：" + (settings.currentPlot || "未指定新主線；依照目前聊天自然互動，不要擅自引入重大轉折"),
@@ -1056,7 +1065,7 @@ function buildGroupStorySettingsPrompt(settings) {
     "- 玩家與怪獸目前的關係：" + (relationshipLabels[settings.relationship] || "依玩家最新設定"),
     "- 玩家與怪獸的關係歷史：" + (settings.relationshipHistory || "未補充"),
     "- 故事世界：" + (worldLabels[settings.storyWorld] || "依玩家最新設定"),
-    "- 故事時間線：" + (settings.storyWorld === "modern" ? ({ "1990-2000":"1990–2000", "2000-2010":"2000–2010", "2010-2020":"2010–2020", "2020-now":"2020–現在", "2026":"2026 當下" }[settings.storyPeriod] || "2026 當下") : "由所選世界類型與玩家補充背景決定"),
+    "- 故事時間線：" + (settings.storyWorld === "modern" ? settings.storyPeriod + " 年開局，目前 " + settings.currentStoryYear + " 年" : "由所選世界類型與玩家補充背景決定"),
     "- 故事背景：" + (settings.storyBackground || "未補充"),
     "- 怪獸的人設補充：" + (settings.monsterPersona || "沿用怪獸原有人物設定"),
     "- 目前劇情：" + (settings.currentPlot || "日常互動或群聊，依玩家最新訊息自然延續"),
@@ -1073,47 +1082,48 @@ function buildGroupStorySettingsPrompt(settings) {
 // NOWnews 2017-03-28, Nanhua thesis 096NHU05375005-001, KISS Radio album 2840.
 // Member recollections: CNA (2017-03-25), NOWnews (2017-03-28),
 // and members' onstage recollections reported by Cava (article 250324).
-const earlyMemberMemories = {
-  monster: [
-    "1990 開局｜此時從溫尚翊自己的學生生活切入。不要預設他已認識陳信宏、進入附中吉他社，或已經知道自己會組團。",
-    "附中求學期間（首次相識月份未詳）｜溫尚翊在師大附中認識陳信宏。兩人的交集有吉他社；瑪莎、石頭也是附中校友，但四個人不能直接寫成同班同學。",
-    "附中班聯會時期（確切學年未詳）｜溫尚翊曾任班聯會主席，為了與外校合辦活動，跟訓育組長有過意見不合。這是他自己的校園經驗；可以聊學生辦活動要跟學校協調的麻煩，毋須編出某一天的爭執。",
-    "1995，So Band 成立後｜溫尚翊和陳信宏、鼓手錢佑達組起 So Band。談最初那批人時，溫尚翊記得的是這個組合。瑪莎後來加入彈貝斯，石頭其後加入彈吉他；確切加入日未定。",
-    "So Band 成立後至野台前｜團員曾在酒吧、餐廳演出。可以談上台彈吉他、跟團員一起練歌的生活；店名、某晚的歌單、玩家坐哪一桌都沒有預設。"
-  ],
-  ashin: [
-    "陳信宏｜附中時在吉他社看到溫尚翊彈封閉和弦。1995 年 So Band 成立後，可以從主唱和創團者的角度聊跟怪獸、錢佑達組團。",
-    "陳信宏｜1997 年野台演出前一晚，曾在大安森林公園顧舞台器材。顧器材是阿信的親歷；誰陪他、玩家是否去找他，依本局劇情。"
-  ],
-  masa: [
-    "蔡昇晏｜附中時期與吉他社結緣，後來以貝斯手身分加入已經成立的 So Band。談剛入團時從貝斯手的角度說，創團當天的事只能當團史。",
-    "蔡昇晏｜1997 年為野台報名取團名時採用了自己在 BBS 使用的 Mayday 帳號。可以認出那是自己的帳號，當時還不知道這個名字會沿用多久。"
-  ],
-  stone: [
-    "石錦航｜就讀師大附中；受邀加入樂團時接到電話，從淡水趕到行天宮。確切日期未定，劇情走到受邀之後才有這段記憶。",
-    "石錦航｜1997 年野台開唱時已是團裡的吉他手，可以從自己的位置聊那次演出。1995 年 So Band 最早三人組團的經過屬於前史。"
-  ],
-  guanyou: [
-    "冠佑｜加入前經營練團室，其他四人在練團室櫃台邀他來打鼓。到 1999 年已受邀的情節才回憶這次邀請；不要編定某一天。",
-    "冠佑｜首張專輯發行時已是鼓手。附中吉他社、So Band 創立、1997 年野台都屬其他團員的早年經歷；即使到了 2026 年，也不能把自己放回那天的鼓座。"
-  ]
-};
+// The year is the earliest eligible story year. Undated events still require scene confirmation.
+const datedStoryMemories = [
+  [1990,"monster","1990 開局｜此時從溫尚翊自己的學生生活切入。不要預設他已認識陳信宏、進入附中吉他社，或已經知道自己會組團。"],
+  [1991,"monster","附中求學期間（首次相識月份未詳）｜溫尚翊在師大附中認識陳信宏。兩人的交集有吉他社；瑪莎、石頭也是附中校友，但四個人不能直接寫成同班同學。"],
+  [1993,"monster","附中班聯會時期（確切學年未詳）｜溫尚翊曾任班聯會主席，為了與外校合辦活動，跟訓育組長有過意見不合。這是他自己的校園經驗；可以聊學生辦活動要跟學校協調的麻煩，毋須編出某一天的爭執。"],
+  [1995,"monster","1995，So Band 成立後｜溫尚翊和陳信宏、鼓手錢佑達組起 So Band。談最初那批人時，溫尚翊記得的是這個組合。瑪莎後來加入彈貝斯，石頭其後加入彈吉他；確切加入日未定。"],
+  [1995,"monster","So Band 成立後至野台前｜團員曾在酒吧、餐廳演出。可以談上台彈吉他、跟團員一起練歌的生活；店名、某晚的歌單、玩家坐哪一桌都沒有預設。"],
+  [1991,"ashin","陳信宏｜附中時在吉他社看到溫尚翊彈封閉和弦。"],
+  [1995,"ashin","陳信宏｜1995 年 So Band 成立後，可以從主唱和創團者的角度聊跟怪獸、錢佑達組團。"],
+  [1997,"ashin","陳信宏｜1997 年野台演出前一晚，曾在大安森林公園顧舞台器材。顧器材是阿信的親歷；誰陪他、玩家是否去找他，依本局劇情。"],
+  [1992,"masa","蔡昇晏｜附中時期與吉他社結緣。"],
+  [1995,"masa","蔡昇晏｜以貝斯手身分加入已經成立的 So Band。"],
+  [1997,"masa","蔡昇晏｜1997 年為野台報名取團名時採用了自己在 BBS 使用的 Mayday 帳號。可以認出那是自己的帳號，當時還不知道這個名字會沿用多久。"],
+  [1992,"stone","石錦航｜就讀師大附中。"],
+  [1997,"stone","石錦航｜受邀加入樂團時接到電話，從淡水趕到行天宮。確切日期未定，劇情走到受邀之後才回憶。"],
+  [1997,"stone","石錦航｜1997 年野台開唱時已是團裡的吉他手，可以從自己的位置聊那次演出。1995 年 So Band 最早三人組團的經過屬於前史。"],
+  [1999,"guanyou","冠佑｜加入前經營練團室，其他四人在練團室櫃台邀他來打鼓。到 1999 年已受邀的情節才回憶這次邀請；不要編定某一天。"],
+  [1999,"guanyou","冠佑｜首張專輯發行時已是鼓手。附中吉他社、So Band 創立、1997 年野台都屬其他團員的早年經歷；即使到了 2026 年，也不能把自己放回那天的鼓座。"],
+  [1997,"band","1997 年 3 月 29 日演出後｜在大安森林公園露天音樂台參加野台開唱。報名用的 Mayday 取自瑪莎的 BBS 帳號。台上的團員與台下的聽眾要分清楚；不要把後來才加入的冠佑放上當天的鼓座。"],
+  [1998,"band","1998，合輯發表後｜五月天以〈軋車〉參與角頭音樂的《ㄞ國歌曲》。這時已經有作品收進合輯；團名下的第一張創作專輯還在後面。"],
+  [1998,"band","1998 年 6 月，《擁抱》合輯發行後｜五月天參與這張合輯的製作、編曲與錄音。只按當年的參與身分回顧，不能把集體署名推成個人的製作細節。"],
+  [1999,"band","首張專輯發行前（精確日未詳）｜樂團送出 Demo 尋找發片機會，獲李宗盛賞識後簽入滾石。出道前冠佑加入擔任鼓手。依劇情已走到的事件分別回憶，不能假定簽約當天就是鼓手加入那天。"],
+  [1999,"band","1999 年 7 月 7 日發片後｜滾石發行五月天《第一張創作專輯》。此時一起出道的是阿信、怪獸、石頭、瑪莎與冠佑。即使玩家與他同年相識，也不能自行推定玩家參與錄音或陪他發片。"],
+  [1999,"band","1999 年 8 月，演出後｜五月天首次在台北市立體育場辦萬人演唱會。回想這場時，各自從當時的演出身分回顧；玩家是否買票、站在哪裡，由故事決定。"],
+  [2000,"band","2000 年 7 月 7 日發片後｜五月天第二張創作專輯《愛情萬歲》由滾石發行。也要等故事走到發片後，才能當成已發行的專輯來聊。"],
+  [2001,"band","2001 年，事件發生後｜《人生海海》發行、《你要去哪裡》巡演及暫別舞台，依各事件發生順序回顧。"],
+  [2003,"band","2003 年，事件發生後｜復出後推出《時光機》。"],
+  [2004,"band","2004 年，事件發生後｜發行《神的孩子都在跳舞》。"],
+  [2006,"band","2006 年，事件發生後｜發行《為愛而生》。"],
+  [2008,"band","2008 年，事件發生後｜發行《後青春期的詩》。"]
+];
 
 function buildEraBackgroundPrompt(settings, characterId) {
   if (!settings || settings.storyWorld !== "modern") return "";
-  const period = settings.storyPeriod || "2026";
-  const labels = {
-    "1990-2000": "1990–2000（從 1990 年起步）",
-    "2000-2010": "2000–2010（以 2000–2009 年為主要區間）",
-    "2010-2020": "2010–2020（以 2010–2019 年為主要區間）",
-    "2020-now": "2020–現在（不鎖定單一年份的當代時間線）",
-    "2026": "2026 當下（固定故事年份）"
-  };
+  const year = settings.currentStoryYear;
+  const period = year < 2000 ? "1990-2000" : year < 2010 ? "2000-2010" : year < 2020 ? "2010-2020" : year < 2026 ? "2020-now" : "2026";
+  const memories = datedStoryMemories.filter(([since, owner]) => since <= year && (owner === "band" || characterId === "group" || owner === characterId));
   const common = [
     "- 這是玩家選擇的現代平行世界時間線。時代背景會自動提供，不要求玩家手動建立世界書；但玩家填寫的身份、關係、目前劇情和共同背景仍然有效。",
     "- 以台灣、台北生活圈和五月天的公開歷史作為預設文化背景。角色用語、交通、校園、工作、通訊、音樂消費與演出環境，都要符合所選年代。",
     "- 時代素材要自然融入對話和行動，不要每輪堆砌懷舊物件，也不要向玩家講解提示詞或主動背誦歷史。",
-    "- 不要把裝置現在日期當成故事年份。以玩家明確設定的目前劇情、已保存時間軸和對話中確認的年份為準；玩家未指定具體年份時，從所選階段的起始年份開局（依序為 1990、2000、2010、2020、2026），已開始的故事則接續已確認的進度，不要擅自跳年。",
+    "- 不要把裝置現在日期當成故事年份。以玩家明確設定的目前劇情、已保存時間軸和對話中確認的年份為準；玩家未指定具體年份時，從玩家選的年份開局，已開始的故事則接續已確認的進度，不要擅自跳年。",
     "- 重要公開歷史事件、團員加入與離開、專輯發行和演出年份必須依時間順序；尚未發生的事不能當成角色已經知道或已經完成的事。",
     "- 五月天的真實公開經歷是背景參考，不代表玩家與角色之間的虛構感情、私人秘密或共同回憶。玩家自訂關係只屬於本遊戲平行世界，不可冒充真實人物的現實私生活。",
     "- 不要因為模擬器使用 LINE 介面，就推定角色在所有年代都能使用 LINE；遊戲介面只是呈現方式，角色世界中的通訊方式必須符合所選年代。"
@@ -1129,7 +1139,6 @@ function buildEraBackgroundPrompt(settings, characterId) {
     "2000-2010": [
       "- 本階段以 2000–2009 年為主；2000 年代初期與後期的科技普及程度不同，必須按具體年份使用，不可把智慧型手機和現代社群習慣提前。",
       "- 2000 年代初期以手機通話與簡訊、家用電腦、網路論壇、BBS、MSN、數位相機、CD 與 MP3 播放器等生活經驗為參考；LINE 尚未推出，不可在 2000 年代前半當作日常通訊工具。",
-      "- 五月天公開發展按年份理解：2000 年《愛情萬歲》；2001 年《人生海海》與《你要去哪裡》巡迴演唱會，之後進入團員服役與暫別歌壇階段；2003 年回到舞台並推出《時光機》；2004 年《神的孩子都在跳舞》；2006 年《為愛而生》；2008 年《後青春期的詩》。不得把後來的作品、巡演或成就提前。",
       "- 依當時情況自然描寫唱片行、實體專輯、音樂電視、廣播、報紙雜誌、校園演出、售票演唱會與網路音樂論壇；不要把今日串流平台和短影音宣傳方式套進 2000 年代初期。",
       "- 團員服役、休團、復出和各張專輯的時間點要分清楚；不要把休團期間寫成五人每天都在一起練團，也不要擅自推定每個人的私人行程。",
       "- 2000 年代是從早期樂團走向大型舞台的重要階段，但角色仍然有普通生活、工作、學業與人際關係，不要每段對話都變成演藝事業報告。"
@@ -1142,16 +1151,14 @@ function buildEraBackgroundPrompt(settings, characterId) {
       "- 故事可涉及成熟的音樂職涯、工作安排、巡演、創作、媒體與日常生活，但依玩家目前劇情逐步展開，不要預設玩家和角色已經認識多年。"
     ],
     "2020-now": [
-      "- 這是一條從 2020 年開始、可以隨玩家劇情延續到現在的開放式當代時間線；若玩家沒有指定具體年份，不要自動把故事定在 2026 年。",
       "- 智慧型手機、LINE、社群平台、視訊通話、串流音樂、線上購物和數位支付已是常見生活工具；使用方式仍依角色個性、工作和玩家設定，不要每輪都提及科技。",
       "- 2020–2022 年疫情對生活、工作、演出和旅行的影響必須依具體年份與情節判斷，不可把整段期間都寫成封城，也不可預設每場演出都取消；之後的生活逐步恢復，但仍要尊重事件年份。",
       "- 五月天的作品、巡演與公開活動只按有根據的公開資料和具體年份提及；不確定時不要編造。"
     ],
     "2026": [
-      "- 故事年份固定為 2026 年。除非玩家明確修改時間線，角色的日常科技、通訊、交通、音樂消費與社會環境都以 2026 年台灣生活為基準。",
       "- 智慧型手機、LINE、社群平台、串流音樂、視訊通話、數位支付和 AI 工具可以自然出現；不要為了展示現代感而每輪刻意提起。",
       "- 不要把真實世界的即時新聞、人物當日行程或未經核實的事件自動塞入故事；玩家沒有提及時，保持虛構平行世界的日常連貫。",
-      "- 若玩家在目前劇情中設定了更具體的月份、日期或地點，以玩家設定為準；不要把 2026 年以外的舊聊天內容當成現在發生。"
+      "- 若玩家在目前劇情中設定了更具體的月份、日期或地點，以玩家設定為準；依目前故事年份區分舊聊天與現在的事。"
     ]
   };
   const rules = [
@@ -1162,21 +1169,14 @@ function buildEraBackgroundPrompt(settings, characterId) {
   ];
   return [
     "",
-    "【自動載入時代背景｜" + (labels[period] || labels["2026"]) + "】",
+    "【故事起點 " + settings.storyPeriod + " 年｜目前 " + year + " 年】",
     ...common,
     ...(eras[period] || eras["2026"]),
     "【第一階段的個人記憶與公開團史】",
     "以下是依時間排序的作者資料。每則只在該事件已發生後，才是參與者的回憶。未定月份的事件，在同一年內須有劇情確認已發生才回顧。回憶別年不會推進現在的劇情。",
     "每位發言者只把自己的經歷說成第一人稱。團史以當時的實際陣容為準。群聊每換一位發言者就切換視角。現代人設裡的團內交情、與玩家熟識的描述都要服從本局年份與玩家設定；1990 起點不預設五人已相識。",
     "年份只決定角色走過哪些事。玩家的相識時間、是否到場、當時和誰在一起，只依玩家設定或已演出的劇情。即使是戀人，也可以今天才第一次聽他說起某段往事。",
-    ...(characterId === "group" ? Object.values(earlyMemberMemories).flat() : earlyMemberMemories[characterId] || []),
-    "1997 年 3 月 29 日演出後｜在大安森林公園露天音樂台參加野台開唱。報名用的 Mayday 取自瑪莎的 BBS 帳號。台上的團員與台下的聽眾要分清楚；不要把後來才加入的冠佑放上當天的鼓座。",
-    "1998，合輯發表後｜五月天以〈軋車〉參與角頭音樂的《ㄞ國歌曲》。這時已經有作品收進合輯；團名下的第一張創作專輯還在後面。",
-    "1998 年 6 月，《擁抱》合輯發行後｜五月天參與這張合輯的製作、編曲與錄音。只按當年的參與身分回顧，不能把集體署名推成個人的製作細節。",
-    "首張專輯發行前（精確日未詳）｜樂團送出 Demo 尋找發片機會，獲李宗盛賞識後簽入滾石。出道前冠佑加入擔任鼓手。依劇情已走到的事件分別回憶，不能假定簽約當天就是鼓手加入那天。",
-    "1999 年 7 月 7 日發片後｜滾石發行五月天《第一張創作專輯》。此時一起出道的是阿信、怪獸、石頭、瑪莎與冠佑。即使玩家與他同年相識，也不能自行推定玩家參與錄音或陪他發片。",
-    "1999 年 8 月，演出後｜五月天首次在台北市立體育場辦萬人演唱會。回想這場時，各自從當時的演出身分回顧；玩家是否買票、站在哪裡，由故事決定。",
-    "2000 年 7 月 7 日發片後｜五月天第二張創作專輯《愛情萬歲》由滾石發行。從第二階段的 2000 年起點開局，也要等故事走到發片後，才能當成已發行的專輯來聊。",
+    ...memories.map(([, , memory]) => memory),
     ...rules
   ].join("\n");
 }
