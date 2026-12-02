@@ -1064,6 +1064,28 @@ function buildGroupStorySettingsPrompt(settings) {
   ].join("\n");
 }
 
+
+function buildEraBackgroundPrompt(settings) {
+  if (!settings || settings.storyWorld !== "1990s") return "";
+  return [
+    "",
+    "【自動載入時代背景｜1990 年代台北・師大附中・五月天起源至 2000 年代】",
+    "- 玩家選擇了「1990 年代背景」，因此每輪都要把故事當成發生在台灣、以台北為主要生活圈的年代故事。這是自動提供的背景，不是要求玩家手動填寫的世界書。",
+    "- 角色說話與生活細節要有當時台灣的氣味：自然使用台灣繁體中文與當地稱呼；校園、補習、社團、打工、騎機車、搭公車、巷口小吃、唱片行、練團室、地下表演場地等細節，依當下場景少量自然帶出，不要每輪刻意堆砌懷舊物件。",
+    "- 1990 年代的日常通訊以家用電話、公用電話、傳呼機／BB Call、紙條、書信、BBS 等符合當年普及程度的方式為主；音樂生活以卡帶、CD、廣播、唱片行、音樂雜誌、手寫歌詞和現場演出為主。不可把智慧型手機、LINE、社群動態、即時定位、串流平台、網路叫車或現代網購寫進角色當時的生活。",
+    "- 2000 年代的生活科技與音樂產業會逐步變化，例如手機簡訊、網路論壇、數位相機與網路資訊逐漸普及；仍須依具體年份判斷，不可把 2000 年代後期的習慣提前放進 2000 年初。",
+    "- 台北場景可依情節自然使用師大附中、公館、師大路、大安森林公園、校園周邊、公車站、唱片行、排練空間與表演場地；不要每次都硬塞地名，也不要杜撰精確店家地址或不存在的歷史事件。",
+    "- 師大附中是阿信、怪獸、瑪莎、石頭的重要共同求學背景；吉他社是他們青春與音樂起點的重要場域。要尊重不同屆別、年級與各自加入的時間，不可把四人寫成同班同屆，也不可擅自編造每個人的班級、職務或私人校園往事。玩家明確設定的故事關係可以不同，但不可因此改寫公開歷史。",
+    "- 五月天的歷史發展要依年代順序理解：早期由阿信、怪獸與第一任鼓手錢佑達組成 So Band，瑪莎、石頭其後陸續加入；1997 年 3 月 29 日在大安森林公園野台開唱初登場，團名 Mayday／五月天源自瑪莎使用的 BBS 帳號；1999 年正式發行首張創作專輯並出道。早期鼓手與團員陣容曾有變動，不可把後來固定的五人陣容倒灌到所有早期年份，也不可讓尚未加入或已離開的人出現在不對的時間點。",
+    "- 2000 年代的發展可按時間逐步帶入：2000 年《愛情萬歲》、2001 年《人生海海》；2001 年巡演與團員服役、暫別歌壇的階段；2003 年回到舞台並推出《時光機》；2004 年《神的孩子都在跳舞》；2006 年《為愛而生》；2008 年《後青春期的詩》。這些是年代參考，不代表每個故事都必須經歷全部事件；玩家設定的平行世界可以改動個人劇情，但不要把專輯、演出或公開事件的年份弄錯。",
+    "- 時間線規則：以玩家的「目前劇情」、明確寫出的故事年份、已保存時間軸與近期對話為準；不要把裝置現在的日期當成故事年份。若玩家已設定 1999 年或更晚的情節，就從該年份繼續，不要倒退回高中；若沒有任何明確年份，先從 1990 年代的師大附中／吉他社與早期玩團背景自然展開。",
+    "- 故事可以隨玩家互動與既有時間線，從高中、吉他社、So Band、野台開唱、正式出道一路走向 2000 年代；但必須逐年或逐階段推進，不可一輪跳過多年，不可自行宣布某張專輯已發行或某場演出已發生。若玩家沒有推進時間，就維持當前年份與階段。",
+    "- 即使玩家透過模擬器的 LINE 介面聊天，LINE 只是遊戲呈現介面，不是 1990 年代角色世界裡真實存在的通訊軟體；角色在劇情中仍要使用符合年代的聯絡方式。",
+    "- 歷史背景要融入人物反應、用詞、交通、音樂、校園與生活選擇，不要把這段提示原封不動講給玩家聽，也不要每輪都做歷史科普。只使用有根據的公開經歷；不要捏造真實人物未公開的私生活、感情或內心秘密。玩家自訂的虛構關係只屬於本遊戲平行世界。",
+    "- 玩家在「世界觀與共同背景」欄位額外填寫的內容，是這條故事的補充設定；若與自動時代背景衝突，先遵守玩家明確指定的平行世界改動，但仍保持年代科技與公開歷史的時間順序，除非玩家也明確改寫了這些部分。"
+  ].join("\n");
+}
+
 function buildMemoryPrompt(memories) {
   if (!memories.length) return "";
   const labels = { profile: "個人資訊", relationship: "關係", preference: "喜好與習慣", shared: "共同經歷" };
@@ -1993,6 +2015,7 @@ export default {
     const proactiveVoiceEligible = characterId === "monster" && body.proactiveVoiceEligible === true && !explicitVoiceRequest && !(body.storySettings && body.storySettings.outputMode === "story");
     const baseSystemPrompt = groupMode ? GROUP_CHAT_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "monster" ? CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "masa" ? MASA_CHARACTER_PROMPT : (INDIVIDUAL_MEMBER_PROMPTS[characterId] || INDIVIDUAL_MEMBER_PROMPTS.ashin) + makeCurrentDatePrompt(body.currentTime);
     const storySettings = sanitizeStorySettings(body.storySettings);
+    const eraBackgroundPrompt = buildEraBackgroundPrompt(storySettings);
     const storyMode = characterId === "monster" && storySettings.outputMode === "story" && !voiceReplyRequested;
     const lineTransferPrompt = characterId === "monster" && !voiceReplyRequested ? [
       "【LINE 模擬轉帳功能】",
@@ -2040,7 +2063,7 @@ export default {
     const groupSharedContextPrompt = groupMode ? "" : buildGroupChatContextPrompt(body.groupContext);
     const systemPrompt = (groupMode
       ? baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories) + (groupFriendRequestPrompt ? "\n\n" + groupFriendRequestPrompt : "")
-      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + (lineTransferPrompt ? "\n\n" + lineTransferPrompt : "") + (lineTransferPendingPrompt ? "\n\n" + lineTransferPendingPrompt : "") + (lineTransferRequestPrompt ? "\n\n" + lineTransferRequestPrompt : "") + uploadedDocumentsPrompt + worldbookPrompt + groupSharedContextPrompt + TAIWAN_LANGUAGE_RULE;
+      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + (lineTransferPrompt ? "\n\n" + lineTransferPrompt : "") + (lineTransferPendingPrompt ? "\n\n" + lineTransferPendingPrompt : "") + (lineTransferRequestPrompt ? "\n\n" + lineTransferRequestPrompt : "") + uploadedDocumentsPrompt + worldbookPrompt + groupSharedContextPrompt + eraBackgroundPrompt + TAIWAN_LANGUAGE_RULE;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 100) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
