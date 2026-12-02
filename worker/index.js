@@ -603,7 +603,7 @@ function inferLineTransferAmount(replyText, messages) {
     if (!content) continue;
     const amount = parseLineTransferAmountFromText(content);
     if (!amount) continue;
-    const transferContext = /(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|轉錢|匯錢|錢給我|再來一點|再多一點|多給|再給|再轉|又轉|一筆|買包|買衣服)/.test(content);
+    const transferContext = /(?:轉帳|轉給|匯款|匯給|轉過去|匯過去|轉錢|匯錢|錢給我|再來一點|再多一點|多給|再給|再轉|又轉|一筆|買包|買衣服|(?:再|多給|多轉|加碼)\s*[零〇一二兩三四五六七八九十百千萬0-9,]+)/.test(content);
     if (transferContext) return amount;
   }
   // This is a fictional in-game transfer. If the character claims it is complete
