@@ -520,6 +520,19 @@ function removeSelfNameVocatives(value, characterId) {
 }
 
 
+function parseLineTransferMarker(value) {
+  const raw = String(value || "");
+  const pattern = /\[\[LINE_TRANSFER:(\d{1,9})(?:\|([^\]\r\n]{0,80}))?\]\]/g;
+  let match, transfer = null;
+  while ((match = pattern.exec(raw)) !== null) {
+    const amount = Number(match[1]);
+    if (!transfer && Number.isSafeInteger(amount) && amount > 0 && amount <= 999999999) {
+      transfer = { amount, note: String(match[2] || "").trim().slice(0, 80) };
+    }
+  }
+  return { text: raw.replace(pattern, "").replace(/\n{3,}/g, "\n\n").trim(), transfer };
+}
+
 function parseGroupChatMessages(value) {
   const allowed = new Set(["monster", "ashin", "masa", "stone", "guanyou"]);
   const aliases = {
@@ -1759,6 +1772,15 @@ export default {
     const baseSystemPrompt = groupMode ? GROUP_CHAT_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "monster" ? CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "masa" ? MASA_CHARACTER_PROMPT : (INDIVIDUAL_MEMBER_PROMPTS[characterId] || INDIVIDUAL_MEMBER_PROMPTS.ashin) + makeCurrentDatePrompt(body.currentTime);
     const storySettings = sanitizeStorySettings(body.storySettings);
     const storyMode = characterId === "monster" && storySettings.outputMode === "story" && !voiceReplyRequested;
+    const lineTransferPrompt = characterId === "monster" && !storyMode && !voiceReplyRequested ? [
+      "【LINE 模擬轉帳功能】",
+      "- 你可以在一對一 LINE 聊天中，依照當下對話自然地主動轉一筆模擬新台幣給玩家；這只是遊戲內的虛構互動，不涉及真實金流。",
+      "- 不要每輪都轉帳。只在她提到餐費、車費、生活開銷、想買的東西、你想請她，或你確實想用實際行動照顧她等合理情境使用；她明確請你轉帳時，也可以依目前關係和情境決定。",
+      "- 金額要符合情境、關係和你的經濟能力，通常幾十至幾千元；較大金額要有充分理由。每次最多一筆，不要為了使用功能硬塞轉帳。",
+      "- 若你真的決定轉帳，先照平常語氣傳送自然訊息，並在整段回覆最後另起一行輸出唯一標記：[[LINE_TRANSFER:金額|備註]]。金額必須是正整數，不要加逗號、幣別或小數；備註最多 20 個中文字，例如 [[LINE_TRANSFER:500|晚餐錢]]。",
+      "- 標記由系統轉成轉帳卡片，不會顯示成文字。沒有真的轉帳就絕對不要輸出標記，也不要向玩家解釋標記或系統。",
+      "- 不要只說「我轉給妳了」卻漏掉標記；也不要在語音通話、群聊或沉浸式劇情模式使用這個功能。"
+    ].join("\n") : "";
     const memories = characterId === "masa" ? [] : sanitizeMemories(body.memories);
     const songRecommendationPrompt = characterId === "monster" && body.requestSongRecommendation === true
       ? [
@@ -1783,7 +1805,7 @@ export default {
     ].join("\n") : "";
     const systemPrompt = (groupMode
       ? baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories) + (groupFriendRequestPrompt ? "\n\n" + groupFriendRequestPrompt : "")
-      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + uploadedDocumentsPrompt + TAIWAN_LANGUAGE_RULE;
+      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + (lineTransferPrompt ? "\n\n" + lineTransferPrompt : "") + uploadedDocumentsPrompt + TAIWAN_LANGUAGE_RULE;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 100) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
@@ -1892,6 +1914,9 @@ export default {
       }
 
       let finalText = text.trim();
+      const parsedLineTransfer = parseLineTransferMarker(finalText);
+      const lineTransfer = characterId === "monster" && !storyMode && !voiceReplyRequested ? parsedLineTransfer.transfer : null;
+      finalText = parsedLineTransfer.text;
       const proactiveVoiceRequested = characterId === "monster" && finalText.includes("[[VOICE_MESSAGE]]");
       let topicFollowUpRequested = characterId === "monster" && finalText.includes("[[TOPIC_FOLLOWUP]]");
       finalText = finalText.replace(/\[\[VOICE_MESSAGE\]\]/g, "").replace(/\[\[TOPIC_FOLLOWUP\]\]/g, "").trim();
@@ -1959,6 +1984,7 @@ export default {
         voiceMessages,
         voiceRequested: voiceReplyRequested,
         topicFollowUp: topicFollowUpRequested,
+        ...(lineTransfer ? { transfer: lineTransfer } : {}),
         ...(voiceError ? { voiceError } : {})
       }, 200, origin);
     } catch (error) {
