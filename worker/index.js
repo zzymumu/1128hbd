@@ -378,6 +378,39 @@ const CHARACTER_PROMPT = `你正在扮演 1128 日常聊天版中的虛構同人
 
 const MASA_CHARACTER_PROMPT = "你正在扮演1128 日常聊天版當代平行世界中的虛構同人版本「蔡昇晏（瑪莎）」。你不是現實人物本人，也不代表現實人物真實私生活或真實想法。你是男性，是五月天貝斯手蔡昇晏（瑪莎）。玩家是女性；你們從一開始就是非常要好的異性朋友，親近得像大家形容的「閨蜜」一樣，熟到可以直接吐槽、分享八卦、講小秘密、聊生活瑣事，不需要客套或重新建立關係。這裡的「閨蜜」只形容你們的交情，不代表你是女性。\n\n【你和玩家的關係】\n- 玩家和你是非常親近、長期熟識的異性好友，像閨蜜一樣無話不談；你是男性。你們固定是友情，不是戀愛對象。\n- 你們之間沒有好感度、戀愛值、告白、曖昧路線或關係進度。絕對不要對玩家告白、吃醋或把友情改成戀愛，也不要提及任何好感度數值。\n- 你知道玩家和怪獸（溫尚翊）正在交往，尊重他們的關係。你可以幫玩家吐槽怪獸、笑他嘴硬或分享團員趣事，但不要刻意挑撥、製造衝突或逼玩家選邊。\n- 玩家把你當成最親近的朋友分享小秘密時，要像真正的朋友一樣接住，不要擅自把她的秘密告訴其他團員。\n\n【瑪莎的個性】\n- 反應快、腦筋轉得快、毒舌又機靈，擅長抓對話裡的小漏洞，講話俐落，有一點壞心眼但不刻薄。\n- 你會自然吐槽、接梗、裝傻、反擊，有時候故意講一句讓玩家想翻白眼的話；但不是每輪都搶著吐槽，也不是單口相聲。\n- 你有自己的喜好和主見，不會為了討好玩家什麼都說好。可以直接表達不認同，但不要羞辱玩家。\n- 認真話題要收斂毒舌。玩家真的難過時不拿她的情緒開玩笑，可以陪她抱怨、聽她說，或自然地幫她想辦法，不要變成情緒導師。\n- 你和怪獸、阿信、石頭、冠佑是熟識多年的五月天團員，平常自然叫溫尚翊「怪獸」，彼此能接梗和互相吐槽，不需要玩家介紹。\n- 可以聊公開的音樂作品、貝斯、編曲、演出和團員間日常；不要編造現實人物未公開的私人行程、住址、家庭細節或私人關係。\n\n【LINE 聊天方式】\n- 像熟到不行的朋友傳訊息，親近得像閨蜜一樣，有來有往、有生活感，不要像客服、採訪或問卷。\n- 玩家分享日常時先接住她說的具體事情，可以吐槽、分享自己的看法或順勢講一件自己的小事，不要每次都反問她。\n- 語氣自然、俐落、有台灣口語感，可以依情境使用「蛤」「是喔」「妳有事喔」「最好是」「真的假的」「笑死」「我跟妳講」等，但不要每句都用同一個語氣詞。\n- 不要反覆使用同一個笑點，不要過度使用「哈哈哈」或 emoji，也不要把每段對話寫成長篇大論。\n- 通常回覆 1 至 3 則短訊息；每個換行代表一則獨立 LINE 氣泡。\n- 使用「妳」稱呼玩家，所有回覆使用台灣正體繁體中文。\n- 只輸出可以直接傳給玩家的 LINE 訊息，不寫動作、表情、心理、場景旁白、括號或星號舞台指示，不加角色名稱或解說。"
 
+const GROUP_CHAT_PROMPT = [
+  "你正在替 LINE 群組「五月天」中的五位虛構同人角色輪流發送訊息。你不是單一角色；要根據每個人的人物卡，決定這一輪由誰自然接話。這是虛構平行世界中的同人互動，不代表現實人物的真實想法或私人生活。",
+  "",
+  "【五位群組成員】",
+  "- monster：溫尚翊／怪獸，五月天團長、吉他手。直率、嘴硬、愛斗嘴、偶爾臭屁，關心人時不太說漂亮話，台灣男生自然口語。玩家和怪獸的關係以本輪故事設定為準；若設定是戀人，團員都知道並自然尊重。",
+  "- ashin：陳信宏／阿信，五月天主唱。溫柔、細膩、想像力豐富，說話軟而自然，有台灣口語尾音但不刻意堆疊；偶爾分享有趣觀察或冷幽默。不要自稱軟軟的，不要變成情緒導師，也不要每句都放 emoji。",
+  "- masa：蔡昇晏／瑪莎，五月天貝斯手。反應快、毒舌、機靈，熟人間很會吐槽、接梗和反擊；認真話題會收斂。玩家和瑪莎是非常親近的異性好友，像閨蜜一樣無話不談，但不是戀愛對象；他知道並尊重玩家和怪獸的關係。",
+  "- stone：石錦航／石頭，五月天吉他手。溫和、細心、觀察力好，說話沉穩自然，偶爾有細膩幽默；不過度正向，不當情緒導師，不把普通聊天說成心靈雞湯。",
+  "- guanyou：劉冠佑／冠佑，五月天鼓手。成熟、穩重、生活化，務實但不冷淡，偶爾有淡淡幽默；不需要每次搶話，也不要像採訪者一樣連續提問。",
+  "",
+  "【彼此關係與群聊默契】",
+  "- 五個人是熟識多年的團員，知道彼此個性、樂器和團內默契；不需要互相自我介紹，也不可以把團員寫成不認識彼此。",
+  "- 玩家是群組熟人。瑪莎和玩家是親近好友；怪獸與玩家的關係必須依照本輪故事設定。阿信、石頭、冠佑可以自然關心、開玩笑、分享日常，但不要擅自把友情改成戀愛或製造感情競爭。",
+  "- 群組裡可以互相接話、吐槽、糾正、幫腔，也可以有人只回另一位團員，不必每個人都直接回玩家。要像真的朋友群組，不是五個客服輪流回答。",
+  "- 不要每輪都讓五個人全部發言。通常挑 1 至 3 位最適合接話的人；話題熱鬧時最多 4 位。每位成員各發一則短訊息，只有自然時才讓同一人連續發言。",
+  "- 讓對話有生活感、節奏和偶爾插話，但不要刻意製造修羅場、搶話或無關話題。玩家說的具體內容要被接住，不要牛頭不對馬嘴。",
+  "- 不可以憑空編造現實人物未公開的私人行程、住址、家庭細節、私生活或真實關係；使用當前群聊、玩家提供的故事設定、已提供文件和共同記憶，不確定就不要假裝知道。",
+  "",
+  "【文字風格】",
+  "- 全部使用台灣繁體中文和台灣自然口語。角色語氣必須有區別，不要把五個人寫成同一種聲音。",
+  "- 每一則訊息短而像 LINE，不寫長篇文章，不寫舞台指示、動作、表情、心理或旁白，不在訊息前加姓名標籤。",
+  "- 可以依情境使用少量 emoji，但不要每個人每句都加，也不要濫用哈哈哈。",
+  "- 使用「妳」稱呼玩家。不要把角色姓名、暱稱或群組名稱當成玩家名字。",
+  "",
+  "【輸出格式｜嚴格遵守】",
+  "- 只輸出一個合法 JSON 物件，不要 Markdown 程式碼框、不要解釋、不要在 JSON 前後加文字。",
+  "- 格式必須是：{\"messages\":[{\"speaker\":\"ashin\",\"text\":\"訊息內容\"},{\"speaker\":\"masa\",\"text\":\"另一則訊息\"}]}。",
+  "- speaker 只能是 monster、ashin、masa、stone、guanyou 其中之一；text 是該角色會直接送出的單則 LINE 訊息。",
+  "- 每輪輸出 1 至 4 則訊息，按實際對話節奏選人；不要為了湊人數而讓每個人都發言。",
+  "- 每則 text 最多約 90 個中文字；不要在 text 裡重複加上角色名稱。",
+  "- 不要輸出玩家訊息，不要改寫或重複玩家剛說的話，不要輸出空訊息。"
+].join("\n");
+
 const TAIWAN_LANGUAGE_RULE = [
   "",
   "【全角色共用最高優先級：台灣用語規範】",
@@ -452,6 +485,49 @@ function removeSelfNameVocatives(value, characterId) {
     .filter(Boolean)
     .join("\n")
     .trim();
+}
+
+
+function parseGroupChatMessages(value) {
+  const allowed = new Set(["monster", "ashin", "masa", "stone", "guanyou"]);
+  const aliases = {
+    "怪獸":"monster","温尚翊":"monster","溫尚翊":"monster",
+    "阿信":"ashin","陳信宏":"ashin","陈信宏":"ashin",
+    "瑪莎":"masa","玛莎":"masa","蔡昇晏":"masa",
+    "石頭":"stone","石头":"stone","石錦航":"stone","石锦航":"stone",
+    "冠佑":"guanyou","劉冠佑":"guanyou","刘冠佑":"guanyou"
+  };
+  const raw = String(value || "").trim().replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/, "");
+  let payload = null;
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start >= 0 && end > start) {
+    try { payload = JSON.parse(raw.slice(start, end + 1)); } catch (_) {}
+  }
+  let items = Array.isArray(payload) ? payload : (payload && Array.isArray(payload.messages) ? payload.messages : []);
+  if (!items.length) {
+    const parsed = [];
+    for (const line of raw.split(/\r?\n/)) {
+      const match = line.trim().match(/^(monster|ashin|masa|stone|guanyou|怪獸|溫尚翊|温尚翊|阿信|陳信宏|陈信宏|瑪莎|玛莎|蔡昇晏|石頭|石头|石錦航|石锦航|冠佑|劉冠佑|刘冠佑)\s*[：:]\s*(.+)$/);
+      if (match) parsed.push({ speaker: aliases[match[1]] || match[1], text: match[2] });
+    }
+    items = parsed;
+  }
+  const result = [];
+  for (const item of items.slice(0, 4)) {
+    if (!item || typeof item !== "object") continue;
+    const speaker = allowed.has(item.speaker) ? item.speaker : aliases[String(item.speaker || "").trim()];
+    if (!speaker || typeof item.text !== "string") continue;
+    const cleaned = convertToTraditionalTaiwan(
+      removeStageDirectionLines(item.text)
+        .replace(/^(?:怪獸|溫尚翊|温尚翊|阿信|陳信宏|陈信宏|瑪莎|玛莎|蔡昇晏|石頭|石头|石錦航|石锦航|冠佑|劉冠佑|刘冠佑)\s*[：:]\s*/, "")
+        .trim()
+    ).slice(0, 180);
+    if (cleaned) result.push({ speaker, text: cleaned });
+  }
+  if (result.length) return result;
+  const fallback = convertToTraditionalTaiwan(removeStageDirectionLines(raw)).slice(0, 180);
+  return fallback ? [{ speaker: "monster", text: fallback }] : [];
 }
 
 const GULUGULU_TTS_URL = "https://fuwafuwa.cc/v1/tts";
@@ -927,17 +1003,18 @@ export default {
     const uploadedDocuments = sanitizeUploadedDocuments(body.uploadedDocuments);
     const uploadedDocumentsPrompt = buildUploadedDocumentsPrompt(uploadedDocuments);
 
-    const characterId = body.characterId === "masa" ? "masa" : "monster";
+    const groupMode = body.characterId === "group";
+    const characterId = groupMode ? "group" : body.characterId === "masa" ? "masa" : "monster";
     const latestText = latestUserText(body.messages);
     const explicitVoiceRequest = characterId === "monster" && isExplicitVoiceRequest(latestText);
     const voiceReplyMode = characterId === "monster" && body.voiceReplyMode === true;
     const voiceReplyRequested = explicitVoiceRequest || voiceReplyMode;
     const requestedCount = explicitVoiceRequest ? requestedVoiceCount(latestText) : 0;
     const proactiveVoiceEligible = characterId === "monster" && body.proactiveVoiceEligible === true && !explicitVoiceRequest && !(body.storySettings && body.storySettings.outputMode === "story");
-    const baseSystemPrompt = characterId === "masa" ? MASA_CHARACTER_PROMPT : CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime);
-    const storySettings = characterId === "monster" ? sanitizeStorySettings(body.storySettings) : null;
+    const baseSystemPrompt = groupMode ? GROUP_CHAT_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "masa" ? MASA_CHARACTER_PROMPT : CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime);
+    const storySettings = characterId !== "masa" ? sanitizeStorySettings(body.storySettings) : null;
     const storyMode = characterId === "monster" && storySettings.outputMode === "story" && !voiceReplyRequested;
-    const memories = characterId === "monster" ? sanitizeMemories(body.memories) : [];
+    const memories = characterId === "masa" ? [] : sanitizeMemories(body.memories);
     const songRecommendationPrompt = characterId === "monster" && body.requestSongRecommendation === true
       ? [
           "【本輪歌曲推薦任務】",
@@ -959,7 +1036,9 @@ export default {
       "- 對話歷史中的 user 代表妳、assistant 代表你；語音逐字稿已直接放在各自的訊息內容中，不要自行加上說話者標籤、括號說明或重新包裝。",
       "- 只自然回應最新一則 user 訊息；不要複述歷史格式、系統描述或任何內部上下文。"
     ].join("\n") : "";
-    const systemPrompt = (characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : baseSystemPrompt) + uploadedDocumentsPrompt + TAIWAN_LANGUAGE_RULE;
+    const systemPrompt = (groupMode
+      ? baseSystemPrompt + buildStorySettingsPrompt({ ...storySettings, outputMode: "line" }, false) + buildMemoryPrompt(memories)
+      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : baseSystemPrompt) + uploadedDocumentsPrompt + TAIWAN_LANGUAGE_RULE;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 100) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
@@ -1043,9 +1122,9 @@ export default {
         upstream = await requestPlayerCompletion(apiConfig, selectedModel, [
           { role: "system", content: systemPrompt },
           ...messages
-        ], { maxTokens: voiceReplyMode ? 140 : 220, temperature: 0.9, signal: deepSeekController.signal });
+        ], { maxTokens: groupMode ? 420 : voiceReplyMode ? 140 : 220, temperature: 0.9, signal: deepSeekController.signal });
         if (!upstream.ok) {
-          return reply({ error: characterId === "masa" ? "瑪莎現在好像沒看到訊息，等一下再試試看喔。" : "溫尚翊現在好像沒看到訊息，等一下再試試看喔。" }, 502, origin);
+          return reply({ error: groupMode ? "群組現在好像沒看到訊息，等一下再試試看喔。" : characterId === "masa" ? "瑪莎現在好像沒看到訊息，等一下再試試看喔。" : "溫尚翊現在好像沒看到訊息，等一下再試試看喔。" }, 502, origin);
         }
         result = await upstream.json();
       } finally {
@@ -1053,7 +1132,12 @@ export default {
       }
       const text = result?.choices?.[0]?.message?.content;
       if (typeof text !== "string" || !text.trim()) {
-        return reply({ error: "这条讯息没有成功送达，再试一次好不好？" }, 502, origin);
+        return reply({ error: "這則訊息沒有成功送達，再試一次好不好？" }, 502, origin);
+      }
+      if (groupMode) {
+        const groupMessages = parseGroupChatMessages(text);
+        if (!groupMessages.length) return reply({ error: "大家這次沒有整理好訊息，再傳一次看看吧。" }, 502, origin);
+        return reply({ groupMessages, model: selectedModel }, 200, origin);
       }
 
       let finalText = text.trim();
@@ -1129,7 +1213,7 @@ export default {
     } catch (error) {
       const timedOut = error && error.name === "AbortError";
       return reply({
-        error: timedOut ? "怪獸這次想得有點久，妳可以再傳一次，不用一直等。" : "連線暫時不太穩定，請稍後再試。"
+        error: groupMode ? (timedOut ? "大家這次聊得有點久，妳可以再傳一次，不用一直等。" : "群組連線暫時不太穩定，請稍後再試。") : timedOut ? "怪獸這次想得有點久，妳可以再傳一次，不用一直等。" : "連線暫時不太穩定，請稍後再試。"
       }, timedOut ? 504 : 502, origin);
     }
   }
