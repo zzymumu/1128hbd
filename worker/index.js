@@ -911,9 +911,6 @@ function sanitizeMemories(raw, query) {
 }
 
 
-function storyStartYear
-
-
 function storyStartYear(value, legacy) {
   const periods = {"1990-2000":"1992", "2000-2010":"2000", "2010-2020":"2010", "2020-now":"2020"};
   const year = String(value ?? "");
@@ -1022,7 +1019,6 @@ function buildUploadedDocumentsPrompt(documents, query) {
   return buildRelevantDocumentsPrompt(documents, query, 5000);
 }
 
-async function requestPlayerCompletion
 async function requestPlayerCompletion(apiConfig, model, messages, options = {}) {
   const maxTokens = Number.isFinite(Number(options.maxTokens)) ? Number(options.maxTokens) : 220;
   const payload = {
