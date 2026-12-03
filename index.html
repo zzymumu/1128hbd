@@ -5199,7 +5199,6 @@ function lineParseTransferAmount(value){
     renderLine();
   }
   function saveLineStorySettings(){
-    const previousStorySettings=normalizeLineStorySettings(lineStore.storySettings);
     const identityChoice=$("#lineStoryIdentity")?.value||"";
     const identityCustom=String($("#lineStoryIdentityCustom")?.value||"").trim();
     lineStore.storySettings=normalizeLineStorySettings({
@@ -5222,7 +5221,7 @@ function lineParseTransferAmount(value){
       outputMode:$("#lineStoryOutputMode")?.value||"line",
       boundaries:$("#lineStoryBoundaries")?.value||""
     });
-    if(lineStore.storySettings.relationship==="reunion"&&previousStorySettings.relationship!=="reunion"){
+    if(lineStore.storySettings.relationship==="reunion"){
       const proactive=normalizeLineProactiveSettings(lineStore.proactiveSettings),entry=proactive.characters.monster;
       if(entry&&entry.enabled){entry.lastEvaluatedContextAt=0;entry.nextCheckAt=Date.now()+45*60*1000+Math.floor(Math.random()*45*60*1000)}
       lineStore.proactiveSettings=proactive;
