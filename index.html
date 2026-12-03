@@ -2094,7 +2094,7 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
     {id:"modern",label:"現代平行世界"},{id:"campus",label:"校園／學生生活"},{id:"entertainment",label:"娛樂圈／音樂產業"},
     {id:"workplace",label:"職場／工作場合"},{id:"fantasy",label:"架空／奇幻世界"},{id:"custom",label:"自訂世界"}
   ];
-  const LINE_STORY_TIMELINES=Array.from({length:37}, (_,index)=>({id:String(1990+index),label:(1990+index)+" 年"}));
+  const LINE_STORY_TIMELINES=Array.from({length:35}, (_,index)=>({id:String(1992+index),label:(1992+index)+" 年"}));
   const LINE_STORY_TONES=[
     {id:"natural",label:"自然生活化"},{id:"slow_burn",label:"慢熱曖昧"},{id:"sweet",label:"甜蜜親近"},
     {id:"dramatic",label:"戲劇張力"},{id:"comedy",label:"輕鬆幽默"},{id:"realistic",label:"寫實克制"},{id:"custom",label:"自訂風格"}
@@ -2580,10 +2580,14 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
     return saved.concat(timeline,lineMonsterLifeContextForPrompt());
   }
   function storyStartYear(value, legacy) {
-  const periods = {"1990-2000":"1990", "2000-2010":"2000", "2010-2020":"2010", "2020-now":"2020"};
+  const periods = {"1990-2000":"1992", "2000-2010":"2000", "2010-2020":"2010", "2020-now":"2020"};
   const year = String(value ?? "");
-  if (/^\d{4}$/.test(year) && +year >= 1990 && +year <= 2026) return year;
-  return Object.hasOwn(periods, year) ? periods[year] : legacy ? "1990" : "2026";
+  if (/^\d{4}$/.test(year)) {
+    const numericYear = Number(year);
+    if (numericYear >= 1992 && numericYear <= 2026) return year;
+    if (numericYear === 1990 || numericYear === 1991) return "1992";
+  }
+  return Object.hasOwn(periods, year) ? periods[year] : legacy ? "1992" : "2026";
 }
   function normalizeLineStorySettings(raw){
     const value=raw&&typeof raw==="object"?raw:{};
@@ -5144,7 +5148,7 @@ function lineParseTransferAmount(value){
       '<section class="line-story-section"><div class="line-story-section-title">01 · 故事世界</div><label class="line-story-label" for="lineStoryWorld">妳想進入哪一條故事線？</label><select class="line-story-select" id="lineStoryWorld">'+optionList(LINE_STORY_WORLDS,settings.storyWorld)+'</select>',
       '<label class="line-story-label" for="lineStoryWorldCustom">自訂世界名稱（選填）</label><input class="line-story-input" id="lineStoryWorldCustom" maxlength="160" value="'+lineEscape(settings.storyWorldCustom)+'" placeholder="例如：平行時空的台北、架空音樂產業">',
       '<label class="line-story-label" for="lineStoryBackground">世界觀與共同背景</label><textarea class="line-story-textarea tall" id="lineStoryBackground" maxlength="1600" placeholder="補充這條世界線的時間、地點、世界規則或共同背景……">'+lineEscape(settings.storyBackground)+'</textarea></section>',
-      '<section class="line-story-section" id="lineStoryTimelineBlock" '+timelineHidden+'><div class="line-story-section-title">02 · 故事時間線</div><label class="line-story-label" for="lineStoryPeriod">妳想從哪一年開始故事？</label><select class="line-story-select" id="lineStoryPeriod">'+optionList(LINE_STORY_TIMELINES,settings.storyPeriod)+'</select><p class="line-story-note">角色依故事年份回憶自己的經歷。想跨年時，可以在聊天輸入「故事推進到 2001 年」或「隔年」。回憶往事時，故事時間會停在原處。</p></section>',
+      '<section class="line-story-section" id="lineStoryTimelineBlock" '+timelineHidden+'><div class="line-story-section-title">02 · 故事時間線</div><label class="line-story-label" for="lineStoryPeriod">妳想從哪一年開始故事？</label><select class="line-story-select" id="lineStoryPeriod">'+optionList(LINE_STORY_TIMELINES,settings.storyPeriod)+'</select><p class="line-story-note">五個階段：1992–1999 附中與成團；2000–2009 事業發展與重新出發；2010–2019 成熟期；2020–2025 近年與疫情前後；2026 當下。1990–1991 只保留為角色個人前史，不再作為故事起點。角色只讀取截至目前年份已發生的本人經歷。想跨年時，可以在聊天輸入「故事推進到 2001 年」或「隔年」；回憶往事不會推進現在。</p></section>',
       '<section class="line-story-section"><div class="line-story-section-title">03 · 我的身份</div><label class="line-story-label" for="lineStoryPlayerName">妳希望他怎麼稱呼妳？</label><input class="line-story-input" id="lineStoryPlayerName" maxlength="40" value="'+lineEscape(settings.playerName)+'" placeholder="可以留空，讓他自然稱呼妳"><label class="line-story-label" for="lineStoryPronoun">第二人稱</label><select class="line-story-select" id="lineStoryPronoun"><option value="妳" '+(settings.playerPronoun==="妳"?"selected":"")+'>妳</option><option value="你" '+(settings.playerPronoun==="你"?"selected":"")+'>你</option><option value="TA" '+(settings.playerPronoun==="TA"?"selected":"")+'>避免性別化稱呼</option></select><label class="line-story-label" for="lineStoryIdentity">妳的身份</label><select class="line-story-select" id="lineStoryIdentity">'+identityOptions+'</select><label class="line-story-label" for="lineStoryIdentityCustom">自訂身份（選填）</label><input class="line-story-input" id="lineStoryIdentityCustom" maxlength="100" value="'+lineEscape(identityKnown?"":settings.playerIdentity)+'" placeholder="例如：唱片公司老闆的女兒、攝影師"><label class="line-story-label" for="lineStoryPlayerProfile">身份補充</label><textarea class="line-story-textarea" id="lineStoryPlayerProfile" maxlength="1200" placeholder="年齡、職業、性格、背景、你希望他知道的事……">'+lineEscape(settings.playerProfile)+'</textarea></section>',
       '<section class="line-story-section"><div class="line-story-section-title">04 · 我們的關係</div><label class="line-story-label" for="lineStoryRelationship">目前關係</label><select class="line-story-select" id="lineStoryRelationship">'+optionList(LINE_STORY_RELATIONSHIPS,settings.relationship)+'</select><label class="line-story-label" for="lineStoryRelationshipCustom">自訂關係（選填）</label><input class="line-story-input" id="lineStoryRelationshipCustom" maxlength="240" value="'+lineEscape(settings.relationshipCustom)+'" placeholder="選擇自訂關係時，在這裡說明"><label class="line-story-label" for="lineStoryRelationshipHistory">關係歷史／分手原因／未解心結</label><textarea class="line-story-textarea tall" id="lineStoryRelationshipHistory" maxlength="1200" placeholder="例如：我們曾經交往五年，因為一次誤會分手，三年後在演唱會後台重逢……">'+lineEscape(settings.relationshipHistory)+'</textarea></section>',
       '<section class="line-story-section"><div class="line-story-section-title">05 · 怪獸的人設</div><label class="line-story-label" for="lineStoryMonsterPersona">妳想補充或調整他的性格嗎？</label><textarea class="line-story-textarea tall" id="lineStoryMonsterPersona" maxlength="1600" placeholder="例如：這條故事裡他比較慢熱，遇到感情問題不會逃避，但不太會直接說甜言蜜語。留空則沿用原本的溫尚翊人設卡。">'+lineEscape(settings.monsterPersona)+'</textarea></section>',
