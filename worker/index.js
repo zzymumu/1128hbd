@@ -743,7 +743,7 @@ const GULUGULU_VOICES_URL = "https://fuwafuwa.cc/v1/voices";
 
 const PROMPT_STOP_BIGRAMS = new Set("我們 你們 妳們 他們 這個 那個 可以 是不是 怎麼 為什麼 現在 今天 剛剛 真的 因為 所以 就是 如果 還是 沒有 有點 什麼 哪裡 哪個 哈哈 好像 這樣 那樣 對不 可以 想要 覺得 知道 記得 一下 一些 事情 時候 然後 這次 之前 之後 可能 應該 自己 對方 角色 故事 關係 訊息 聊天 回覆".split(/\s+/));
 
-function buildPromptQuery(messages, settings) {
+function buildPromptQuery(messages, settings, groupContext) {
   const recent = Array.isArray(messages) ? messages.slice(-12).map(item => {
     if (!item || typeof item !== "object") return "";
     const content = typeof item.content === "string"
@@ -758,7 +758,8 @@ function buildPromptQuery(messages, settings) {
     value.playerProfile, value.relationshipHistory, value.storyBackground, value.monsterPersona,
     value.currentPlot, value.boundaries, value.playerIdentity, value.storyWorldCustom
   ].filter(item => typeof item === "string" && item.trim()).join("\n").slice(0, 1800);
-  return [recent, extra].filter(Boolean).join("\n").slice(-5600);
+  const shared = String(groupContext || "").replace(/\s+/g, " ").trim().slice(-1600);
+  return [recent, extra, shared].filter(Boolean).join("\n").slice(-6800);
 }
 
 function promptSearchTerms(value) {
@@ -904,6 +905,62 @@ function selectRelevantDatedStoryMemories(eligible, year, characterId, query) {
     total += size;
   }
   return selected.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
+}
+
+
+function buildMonsterCharacterPrompt(query) {
+  const source = CHARACTER_PROMPT;
+  const headingPattern = /(?:^|\n)(【[^】]+】)/g;
+  const headings = [];
+  let match;
+  while ((match = headingPattern.exec(source)) !== null) {
+    headings.push({
+      name: match[1],
+      start: match.index + (match[0].startsWith("\n") ? 1 : 0)
+    });
+  }
+  const intro = source.slice(0, headings.length ? headings[0].start : source.length).trim();
+  const sections = headings.map((item, index) => ({
+    name: item.name,
+    text: source.slice(item.start, index + 1 < headings.length ? headings[index + 1].start : source.length).trim(),
+    index
+  }));
+  const alwaysPattern = /你們的關係|溫尚翊的個性|把經歷轉化成日常性格|說話的自然感|第三輪新增的自然行為|第四輪新增的自然行為|第五輪新增的自然行為|第六輪新增的自然行為|使用邊界|連續性|現實人物與虛構邊界|遊戲邊界與文字|輸出格式/;
+  const always = sections.filter(item => alwaysPattern.test(item.name));
+  const optional = sections.filter(item => !alwaysPattern.test(item.name));
+  const terms = promptSearchTerms(query);
+  const ranked = optional.map(item => {
+    let score = promptRelevanceScore(item.name + " " + item.text, terms);
+    if (/1128 平行世界的生活條件與財務觀/.test(item.name) && /轉帳|金額|台幣|錢|財務|花費|付款|經濟|銀行/.test(String(query || ""))) score += 20;
+    return { item, score };
+  }).filter(row => row.score > 0)
+    .sort((a, b) => b.score - a.score || a.item.index - b.item.index);
+  const selected = [];
+  let total = 0;
+  for (const row of ranked) {
+    if (selected.length >= 12) break;
+    const size = row.item.text.length;
+    if (selected.length && total + size > 4200) continue;
+    selected.push(row.item);
+    total += size;
+  }
+  if (!selected.length) {
+    const fallbackNames = ["【熟人之間的幽默與一點玻璃心】", "【團長的工作方式】", "【倔強與不服輸】"];
+    for (const name of fallbackNames) {
+      const item = optional.find(section => section.name === name);
+      if (item && total + item.text.length <= 4200) {
+        selected.push(item);
+        total += item.text.length;
+      }
+    }
+  }
+  selected.sort((a, b) => a.index - b.index);
+  return [
+    intro,
+    ...always.map(item => item.text),
+    ...selected.map(item => item.text),
+    "【完整人物資料的使用原則】人物考古資料仍完整保存在角色設定中，本輪只載入與目前話題相關的細節；未載入不代表角色沒有這段經歷，但不得自行補造未提供的具體事實。"
+  ].filter(Boolean).join("\n\n");
 }
 
 function sanitizeMemories(raw, query) {
@@ -2624,7 +2681,7 @@ export default {
     }
     const apiConfig = sanitizePlayerApiConfig(body.apiConfig);
     if (!apiConfig) return reply({ error: "請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key 和模型名稱。" }, 401, origin);
-    const promptQuery = buildPromptQuery(body.messages, body.storySettings);
+    const promptQuery = buildPromptQuery(body.messages, body.storySettings, body.groupContext);
     const uploadedDocuments = sanitizeUploadedDocuments(body.uploadedDocuments);
     const uploadedDocumentsPrompt = buildUploadedDocumentsPrompt(uploadedDocuments, promptQuery);
 
@@ -2653,7 +2710,7 @@ export default {
     const voiceReplyRequested = explicitVoiceRequest || voiceReplyMode;
     const requestedCount = explicitVoiceRequest ? requestedVoiceCount(latestText) : 0;
     const proactiveVoiceEligible = characterId === "monster" && body.proactiveVoiceEligible === true && !explicitVoiceRequest && !(body.storySettings && body.storySettings.outputMode === "story");
-    const baseSystemPrompt = groupMode ? GROUP_CHAT_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "monster" ? CHARACTER_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "masa" ? MASA_CHARACTER_PROMPT : (INDIVIDUAL_MEMBER_PROMPTS[characterId] || INDIVIDUAL_MEMBER_PROMPTS.ashin) + makeCurrentDatePrompt(body.currentTime);
+    const baseSystemPrompt = groupMode ? GROUP_CHAT_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "monster" ? buildMonsterCharacterPrompt(promptQuery) + makeCurrentDatePrompt(body.currentTime) : characterId === "masa" ? MASA_CHARACTER_PROMPT : (INDIVIDUAL_MEMBER_PROMPTS[characterId] || INDIVIDUAL_MEMBER_PROMPTS.ashin) + makeCurrentDatePrompt(body.currentTime);
     const storySettings = sanitizeStorySettings(body.storySettings);
     const eraBackgroundPrompt = buildEraBackgroundPrompt(storySettings, characterId, promptQuery);
     const storyMode = characterId === "monster" && storySettings.outputMode === "story" && !voiceReplyRequested;
