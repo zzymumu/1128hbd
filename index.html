@@ -3255,8 +3255,8 @@ function lineParseTransferAmount(value){
   function buildLineApiHistory(sourceMessages,maxMessages,maxChars){
     const grouped=[];
     const historyMessages=Array.isArray(sourceMessages)?sourceMessages:lineState.messages;
-    const messageLimit=Number.isFinite(Number(maxMessages))?Math.max(2,Math.min(160,Math.floor(Number(maxMessages)))):160;
-    const charLimit=Number.isFinite(Number(maxChars))?Math.max(1000,Math.min(36000,Math.floor(Number(maxChars)))):36000;
+    const messageLimit=Number.isFinite(Number(maxMessages))?Math.max(2,Math.min(60,Math.floor(Number(maxMessages)))):40;
+    const charLimit=Number.isFinite(Number(maxChars))?Math.max(1000,Math.min(14000,Math.floor(Number(maxChars)))):10000;
     historyMessages.filter(message=>message.type!=="call"&&message.type!=="transfer"&&message.deliveryStatus!=="failed"&&!isLineVoiceScaffoldMessage(message)&&!isLineInternalScaffoldMessage(message)).forEach(message=>{
       const content=lineApiContent(message);
       if(!content||(typeof content==="string"&&!content.trim()))return;
@@ -4539,7 +4539,7 @@ function lineParseTransferAmount(value){
     if(!lineVoomAcceptedMemberIds().includes(memberId))throw new Error("只有已加入好友的團員才能回覆這則動態");
     await hydrateLineHistories();
     const memberChat=lineStore.chats[memberId]||{messages:[]};
-    const history=buildLineApiHistory(memberChat.messages,80,20000).map(item=>({role:item.role,content:Array.isArray(item.content)?item.content.slice():item.content}));
+    const history=buildLineApiHistory(memberChat.messages,32,8000).map(item=>({role:item.role,content:Array.isArray(item.content)?item.content.slice():item.content}));
     const imageParts=[];
     for(const image of (Array.isArray(images)?images:[]).slice(0,2)){
       if(!image||!image.blob)continue;
@@ -5843,7 +5843,7 @@ function linePageHtml(){
       const content=lineGroupPromptMessageText(message).replace(/\s+/g," ").trim().slice(0,240);
       return content?speaker+"："+content:"";
     }).filter(Boolean);
-    return lines.join("\n").slice(-16000);
+    return lines.join("\n").slice(-6000);
   }
   async function sendLineGroupPayload(payload){
     const type=payload&&payload.type==="image"?"image":payload&&payload.type==="sticker"?"sticker":"text";
