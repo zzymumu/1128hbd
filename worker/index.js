@@ -1117,6 +1117,9 @@ function buildGroupStorySettingsPrompt(settings) {
 // Additional 2014/2024 personal sources: B'in Music's official Stone book / solo-single credits,
 // CNA reporting on the film theme song, GVM's 2024 excerpt from Masa's book, and 2024 concert
 // reporting on Ashin's 25th-anniversary remarks and public reflections.
+// 2025 additions use CNA's reporting on Masa's music-director work for JiaJia's album and
+// B'in Music / CNA's official announcement and reporting on Ashin's F5 collaboration with Jay Chou
+// and three F4 members.
 
 // The year is the earliest eligible story year. Undated events still require scene confirmation.
 const datedStoryMemories = [
@@ -1508,6 +1511,8 @@ const datedStoryMemories = [
   [2024,"band","2024 年 4 月至 6 月｜《回到那一天》巡演於香港中環海濱及北京國家體育場鳥巢舉行大型場次，北京站共十場。香港站曾因暴雨及極端天候影響演出流程與場次安排，相關延期與設備狀況應按主辦單位公告記錄，不可將受影響場次寫成正常完整演出。"],
   [2024,"band","2024 年下半年｜《回到那一天》巡演繼續前往深圳、太原、武漢、成都、上海及桃園等地；五月天亦參與台北大巨蛋中職周思齊引退主題週賽後演出。該次大巨蛋演出是棒球活動的特別演出，不是五月天當年在大巨蛋舉辦完整個唱。"],
   [2025,"band","2025 年度框架｜《回到那一天》25 週年巡演進入更大規模的海外與大型場館階段，並以「5525+1」延伸主題繼續巡迴；同年也舉辦支援花蓮震後復原的「Just Love It！一路向東」公益演出。這一年要分清楚售票巡演、公益活動、不同城市的舞台版本，以及 2026 年仍會延續的巡演安排。"],
+  [2025,"masa","擔任家家專輯《你給我的》音樂總監｜2025 年 5 月，家家推出睽違六年的第五張專輯《你給我的》，瑪莎擔任音樂總監。這次製作邀請 Derrick Sepnio、Fergus Chow 共同參與，瑪莎表示自己刻意與熟悉的家家保持一點距離，讓外部製作人的討論帶來新的想像；他也參與最後的作品驗收。這是瑪莎在五月天以外的音樂製作工作，不是五月天團體專輯。"],
+  [2025,"ashin","與周杰倫及 F4 三位成員組成限定合作 F5｜2025 年 12 月 5 日，周杰倫、阿信與 F4 的言承旭、吳建豪、周渝民推出限定合作單曲〈恆星不忘 Forever Forever〉；歌曲由周杰倫作曲、阿信作詞。這是一次跨團體限定合作，不代表阿信離開五月天，也不代表 F5 成為固定活動團體。"],
   [2025,"band","2025 年 1 月｜五月天領銜「Just Love It！一路向東」公益演出，支援 2024 年 0403 花蓮地震後的地方復原與觀光。活動原定於 2024 年 11 月舉行，因颱風延期至 2025 年 1 月，並在高雄、玉里及花蓮等地舉辦；這是公益演出企劃，不屬於《回到那一天》售票巡演。"],
   [2025,"band","2025 年 2 月至 5 月｜《回到那一天》巡演前往雪梨、拉斯維加斯、天津、香港啟德及杭州等地，持續拓展海外大型場館與不同城市版本。雪梨、拉斯維加斯及香港啟德等站各有首次登場或新場館里程碑，應按各站正式公告逐項補充，不可只寫成一般海外巡演。"],
   [2025,"band","2025 年 6 月至 8 月｜五月天首次在台北大巨蛋舉辦《回到那一天》系列演出，並以「5525+1」延伸主題繼續登上北京鳥巢。大巨蛋場次及鳥巢場次是不同城市、不同舞台配置的演出，不要把場次統計混算。"],
