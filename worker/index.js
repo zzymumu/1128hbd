@@ -1839,6 +1839,20 @@ function buildGroupChatContextPrompt(raw) {
   ].join("\n");
 }
 
+function buildVoomContextPrompt(raw) {
+  const context = typeof raw === "string"
+    ? raw.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000B\u000C\u000E-\u001F]/g, " ").trim().slice(-3200)
+    : "";
+  if (!context) return "";
+  return [
+    "",
+    "【VOOM 公開留言記憶】",
+    "- 以下是玩家在 VOOM 發布的公開動態與留言串，只有已加入好友的團員可視為看過；這是公開社群互動，不是任何人的一對一私訊。",
+    "- 你可以在目前角色的私聊或五月天群聊中自然延續相關內容，但不可把公開留言誤認成私聊，也不可假裝知道未提供的內容。",
+    context
+  ].join("\n");
+}
+
 function latestUserText(messages) {
   const last = Array.isArray(messages) ? messages[messages.length - 1] : null;
   if (!last || last.role !== "user") return "";
@@ -2760,7 +2774,7 @@ export default {
     const groupSharedContextPrompt = groupMode ? "" : buildGroupChatContextPrompt(body.groupContext);
     const systemPrompt = (groupMode
       ? baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories) + (groupFriendRequestPrompt ? "\n\n" + groupFriendRequestPrompt : "")
-      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + (lineTransferPrompt ? "\n\n" + lineTransferPrompt : "") + (lineTransferPendingPrompt ? "\n\n" + lineTransferPendingPrompt : "") + (lineTransferRequestPrompt ? "\n\n" + lineTransferRequestPrompt : "") + uploadedDocumentsPrompt + groupSharedContextPrompt + eraBackgroundPrompt + TAIWAN_LANGUAGE_RULE;
+      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + (lineTransferPrompt ? "\n\n" + lineTransferPrompt : "") + (lineTransferPendingPrompt ? "\n\n" + lineTransferPendingPrompt : "") + (lineTransferRequestPrompt ? "\n\n" + lineTransferRequestPrompt : "") + uploadedDocumentsPrompt + groupSharedContextPrompt + eraBackgroundPrompt + TAIWAN_LANGUAGE_RULE + buildVoomContextPrompt(body.voomContext);
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 180) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
