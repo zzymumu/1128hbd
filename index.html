@@ -6154,7 +6154,7 @@ function linePageHtml(){
     if(activeApp==="line"&&lineView==="group-chat")renderLine();
     try{
       if(type==="text")advanceLineStoryYear(content);
-      const previous=lineGroupMessages.slice(0,-1).filter(message=>message.deliveryStatus!=="failed").slice(-40)
+      const previous=lineGroupMessages.slice(0,-1).filter(message=>message.deliveryStatus!=="failed").slice(-60)
         .map(message=>(message.role==="user"?"妳":lineGroupMemberName(message.speakerId))+"："+lineGroupPromptMessageText(message).replace(/\s+/g," ").slice(0,240))
         .join("\n");
       const messagePrompt=type==="image"
