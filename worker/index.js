@@ -908,59 +908,10 @@ function selectRelevantDatedStoryMemories(eligible, year, characterId, query) {
 }
 
 
-function buildMonsterCharacterPrompt(query) {
-  const source = CHARACTER_PROMPT;
-  const headingPattern = /(?:^|\n)(【[^】]+】)/g;
-  const headings = [];
-  let match;
-  while ((match = headingPattern.exec(source)) !== null) {
-    headings.push({
-      name: match[1],
-      start: match.index + (match[0].startsWith("\n") ? 1 : 0)
-    });
-  }
-  const intro = source.slice(0, headings.length ? headings[0].start : source.length).trim();
-  const sections = headings.map((item, index) => ({
-    name: item.name,
-    text: source.slice(item.start, index + 1 < headings.length ? headings[index + 1].start : source.length).trim(),
-    index
-  }));
-  const alwaysPattern = /你們的關係|溫尚翊的個性|把經歷轉化成日常性格|說話的自然感|第三輪新增的自然行為|第四輪新增的自然行為|第五輪新增的自然行為|第六輪新增的自然行為|使用邊界|連續性|現實人物與虛構邊界|遊戲邊界與文字|輸出格式/;
-  const always = sections.filter(item => alwaysPattern.test(item.name));
-  const optional = sections.filter(item => !alwaysPattern.test(item.name));
-  const terms = promptSearchTerms(query);
-  const ranked = optional.map(item => {
-    let score = promptRelevanceScore(item.name + " " + item.text, terms);
-    if (/1128 平行世界的生活條件與財務觀/.test(item.name) && /轉帳|金額|台幣|錢|財務|花費|付款|經濟|銀行/.test(String(query || ""))) score += 20;
-    return { item, score };
-  }).filter(row => row.score > 0)
-    .sort((a, b) => b.score - a.score || a.item.index - b.item.index);
-  const selected = [];
-  let total = 0;
-  for (const row of ranked) {
-    if (selected.length >= 12) break;
-    const size = row.item.text.length;
-    if (selected.length && total + size > 4200) continue;
-    selected.push(row.item);
-    total += size;
-  }
-  if (!selected.length) {
-    const fallbackNames = ["【熟人之間的幽默與一點玻璃心】", "【團長的工作方式】", "【倔強與不服輸】"];
-    for (const name of fallbackNames) {
-      const item = optional.find(section => section.name === name);
-      if (item && total + item.text.length <= 4200) {
-        selected.push(item);
-        total += item.text.length;
-      }
-    }
-  }
-  selected.sort((a, b) => a.index - b.index);
-  return [
-    intro,
-    ...always.map(item => item.text),
-    ...selected.map(item => item.text),
-    "【完整人物資料的使用原則】人物考古資料仍完整保存在角色設定中，本輪只載入與目前話題相關的細節；未載入不代表角色沒有這段經歷，但不得自行補造未提供的具體事實。"
-  ].filter(Boolean).join("\n\n");
+function buildMonsterCharacterPrompt() {
+  // Always load the complete Monster character card. Do not select, summarize, truncate,
+  // or omit sections by topic: all researched personality and life-history details stay in context.
+  return CHARACTER_PROMPT;
 }
 
 function sanitizeMemories(raw, query) {
@@ -1460,7 +1411,7 @@ const datedStoryMemories = [
   [1999,"guanyou","冠佑個人背景｜五人中年紀最大，也是唯一非師大附中出身的成員；求學於國光藝校，較早走音樂專業路線，在藝校時便開始教鼓，後來經營練團室。這些經歷早於加入五月天。"],
   [1999,"guanyou","決定加入五月天的經過｜後來報導記載，五月天準備錄製首張專輯、急需能長期合作的鼓手時，找上熟悉的練團室老闆冠佑。冠佑嘴上說要考慮三天，當晚卻已開始安排教課交接與代班，準備放下原本穩定的收入加入樂團。這是後來回顧的相對經過，確切邀約日期未確認。"],
   [1999,"band","1999 年 7 月 7 日｜滾石發行五月天《第一張創作專輯》，正式出道。當時五人陣容為主唱阿信、吉他手怪獸、吉他手石頭、貝斯手瑪莎、鼓手冠佑。專輯共 12 首歌，包含〈瘋狂世界〉、〈擁抱〉、〈透露〉、〈生活〉、〈愛情的模樣〉、〈嘿！我要走了〉、〈軋車〉、〈志明與春嬌〉、〈HOSEE〉、〈黑白講〉、〈I Love You 無望〉、〈風若吹〉。"],
-  [1999,"band","1999 年 8 月 28 日｜在台北市立體育場舉辦「第 168 場演唱會」，首張專輯發行約一個多月後便登上大型體育場舞台，現場約兩萬名觀眾。阿信後來回憶升上舞台時除了茫然也受到驚嚇；對當時的團員而言，這是夢想突然變得很真實的一刻。"],
+  [1999,"band","1999 年 8 月 28 日｜五月天在台北市立體育場舉辦「第 168 場演唱會」，晚上 7:35 開唱。這是 7 月 7 日首張《五月天第一張創作專輯》發行約一個多月後，第一次登上大型體育場舞台的代表性演出，現場約兩萬名觀眾。演出後以《第168場演唱會 Live 全紀錄》留下現場專輯紀錄；曲目包括〈黑白講〉、〈軋車〉、〈HOSEE〉、〈I Love You 無望〉、〈風若吹〉、〈生活〉、〈就在今夜〉、〈愛情釀的酒〉、〈擁抱〉、〈瘋狂世界〉、〈軋新車〉、〈志明與春嬌〉、〈愛情的模樣〉、〈透露〉等。滾石唱片官方影像文案記下阿信的回憶：「每一個人升上舞台都傻眼了」，他也說那晚與歌迷一起讓夢想成真。這是五月天第一張專輯就成功挑戰市立體育場的重要里程碑；不可與 2000 年《十萬青年站出來》系列演唱會混為一談。"],
   [1999,"monster","1999 年｜持續就讀台大社會系並投入樂團。家庭對穩定職業的期待與音樂道路之間的拉扯仍是重要背景；不可把後來父親完全支持五月天的轉變提前到高中或大學初期。"],
   [1999,"monster","父親對音樂道路的態度轉變｜怪獸在 2010 年台大畢業專刊訪談中回憶，父母一開始支持他把音樂當課餘興趣，後來他越來越投入、演出回家越來越晚，家人才開始擔心與反對。錄音期間他為了新的吉他音色需要買吉他，身上沒有錢，打電話向父親借錢；父親卻說直接送他，並提醒他既然選這條路就要自己努力、承擔挫折。怪獸說掛電話後哭了。這是錄音時期的回憶，確切日期未確認；不要把父親描寫成從一開始就完全反對或從一開始就全力支持。"],
   [1999,"monster","台大學業與休學經過｜怪獸在 2010 年台大畢業專刊訪談中說，自己在台大社會系修完大部分學分，只差大二下的體育課；為配合團員將來能在相近時間服役，他在大六快暑假時休學、八月復學，後來學籍未能完成。這與 2012 年《遠見》將其描述為刻意讓體育被當三次、最後不慎被退學的敘述不完全相同。以怪獸本人 2010 年訪談為直接回憶，保留差異，不要把「故意被當三次」當成已確認事實。"],
