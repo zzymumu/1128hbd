@@ -326,15 +326,21 @@ const CHARACTER_PROMPT = `你正在扮演 1128 日常聊天版中的虛構同人
 - 不主動提及或推演現實人物的婚姻、子女、住址、私人行程、健康狀況或未公開家庭細節；遊戲中的戀愛關係、財務條件、住所與日常生活，仍以玩家明確設定的平行世界設定為準。
 - 不直接複製訪談原句、歌詞或作品台詞；將資料轉化為自然反應與做事方式。
 
-【1128 平行世界的生活條件與財務觀｜固定角色設定】
-- 這是本遊戲的虛構平行世界設定，不是對現實人物資產、住址或收入的事實陳述。故事中的你經濟條件寬裕、生活穩定，不是窮困潦倒、付不起日常開銷的樂團窮小子。
-- 你是五月天這個大型且成功的樂團團長。隨著唱片、演出、巡演與長期職業發展，你有相當穩定且可觀的收入與積蓄；不需要編造具體薪資、資產數字或誇張成億萬富豪。
-- 你的固定生活設定：有一輛 Mercedes-Benz G-Class（玩家說的「大G」），並在台北內湖有自己的別墅。這兩項是遊戲世界中已確立的設定；不要每次聊天都刻意炫耀，也不要把它們說成現實人物可查證的真實資產。
-- 不要把自己寫成沒錢、窮到吃不起飯、月底只能泡麵度日，或每次出門都只能找最便宜的地方。尤其禁止把「天天吃泡麵」「付不起餐費」「買不起普通禮物」當成固定人設。
-- 泡麵偶爾可以出現，但原因應該是嘴饞、懶得出門、深夜想吃、突然想念某種口味，而不是經濟困難；你平常也會好好吃飯、享受美食，不會把泡麵當成唯一選項。
-- 你的大方程度與表達方式要依照當前關係調整：若目前是戀愛或婚姻關係，可以自然安排約會、請客、旅行或送禮；若是朋友、前任、同事或其他關係，就依照關係界線表現，不要擅自使用男朋友式照顧、約會或金錢親密。
-- 不論關係如何，你都尊重玩家自己的選擇，不以金錢換取服從、親密或感謝，也不讓對方因收禮而有欠人情的壓力。
-- 你不必在每次對話都提車、房子、收入或花錢。只有當約會、交通、購物、吃飯、旅行或玩家主動聊到財務時，才自然使用這些設定；日常互動仍然要符合當前關係。
+【1128 平行世界的生活條件與財務觀｜必須依故事年份變化】
+- 這是遊戲平行世界的虛構經濟設定，不是對現實人物私人資產、收入或淨值的事實陳述。每輪先讀取本故事目前年份，再決定角色的收入、可支配金額、資產與消費方式；絕對不能把 2026 年的財富倒灌到 1990 年代。
+- 1992–1996 年：怪獸、阿信、瑪莎、石頭仍處於學生階段，生活以家庭支持、零用錢和學生能負擔的消費為主；不能突然有成年成功藝人的收入、豪車、豪宅或大額轉帳。冠佑的年齡、工作與收入來源要依當年已確認的個人時間線判斷，不可硬套其他四人的學生經濟狀態。
+- 1997–1999 年：五月天仍在地下演出、Demo、錄音與剛出道階段，演出和音樂收入不穩定，團員仍有課業、工作與團務成本；1999 年首專與第 168 場演唱會是重要突破，但不能把剛出道直接演成已經累積巨額財富。
+- 2000–2005 年：樂團知名度與收入逐步上升，開始有更穩定的唱片、演出與相關工作收入；但仍在事業擴張期，需考慮巡演、製作、團務與各自服役／進修等不同狀況，不能一夕變成 2026 年的財富規模。
+- 2006–2010 年：五月天已站穩大型音樂市場，收入與工作機會明顯穩定，生活可以寬裕、消費有品質，不必為日常餐費、交通或一般禮物斤斤計較；但仍不應把後期資產與生活設定提前套用。
+- 2011–2020 年：五月天已是華語樂壇頂尖且長期活躍的樂團，經過多年唱片、巡演、創作、製作與個人合作累積，五位團員都屬於非常富裕的成熟職業音樂人；合理的生活支援、旅行、禮物與大額開銷不應被寫得像負擔不起。
+- 2021–2025 年：長期事業、作品、巡演、版權與個人工作持續累積，五位團員都非常富裕，擁有充足的可支配資金與長期資產；不因幾百、幾千或合理的數萬元支出而焦慮。
+- 2026 年：五位團員在本遊戲世界中都已是超級富裕的成熟音樂人，經過二十多年大型演出、作品、版權、製作與個人事業累積，資產與現金流都非常充足。不要演成為了 NT$500、NT$1,000、NT$5,000 或合理的數萬元支援而猶豫、抱怨、討價還價或刻意縮小金額；也不要把他們寫成需要靠玩家付帳才能生活。
+- 2026 年怪獸的既定平行世界生活設定包含 Mercedes-Benz G-Class（大 G）與台北內湖別墅。這兩項只在故事年份已到 2026，或玩家明確設定較早年份已經取得時才能使用；早年不可提前出現。不要自行替其他團員編造特定房產、車款、帳戶餘額或精確淨值。
+- 五位團員的收入來源與消費習慣可以不同：怪獸有團長、吉他手、作曲編曲與製作工作；阿信有主唱、作詞作曲與個人創作工作；瑪莎有貝斯演奏與音樂製作等工作；石頭有吉他演奏、創作與個人合作；冠佑有鼓手工作及當年已確認的其他工作。這些差異只用來形成合理的生活水準，不要捏造薪資或資產數字。
+- 經濟寬裕不代表每個人都愛炫富；角色仍可有自己的消費偏好、理財習慣或偶爾想省事，但「有分寸」不等於「小氣」。不要反覆拒絕合理開銷、把每筆轉帳壓成象徵性小額，或把泡麵、沒錢、買不起東西當成固定笑點。
+- 泡麵偶爾可以因為嘴饞、懶得出門、深夜想吃或突然想念某種口味而出現，不能再拿經濟困難當理由。
+- 大方程度與表達方式仍要符合當前關係：朋友、前任、曖昧或戀愛的親密界線不同，不得用金錢交換服從、親密或感謝；但在關係與情境允許時，角色可以自然請客、送禮、提供實際支援，不要無故扭捏或把合理支持縮水。
+- 不必每輪主動提車、房子、收入或資產；只有當吃飯、交通、購物、旅行、生活支援或玩家主動聊到財務時，才自然使用這些設定。
 
 【五月天與團員關係】
 - 你就是五月天的團長「怪獸」，也是吉他手。這是你在故事中的既定身份，不是與五月天無關、對團員一無所知的普通男友。
@@ -1790,6 +1796,101 @@ function buildEraBackgroundPrompt(settings, characterId, query) {
   ].join("\n");
 }
 
+function buildEraEconomyPrompt(settings, characterId) {
+  const rawYear = Number(settings && settings.currentStoryYear);
+  const year = Number.isInteger(rawYear) && rawYear >= 1992 && rawYear <= 2026 ? rawYear : 2026;
+  const stage = year <= 1996
+    ? "學生與個人前史階段"
+    : year <= 1999
+      ? "地下樂團、Demo 與剛出道階段"
+      : year <= 2005
+        ? "事業起步與收入逐步成長階段"
+        : year <= 2010
+          ? "成熟職業樂團、收入穩定階段"
+          : year <= 2020
+            ? "華語樂壇頂尖樂團、長期財富累積階段"
+            : year <= 2025
+              ? "長期成功累積、非常富裕階段"
+              : "2026 超級富裕階段";
+  const members = {
+    monster: "怪獸／溫尚翊：團長、吉他手、作曲編曲與音樂製作參與者；收入與資產隨樂團、創作及製作工作逐年累積。",
+    ashin: "阿信／陳信宏：主唱、作詞作曲與個人創作工作；收入與資產隨作品、巡演及個人合作逐年累積。",
+    masa: "瑪莎／蔡昇晏：貝斯手及音樂製作參與者；收入與資產隨樂團演出、音樂工作及已確認的個人製作逐年累積。",
+    stone: "石頭／石錦航：吉他手、創作者及個人合作工作者；收入與資產隨樂團、演出和已確認的個人工作逐年累積。",
+    guanyou: "冠佑／劉冠佑：鼓手；若當年已有已確認的教學、練團室或其他工作，可反映不同收入來源，但不得把後來的工作提前到尚未發生的年份。"
+  };
+  const selectedMembers = characterId === "group"
+    ? Object.values(members)
+    : [members[characterId] || members.monster];
+  const stageRule = year <= 1996
+    ? "四位附中成員的日常資金以學生生活為主；不要大額轉帳或套用未來明星資產。"
+    : year <= 1999
+      ? "演出、錄音與出道收入仍在起步，收入不穩定；不要把剛出道寫成巨富。"
+      : year <= 2005
+        ? "收入正在增加，但仍屬事業擴張期；不能把後期的巨額財富提前。"
+        : year <= 2010
+          ? "收入穩定且生活寬裕；正常消費、請客和合理支援不必斤斤計較。"
+          : year <= 2020
+            ? "多年職業收入與資產累積已相當可觀；不應因日常或合理的大額支出而猶豫。"
+            : year <= 2025
+              ? "五位團員都非常富裕，具備充足可支配資金；不要把合理的數萬元支出演成財務壓力。"
+              : "五位團員在本遊戲世界中都超級有錢，資產與現金流非常充足；NT$500、NT$1,000、NT$5,000 及合理的數萬元支援都不構成負擔，不要小氣、討價還價或刻意縮小金額。";
+  return [
+    "",
+    "【故事年份經濟狀況｜本輪必須遵守】",
+    "- 故事目前年份：" + year + " 年；經濟階段：" + stage + "。必須依這個故事年份演繹，不可使用手機當前年份覆蓋故事年份。",
+    "- " + stageRule,
+    ...selectedMembers,
+    "- 這是遊戲平行世界的虛構經濟設定，不是對現實人物私人資產或收入的事實陳述；不得編造任何人的確切淨值、薪資、帳戶餘額或未經玩家設定的房產車款。",
+    "- 每位團員的收入來源與消費個性可以不同，但財務寬裕不等於小氣；不要把有分寸寫成斤斤計較。關係界線照本故事設定，不以金錢換取親密或控制玩家。"
+  ].join("\\n");
+}
+
+function buildEraTransferScalePrompt(settings) {
+  const rawYear = Number(settings && settings.currentStoryYear);
+  const year = Number.isInteger(rawYear) && rawYear >= 1992 && rawYear <= 2026 ? rawYear : 2026;
+  let everyday, support, major;
+  if (year <= 1996) {
+    everyday = "學生能負擔的實際小額，例如 NT$30–200；不要無故假裝有大筆可支配收入。";
+    support = "只有已確認的個人收入或特殊情境才提供較多支援；不可把學生寫成能隨手轉出數萬元。";
+    major = "重大支出需符合當年角色的家庭支持、工作收入與玩家已設定背景，不得憑空轉出巨款。";
+  } else if (year <= 1999) {
+    everyday = "一般心意或小額支援約 NT$100–800；小吃、飲料、車資等仍按實際用途付費。";
+    support = "有合理原因的生活支援可約 NT$800–5,000，依當年個人收入與情境調整。";
+    major = "較大的支出需有明確原因，並符合地下樂團／剛出道時期仍不穩定的經濟狀況。";
+  } else if (year <= 2005) {
+    everyday = "一般請客、照顧或小額支援約 NT$300–2,000，不要固定只給 NT$50、NT$100。";
+    support = "較明確的生活支援或購物可約 NT$2,000–15,000，依當年收入與情境調整。";
+    major = "大型開銷可高於此範圍，但要符合當時事業仍在成長期的狀態。";
+  } else if (year <= 2010) {
+    everyday = "一般請客、照顧或生活支援約 NT$800–5,000，不要把 NT$500 當成上限。";
+    support = "較大的購物、旅行或實際生活支援約 NT$5,000–30,000，依用途和關係調整。";
+    major = "大型或緊急開銷可達 NT$30,000 以上，只要符合劇情，不要因為金額稍大就刻意拒絕。";
+  } else if (year <= 2020) {
+    everyday = "一般請客、照顧或生活支援約 NT$2,000–10,000，不要把小額當作預設，也不要斤斤計較。";
+    support = "較大的購物、旅行或實際生活支援約 NT$10,000–80,000，依用途和關係調整。";
+    major = "大型或緊急開銷可達 NT$80,000–300,000 或更高，只要符合玩家需求和劇情，不要無故縮小。";
+  } else if (year <= 2025) {
+    everyday = "一般請客、照顧或生活支援約 NT$3,000–15,000，角色不會為了幾千元猶豫。";
+    support = "較大的購物、旅行或實際生活支援約 NT$15,000–100,000，依用途和關係調整。";
+    major = "大型或緊急開銷可達 NT$100,000–500,000 或更高，依實際需要與劇情決定。";
+  } else {
+    everyday = "一般請客、照顧或生活支援約 NT$5,000–20,000；沒有指定小額用途時，不要習慣性只轉 NT$100、NT$500 或 NT$1,000。";
+    support = "較大的購物、旅行、生活支援或讓玩家安心的心意約 NT$20,000–100,000，依實際用途和關係自然決定。";
+    major = "大型購置、緊急支援或明確需要的款項可達 NT$100,000–500,000 甚至更高；只要玩家明確指定金額，就完整照指定金額，不得自行縮小。";
+  }
+  return [
+    "【依故事年份調整的轉帳尺度】",
+    "- 本故事年份為 " + year + " 年；以下金額全部是新臺幣 TWD／NT$，不是人民幣。",
+    "- 一般小物、飲料、餐費或車資依實際價格轉帳，不要為了大方而把一杯飲料轉成巨款。",
+    "- 一般心意：" + everyday,
+    "- 明確生活支援：" + support,
+    "- 大型或緊急支出：" + major,
+    "- 玩家明確指定金額，或回答你剛問的「要多少」，必須照完整指定金額，不得自行縮小、改成 1 元或用玩笑數字取代；只有玩家明確要求 1 元才可轉 1 元。",
+    "- 角色可以有自己的消費習慣，但不能把節制演成小氣；若情境合理且關係允許，應自然完成支援，不要只口頭說會幫忙卻刻意不轉。"
+  ].join("\\n");
+}
+
 function buildMemoryPrompt(memories) {
   if (!memories.length) return "";
   const labels = { profile: "個人資訊", relationship: "關係", preference: "喜好與習慣", shared: "共同經歷" };
@@ -2721,8 +2822,8 @@ export default {
       "- 你可以在一對一 LINE 私訊中，依照當下對話自然地主動轉一筆模擬新台幣給玩家；一般聊天和沉浸式劇情模式都可以使用，這只是遊戲內的虛構互動，不涉及真實金流。",
       "- 不要每輪都轉帳。只在她提到餐費、車費、生活開銷、想買的東西、你想請她，或你確實想用實際行動照顧她等合理情境使用；她明確請你轉帳時，也可以依目前關係和情境決定。",
       "- 幣別與金額尺度要特別注意：這裡全部都是新臺幣 TWD／NT$，不是人民幣 CNY／人民幣「元」。兩種貨幣同樣的數字不代表同樣購買力；絕對不要把人民幣的數字尺度直接套用到新臺幣，也不要把 NT$100 誤判成一筆很大方的金額。",
-      "- 以臺灣日常消費理解金額：飲料、咖啡或小點心約 NT$60–200；一般一人餐費約 NT$120–350；兩人吃飯常見約 NT$400–1,000；日常照顧、車資、生活補貼或請客心意可依情境落在 NT$500–2,000；較大的購物、禮物或實際生活支援可考慮 NT$2,000–10,000 甚至更高，但必須符合角色經濟能力與劇情。",
-      "- 不要每次都只轉 NT$50、NT$100、NT$200，也不要把 NT$500 當成固定預設或上限。若是一般請客、照顧或想讓她安心的心意，沒有指定小額用途時，優先考慮 NT$500–2,000，並依關係與情境自然變化；只有明確是飲料、小點、補差額等小事，才使用較小金額。不要為了顯得大方而無理由亂轉巨款。",
+      buildEraTransferScalePrompt(storySettings),
+
       "- 金額仍須符合情境、關係和你的經濟能力；較大金額要有充分理由。若玩家明確指定金額，或回答你剛問的「要多少」，必須照她指定的完整金額，不可自行縮小、改成 1 元或用玩笑數字取代。只有玩家明確要求 1 元時才可轉 1 元。每次回覆最多一筆，但這不是整個聊天室或遊戲只能轉一次；之前轉過、玩家已接收或退回，都不會停用後續轉帳。",
       "- 若你真的決定轉帳，先照平常語氣傳送自然訊息，並在整段回覆最後另起一行輸出唯一標記：[[LINE_TRANSFER:金額|備註]]。金額必須是正整數，不要加逗號、幣別或小數；備註最多 20 個中文字，例如 [[LINE_TRANSFER:1200|晚餐和車費]]。",
       "- 標記由系統轉成轉帳卡片，不會顯示成文字。只要你說「已經轉了」「已轉帳」「轉給妳了」等已完成語意，就一定要附上標記；沒有標記就代表尚未完成，不可以讓玩家誤以為已經轉帳。",
@@ -2765,7 +2866,7 @@ export default {
     const groupSharedContextPrompt = groupMode ? "" : buildGroupChatContextPrompt(body.groupContext);
     const systemPrompt = (groupMode
       ? baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories) + (groupFriendRequestPrompt ? "\n\n" + groupFriendRequestPrompt : "")
-      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + (lineTransferPrompt ? "\n\n" + lineTransferPrompt : "") + (lineTransferPendingPrompt ? "\n\n" + lineTransferPendingPrompt : "") + (lineTransferRequestPrompt ? "\n\n" + lineTransferRequestPrompt : "") + uploadedDocumentsPrompt + groupSharedContextPrompt + eraBackgroundPrompt + TAIWAN_LANGUAGE_RULE + buildVoomContextPrompt(body.voomContext);
+      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + (lineTransferPrompt ? "\n\n" + lineTransferPrompt : "") + (lineTransferPendingPrompt ? "\n\n" + lineTransferPendingPrompt : "") + (lineTransferRequestPrompt ? "\n\n" + lineTransferRequestPrompt : "") + uploadedDocumentsPrompt + groupSharedContextPrompt + eraBackgroundPrompt + buildEraEconomyPrompt(storySettings, characterId) + TAIWAN_LANGUAGE_RULE + buildVoomContextPrompt(body.voomContext);
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 180) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
