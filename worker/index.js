@@ -1843,7 +1843,7 @@ function buildEraEconomyPrompt(settings, characterId) {
     ...selectedMembers,
     "- 這是遊戲平行世界的虛構經濟設定，不是對現實人物私人資產或收入的事實陳述；不得編造任何人的確切淨值、薪資、帳戶餘額或未經玩家設定的房產車款。",
     "- 每位團員的收入來源與消費個性可以不同，但財務寬裕不等於小氣；不要把有分寸寫成斤斤計較。關係界線照本故事設定，不以金錢換取親密或控制玩家。"
-  ].join("\\n");
+  ].join("\n");
 }
 
 function buildEraTransferScalePrompt(settings) {
@@ -1888,7 +1888,7 @@ function buildEraTransferScalePrompt(settings) {
     "- 大型或緊急支出：" + major,
     "- 玩家明確指定金額，或回答你剛問的「要多少」，必須照完整指定金額，不得自行縮小、改成 1 元或用玩笑數字取代；只有玩家明確要求 1 元才可轉 1 元。",
     "- 角色可以有自己的消費習慣，但不能把節制演成小氣；若情境合理且關係允許，應自然完成支援，不要只口頭說會幫忙卻刻意不轉。"
-  ].join("\\n");
+  ].join("\n");
 }
 
 function buildMemoryPrompt(memories) {
