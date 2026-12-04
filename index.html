@@ -3173,11 +3173,11 @@ function lineParseTransferAmount(value){
     showToast("這個聊天室的聊天記錄已清除");
   }
   async function initialize1128StoryProgress(){
-    if(lineSending||lineCallActive){showToast("訊息傳送或通話中，請結束後再初始化");return}
-    if(!window.confirm("確定要初始化目前的 1128 劇情嗎？\n\n會清空怪獸與瑪莎的 LINE 聊天記錄及「共同經歷」記憶，並把故事世界、背景、目前劇情、語氣與互動方式恢復預設。\n\n會保留妳的身份與個人背景、怪獸人設、你們的關係與關係歷史，以及 API／語音設定、頭像、壁紙、共同紀念日、相簿和歌單。此操作無法復原。"))return;
+    if(lineSending||lineGroupSending||lineCallActive){showToast("訊息傳送或通話中，請結束後再初始化");return}
+    if(!window.confirm("確定要初始化目前的 1128 劇情嗎？\n\n會清空五月天群組聊天記錄，以及你與怪獸、阿信、瑪莎、石頭、冠佑五位團員的所有一對一 LINE 聊天記錄和「共同經歷」記憶，並把故事世界、背景、目前劇情、語氣與互動方式恢復預設。\n\n會保留你的身份與個人背景、各角色人設與關係設定，以及好友狀態、API／語音設定、頭像、壁紙、共同紀念日、相簿和歌單。此操作無法復原。"))return;
     try{
       if(!lineHistoryLoaded)await hydrateLineHistories();
-      if(lineSending||lineCallActive){showToast("目前仍有訊息或通話進行中，請稍後再試");return}
+      if(lineSending||lineGroupSending||lineCallActive){showToast("目前仍有訊息或通話進行中，請稍後再試");return}
       clearTimeout(lineIncomingCallTimer);clearTimeout(lineNoteTimer);
       lineIncomingCallTimer=null;lineNoteTimer=null;lineIncomingCallActive=false;
       if(!lineHistoryFallback){
@@ -3188,6 +3188,11 @@ function lineParseTransferAmount(value){
         state.messages=[];
         lineStore.chats[character.id]=state;
       });
+      lineGroupMessages=[];
+      lineGroupScrollTop=0;
+      lineGroupPendingMessage=null;
+      const groupSaved=await saveLineGroupHistory();
+      if(groupSaved===false)throw new Error("五月天群組聊天記錄無法清除，請確認瀏覽器儲存空間");
       lineStore.memories=normalizeLineMemories(lineStore.memories).filter(item=>item.category!=="shared");
       const current=normalizeLineStorySettings(lineStore.storySettings);
       lineStore.storySettings=normalizeLineStorySettings({...current,storyWorld:"modern",storyPeriod:"2026",currentStoryYear:2026,storyWorldCustom:"",storyBackground:"",currentPlot:"",tone:"natural",toneCustom:"",outputMode:"line",boundaries:""});
@@ -3198,7 +3203,7 @@ function lineParseTransferAmount(value){
       try{localStorage.removeItem(LINE_LEGACY_STORAGE_KEY)}catch(_){}
       scheduleLineIncomingCall();scheduleLineDailyNote();
       if(activeApp==="line")renderLine();
-      showToast("1128 劇情已初始化！妳的人設與關係都保留了 ♡");
+      showToast("1128 劇情已初始化！五月天群聊與五位團員私聊都已清空，人設與關係完整保留 ♡");
     }catch(error){
       console.error("1128 story initialization failed:",error);
       showToast(error.message||"初始化未完成，請稍後再試");
