@@ -4382,7 +4382,7 @@ export default {
       "玩家本輪指定的轉帳金額是 NT$ " + requestedLineTransferAmount + "。如果你本輪決定完成轉帳，卡片標記必須使用這個完整金額，不得改成 1 元或其他玩笑數字。",
       "只把玩家明確指定的金額當成轉帳金額；其他玩笑、比喻或無關數字都不能覆蓋它。"
     ].join("\n") : "";
-    const memories = characterId === "masa" ? [] : sanitizeMemories(body.memories, promptQuery);
+    const memories = uploadedDocuments.length || characterId === "masa" ? [] : sanitizeMemories(body.memories, promptQuery);
     const songRecommendationPrompt = characterId === "monster" && body.requestSongRecommendation === true
       ? [
           "【本輪歌曲推薦任務】",
