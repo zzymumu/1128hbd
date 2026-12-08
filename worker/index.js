@@ -3922,23 +3922,17 @@ export default {
     } catch {
       return reply({ error: "請求格式不正確。" }, 400, origin);
     }
-    const apiConfig = sanitizePlayerApiConfig(body.apiConfig);
-    if (!apiConfig) return reply({ error: "請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key 和模型名稱。" }, 401, origin);
-    if(body.gameCatalog===true){
+    if (body.gameCatalog === true) {
       try {
-        return reply(await gameCatalog(body,messages=>requestPlayerCompletion(apiConfig,apiConfig.model,messages,{maxTokens:3200})),200,origin);
-      } catch(error) {
-        const message=String(error&&error.message||"");
-        console.error("[commerce] game catalog failed",{market:body.market,message:message.slice(0,220)});
-        let safeError="商品搜尋暫時失敗，請稍後重試";
-        const status=message.match(/^AI_PROVIDER_HTTP_(\d+)/);
-        if(status)safeError="AI 服務回應失敗（HTTP "+status[1]+"），請檢查 API 額度、模型名稱或 API 地址";
-        else if(message==="AI_CATALOG_JSON_INVALID"||message==="AI_CATALOG_RESPONSE_INVALID")safeError="AI 回傳格式不正確，請再搜尋一次";
-        else if(message==="empty catalog"||message==="no relevant products")safeError="這次沒有找到符合這個 App 分類的商品，請換個更精確的關鍵字再試";
-        else if(message==="no sufficiently matched product images")safeError="找到的商品暫時沒有足夠相符的圖片，請換個更精確的商品名稱再試";
-        return reply({error:safeError},502,origin);
+        return reply(await gameCatalog(body), 200, origin);
+      } catch (error) {
+        const message = String(error && error.message || "");
+        console.error("[commerce] live catalogue search failed", { market: body.market, message: message.slice(0, 220) });
+        return reply({ error: "平台搜尋暫時無法讀取，請稍後重試" }, 502, origin);
       }
     }
+    const apiConfig = sanitizePlayerApiConfig(body.apiConfig);
+    if (!apiConfig) return reply({ error: "請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key 和模型名稱。" }, 401, origin);
     const promptQuery = buildPromptQuery(body.messages, body.storySettings, body.groupContext);
     const uploadedDocuments = sanitizeUploadedDocuments(body.uploadedDocuments);
     const uploadedDocumentsPrompt = buildUploadedDocumentsPrompt(uploadedDocuments, promptQuery);
