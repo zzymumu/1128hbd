@@ -19,20 +19,25 @@
     document.documentElement.classList.toggle("home-launch",homeLaunch);
     document.documentElement.classList.toggle("ios-home-launch",ios&&homeLaunch);
   }
-  // Some installed iPhones expose a shorter interactive viewport than their display.
-  // Keep controls within that viewport, and paint the lock wallpaper on the document canvas.
-  function sizeBackdrop(){
+  function sizeInstalledWindow(){
     const root=document.documentElement;
-    const viewport=window.innerHeight;
-    const gap=screen.height-viewport;
-    const backing=root.classList.contains("ios-home-launch")&&window.innerHeight>window.innerWidth&&gap>0&&gap<=100;
-    root.style.setProperty("--phone-backdrop-height",backing?screen.height+"px":"100%");
+    if(!root.classList.contains("ios-home-launch"))return;
+    const gap=screen.height-window.innerHeight;
+    const portrait=window.innerHeight>window.innerWidth;
+    const height=portrait&&gap>0&&gap<=100?screen.height+"px":"100vh";
+    const view=window.visualViewport;
+    const typing=document.activeElement?.matches("input,textarea,[contenteditable=true]");
+    const keyboard=typing&&view&&view.scale===1&&screen.height-view.height>150;
+    root.style.setProperty("--installed-height",keyboard?Math.round(view.height)+"px":height);
   }
-  window.addEventListener("resize",sizeBackdrop);
-  window.addEventListener("pageshow",sizeBackdrop);
-  apply();sizeBackdrop();
-  installed.addEventListener?.("change",apply);
-  window.addEventListener("pageshow",apply);
+  function sync(){apply();sizeInstalledWindow()}
+  sync();
+  installed.addEventListener?.("change",sync);
+  window.addEventListener("pageshow",sync);
+  window.addEventListener("resize",sizeInstalledWindow);
+  window.visualViewport?.addEventListener("resize",sizeInstalledWindow);
+  document.addEventListener("focusout",()=>requestAnimationFrame(sizeInstalledWindow));
+
 })();
 </script>
 <title>1128 · Birthday Phone</title>
@@ -1994,8 +1999,8 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
 
 /* Use the installed window as the viewport, including the display cutout area. */
 html.home-launch,html.home-launch body{width:100%;height:100%;min-height:0;margin:0;overflow:hidden}
-.home-launch :is(.stage,#stage){display:block;position:fixed;inset:0;width:auto;height:auto;min-height:0;max-height:none;padding:0}
-.home-launch :is(.device,#phone){position:absolute;inset:0;width:100%;height:100%;min-height:0;max-height:none;max-width:none;aspect-ratio:auto;border:0;padding:0;border-radius:0;box-shadow:none}
+.home-launch .stage{display:block;position:fixed;inset:0;width:auto;height:auto;min-height:0;max-height:none;padding:0}
+.home-launch .device{position:absolute;inset:0;width:100%;height:100%;min-height:0;max-height:none;max-width:none;aspect-ratio:auto;border:0;padding:0;border-radius:0;box-shadow:none}
 .home-launch .screen{height:100%;width:100%;border-radius:0}
 .home-launch .side-button,.home-launch .device::before{display:none}
 .ios-home-launch :is(#status,.dynamic-island){display:none!important}
@@ -2013,18 +2018,24 @@ html.home-launch,html.home-launch body{width:100%;height:100%;min-height:0;margi
 
 html.ios-home-launch{--lock-photo:url("./assets/wallpapers/monster-default.jpg");--lock-sky:linear-gradient(180deg,#00000008 0%,transparent 38%,#02061155 100%)}
 html.ios-home-launch:has(#lockScreen:not([style*="display: none"])) {
-  height:var(--phone-backdrop-height,100%);background-color:#121214;
+  background-color:#121214;
   background-image:var(--lock-sky),var(--lock-photo);
   background-size:cover;background-repeat:no-repeat;background-position:center;
 }
 html.ios-home-launch:has(#lockScreen:not([style*="display: none"])) body{background:transparent}
 html.ios-home-launch:has(#homeScreen.visible):not(:has(#appWindow.visible)){
-  height:var(--phone-backdrop-height,100%);background:#121214 var(--home-photo,url("./assets/wallpapers/monster-default.jpg")) center/cover no-repeat;
+  background:#121214 var(--home-photo,url("./assets/wallpapers/monster-default.jpg")) center/cover no-repeat;
 }
 html.ios-home-launch:has(#homeScreen.visible):not(:has(#appWindow.visible)) body{background:transparent}
-html.ios-home-launch .home-wallpaper{height:var(--phone-backdrop-height,100%);bottom:auto}
-html.ios-home-launch .stage{position:absolute;top:0;bottom:auto;height:100dvh}
-html.ios-home-launch .wallpaper{height:var(--phone-backdrop-height,100%);bottom:auto}
+/* In an installed iPhone window, the entire simulator shares the large viewport.
+   Keeping the stage in document flow avoids clipping the phone to a fixed viewport. */
+html.ios-home-launch,html.ios-home-launch body,html.ios-home-launch .stage{
+  height:var(--installed-height,100vh);min-height:0;max-height:none;
+}
+html.ios-home-launch body{display:block}
+html.ios-home-launch .stage{position:relative;inset:auto;width:100%}
+html.ios-home-launch .device{position:relative;inset:auto;width:100%;height:100%}
+html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
 #lockScreen .lock-face{top:max(9%,calc(env(safe-area-inset-top) + 10px))}
 .face-padlock{display:block;width:17px;height:20px;color:white;margin-bottom:6px;filter:drop-shadow(0 1px 2px #0004)}
 #lockScreen .lock-face #lockTime.lock-time{font-size:clamp(72px,min(24vw,13dvh),102px)!important;letter-spacing:-.041em!important;font-weight:590!important;line-height:.98!important}
