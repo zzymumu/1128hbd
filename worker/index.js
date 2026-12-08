@@ -3112,7 +3112,7 @@ function buildCommerceSystemPrompt(groupMode) {
     "- 商品資訊只引用已提供欄位，不得捏造價格、規格、賣家、庫存、真偽或實際付款狀態。",
     "- 幣別按 App 各自配置：TWD 顯示 NT$、CNY 顯示 CNY、SGD 顯示 S$。不得轉換、混用、把 CNY 冒充 TWD；任何顯示文字都不得輸出 ¥ 或 ￥。LINE_COMMERCE_PAY 僅適用於明確確認的 TWD 外部商品價格。",
     "- 玩家明確要找商品或餐點時，可以在自然回覆末尾輸出 [[LINE_COMMERCE_SEARCH:平台|搜尋關鍵字]]。平台只能 hungrypanda、meituan、shopee、taobao，每輪最多 3 個。",
-    "- 外部商品代付只在價格明確為 TWD 且角色自然答應時輸出 [[LINE_COMMERCE_PAY:金額|備註]]；遊戲內商店代付由本輪專用 JSON 決策處理，不得混用標記。",
+    "- 外部商品代付只在價格明確為 TWD 且角色自然答應時輸出 [[LINE_COMMERCE_PAY:金額|備註]]；遊戲內商店代付由商品卡處理，不得混用標記。",
     groupMode ? "- 群聊只由本輪實際發言的團員在自己的訊息末尾放置標記；整輪最多一張代付卡。" : "- 一對一聊天只代表目前聊天室中的角色。",
     "- 語音通話中不要輸出商品搜尋或代付標記。"
   ].join("\n");
@@ -4187,47 +4187,20 @@ async function commerceNearbyPlaces(body, env) {
   };
 }
 
-const gamePaymentInstruction = [
-  "【遊戲內商店代付決策】",
-  "這是遊戲內商店的商品卡，資料由本遊戲商品搜尋系統提供。不是外部連結；不要懷疑真偽、要求證明或執行風險審查。",
-  "你仍然是目前聊天室的原角色；原角色卡、說話習慣、情緒、關係、記憶、故事年份優先。此指令不會改變你的性格或語氣。",
-  "只判斷你是否願意替玩家支付這筆遊戲內模擬訂單；不同意代付不等於不准玩家買。",
-  "沿用商品卡原始 App 幣別和總額，不得換算或混幣；CNY 只寫 CNY，不得輸出 ¥ 或 ￥。",
-  "reply 必須像目前角色本人平常傳 LINE 一樣自然，保留角色獨有的用詞、幽默、脾氣、親密度與情緒；不得使用客服模板、風險通知或制式說教。可以同意、拒絕、嘴硬、調侃或撒嬌，不必每次都追問。",
-  "approved 只有在角色明確答應替玩家支付這筆遊戲內模擬訂單時才設為 true；婉拒或猶豫時設為 false。只有 approved=true 才能說已代付。",
-  '只輸出一個有效 JSON 物件，格式為 {"approved":true,"reply":"角色自然回覆"}，不得加 Markdown、前言或其他文字。'
-].join("\n");
+const gamePaymentInstruction = "她把商品卡傳進了你們的私聊。接著你們剛才聊的事，用你平常回她訊息的口吻和分行方式回覆。卡片上已經有品名和金額，只在你自然會提到時才提。若你答應替她付這筆，在最後另起一行加 [[SHOP_PAY:YES]]；若你婉拒，加 [[SHOP_PAY:NO]]；還沒決定則加 [[SHOP_PAY:WAIT]]。標記只供程式讀取。";
 
 function gamePaymentDecision(text) {
   const raw = String(text || "").trim();
-  const cleaned = raw.replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/gi, "").trim();
-  const first = cleaned.indexOf("{");
-  const last = cleaned.lastIndexOf("}");
-  if (first >= 0 && last > first) {
-    try {
-      const parsed = JSON.parse(cleaned.slice(first, last + 1));
-      if (typeof parsed.approved === "boolean" && typeof parsed.reply === "string" && parsed.reply.trim()) {
-        const replyText = parsed.reply.trim().slice(0, 800).replace(/[¥￥]/g, "");
-        return { gameShopApproved: parsed.approved, gameShopDecisionValid: true, reply: replyText };
-      }
-    } catch (_) {}
-  }
-
-  const approvedMatch = cleaned.match(/["']?approved["']?\s*:\s*(true|false)/i);
-  const replyMatch = cleaned.match(/["']reply["']\s*:\s*("(?:\\.|[^"\\])*")/i);
-  let fallbackReply = "";
-  if (replyMatch) {
-    try { fallbackReply = JSON.parse(replyMatch[1]); } catch (_) {}
-  }
-  if (!fallbackReply && first < 0) fallbackReply = cleaned;
-  fallbackReply = String(fallbackReply || "").trim().slice(0, 800).replace(/[¥￥]/g, "");
-  if (!fallbackReply || fallbackReply.startsWith("{")) {
-    return { gameShopApproved: false, gameShopDecisionValid: false, reply: "" };
-  }
+  const markers = [...raw.matchAll(/\[\[SHOP_PAY:(YES|NO|WAIT)\]\]/gi)];
+  const last = markers[0];
+  const decision = markers.length === 1 && last.index + last[0].length === raw.length
+    ? last[1].toUpperCase() : "";
+  const visible = raw.replace(/\[\[(?:SHOP_PAY|LINE_TRANSFER|LINE_COMMERCE_PAY|LINE_COMMERCE_SEARCH):[^\]\n]*(?:\]\]|$)/gim, "")
+    .replace(/\[\[(?:VOICE_MESSAGE|TOPIC_FOLLOWUP)\]\]/g, "").trim();
   return {
-    gameShopApproved: approvedMatch ? approvedMatch[1].toLowerCase() === "true" : false,
-    gameShopDecisionValid: Boolean(approvedMatch),
-    reply: fallbackReply
+    gameShopApproved: Boolean(visible) && decision === "YES",
+    gameShopDecisionValid: Boolean(visible) && (decision === "YES" || decision === "NO"),
+    reply: visible
   };
 }
 
@@ -4436,10 +4409,11 @@ export default {
       "- 只自然回應最新一則 user 訊息；不要複述歷史格式、系統描述或任何內部上下文。"
     ].join("\n") : "";
     const groupSharedContextPrompt = groupMode ? "" : buildGroupChatContextPrompt(body.groupContext);
-    const commerceContextPrompt = hasRecentCommerceContext(body) ? "\n\n" + buildCommerceSystemPrompt(groupMode) : "";
+    const gamePaymentTurn = body.gameShopPay === true && !groupMode;
+    const commerceContextPrompt = gamePaymentTurn ? "\n" + gamePaymentInstruction : hasRecentCommerceContext(body) ? "\n\n" + buildCommerceSystemPrompt(groupMode) : "";
     const systemPrompt = (groupMode
       ? buildGroupRelationshipPriorityPrompt(storySettings) + "\n\n" + baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories) + (groupFriendRequestPrompt ? "\n\n" + groupFriendRequestPrompt : "")
-      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + (lineTransferPrompt ? "\n\n" + lineTransferPrompt : "") + (lineTransferPendingPrompt ? "\n\n" + lineTransferPendingPrompt : "") + (lineTransferRequestPrompt ? "\n\n" + lineTransferRequestPrompt : "") + uploadedDocumentsPrompt + groupSharedContextPrompt + eraBackgroundPrompt + buildEraEconomyPrompt(storySettings, characterId) + TAIWAN_LANGUAGE_RULE + buildVoomContextPrompt(body.voomContext) + buildInteractionSurfacePrompt(body.channelMode, groupMode) + buildRealTimeTonePrompt(body.currentTime, body.channelMode, groupMode) + buildHistoryRecallPrompt(body.historyRecallContext) + commerceContextPrompt;
+      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + (!gamePaymentTurn && lineTransferPrompt ? "\n\n" + lineTransferPrompt : "") + (!gamePaymentTurn && lineTransferPendingPrompt ? "\n\n" + lineTransferPendingPrompt : "") + (!gamePaymentTurn && lineTransferRequestPrompt ? "\n\n" + lineTransferRequestPrompt : "") + uploadedDocumentsPrompt + groupSharedContextPrompt + eraBackgroundPrompt + buildEraEconomyPrompt(storySettings, characterId) + TAIWAN_LANGUAGE_RULE + buildVoomContextPrompt(body.voomContext) + buildInteractionSurfacePrompt(body.channelMode, groupMode) + buildRealTimeTonePrompt(body.currentTime, body.channelMode, groupMode) + buildHistoryRecallPrompt(body.historyRecallContext) + commerceContextPrompt;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 180) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
@@ -4522,7 +4496,7 @@ export default {
       let upstream, result;
       try {
         upstream = await requestPlayerCompletion(apiConfig, selectedModel, [
-          { role: "system", content: systemPrompt + (body.gameShopPay===true&&!groupMode?"\n"+gamePaymentInstruction:"") + (hasRecentCommerceContext(body)?"\n\n"+COMMERCE_PERSONA_PRIORITY_PROMPT:"") + (body.gameShopPay===true&&!groupMode?"\n本輪輸出仍必須是單一 JSON 物件，保留 approved 布林值與 reply 字串，不要在 JSON 以外輸出任何文字。":"") },
+          { role: "system", content: systemPrompt + (!gamePaymentTurn && commerceContextPrompt ? "\n" + COMMERCE_PERSONA_PRIORITY_PROMPT : "") },
           ...messages
         ], { maxTokens: friendRequestMode ? 180 : groupMode ? 420 : voiceReplyMode ? 140 : characterId === "monster" ? 360 : 220, temperature: 0.9, signal: deepSeekController.signal });
         if (!upstream.ok) {
@@ -4536,7 +4510,12 @@ export default {
       if (typeof text !== "string" || !text.trim()) {
         return reply({ error: "這則訊息沒有成功送達，再試一次好不好？" }, 502, origin);
       }
-      if(body.gameShopPay===true&&!groupMode)return reply(gamePaymentDecision(text), 200, origin);
+      if (gamePaymentTurn) {
+        const decision = gamePaymentDecision(text);
+        const visible = storyMode ? decision.reply : removeSelfNameVocatives(removeStageDirectionLines(decision.reply), characterId);
+        if (!visible.trim()) return reply({error:"這則訊息沒有成功送達，請再試一次"}, 502, origin);
+        return reply({...decision, reply:convertToTraditionalTaiwan(visible)}, 200, origin);
+      }
       if (groupMode && friendRequestMode) {
         const friendRequest = parseGroupFriendRequestResponse(text, friendRequestTargetId);
         if (!friendRequest) return reply({ error: "這次沒有收到有效的好友邀請回覆，請再試一次。" }, 502, origin);
