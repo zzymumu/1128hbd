@@ -1995,8 +1995,8 @@ function buildRealTimeTonePrompt(currentTime, channelMode, groupMode) {
   const source = currentTime && typeof currentTime === "object" ? currentTime : {};
   const time = typeof source.time === "string" && /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(source.time) ? source.time : "";
   const date = typeof source.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(source.date) ? source.date : "";
-  const weekday = typeof source.weekday === "string" ? cleanText(source.weekday, 16) : "";
-  const timeZone = typeof source.timeZone === "string" ? cleanText(source.timeZone, 80) : "";
+  const weekday = typeof source.weekday === "string" ? source.weekday.replace(/[\\u0000-\\u001f]/g, " ").trim().slice(0, 16) : "";
+  const timeZone = typeof source.timeZone === "string" ? source.timeZone.replace(/[\\u0000-\\u001f]/g, " ").trim().slice(0, 80) : "";
   const utcOffset = typeof source.utcOffset === "string" && /^UTC[+-]\d{2}:\d{2}$/.test(source.utcOffset) ? source.utcOffset : "";
   if (!time) {
     return [
