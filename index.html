@@ -2859,7 +2859,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
       uploadedDocuments.push({name:String(item.name||"玩家設定文件").slice(0,100),text});
       total+=text.length;
     }
-    return {apiConfig,uploadedDocuments};
+    return {apiConfig,uploadedDocuments,uploadedSimulatorMode:uploadedDocuments.length>0};
   }
   function playerApiFormConfig(){
     return normalizePlayerApiSettings({
