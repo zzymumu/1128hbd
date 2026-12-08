@@ -15,6 +15,7 @@
   const installed=matchMedia("(display-mode: standalone), (display-mode: fullscreen)");
   function apply(){
     const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+    document.documentElement.classList.toggle("ios-browser",ios&&!navigator.standalone&&!installed.matches);
     const homeLaunch=navigator.standalone===true||installed.matches;
     document.documentElement.classList.toggle("home-launch",homeLaunch);
     document.documentElement.classList.toggle("ios-home-launch",ios&&homeLaunch);
@@ -2077,6 +2078,16 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
  #passcodeScreen .keypad{top:10%;left:66%;width:34%}
  #passcodeScreen :is(.passcode-title,.dots,.passcode-error){right:50%}
  #passcodeScreen .key{font-size:24px}
+}
+
+/* Safari tabs have a shorter visible lock screen between the system bars. */
+@media (max-width:520px) and (orientation:portrait){
+  html:not(.home-launch) #lockScreen .lock-face{top:max(12%,calc(env(safe-area-inset-top) + 12px))}
+  html:not(.home-launch) #lockScreen .face-padlock{width:15px;height:18px;margin-bottom:5px}
+  html:not(.home-launch) #lockScreen .lock-face .lock-date{font-size:clamp(15px,4.1cqw,18px)!important}
+  html:not(.home-launch) #lockScreen .lock-face #lockTime.lock-time{font-size:clamp(62px,min(22cqw,12dvh),94px)!important}
+  html:not(.home-launch) #lockScreen .lock-face .lock-note{margin-top:8px!important;font-size:12px!important}
+  .ios-browser .screen:has(#lockScreen:not([style*="display: none"])) :is(#status,.dynamic-island){visibility:hidden}
 }
 </style>
 </head>
