@@ -2044,6 +2044,40 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
 #lockScreen .round-control{width:48px;height:48px;background:#28282d75!important;backdrop-filter:blur(18px)!important}
 #lockScreen .unlock-hint{font-weight:500;color:#ffffffe0!important}
 @media(max-height:470px){#lockScreen .lock-face{top:8%}.face-padlock{display:none}}
+
+/* Scale the face and keypad against the simulated display on both phone and desktop. */
+#lockScreen,#passcodeScreen{container-type:inline-size}
+#lockScreen .lock-face{top:max(14.2%,calc(env(safe-area-inset-top) + 25px))}
+#lockScreen .face-padlock{width:20px;height:24px;margin-bottom:7px}
+#lockScreen .lock-face .lock-date{font:600 clamp(17px,5cqw,22px)/1.18 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif!important}
+#lockScreen .lock-face #lockTime.lock-time{
+ font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif!important;
+ font-size:clamp(78px,29cqw,128px)!important;font-weight:650!important;font-optical-sizing:auto;
+ letter-spacing:-.052em!important;line-height:1!important;
+}
+#lockScreen .round-control{width:clamp(46px,12.8cqw,56px);height:clamp(46px,12.8cqw,56px);touch-action:none;-webkit-touch-callout:none;transition:transform .22s,background .22s}
+#lockScreen .round-control.holding{transform:scale(1.14)}
+#lockScreen.screen-light{background:#fff9}
+#lockScreen #flashlight[aria-pressed=true]{background:#fff!important;color:#202124}
+#passcodeScreen{--key-size:clamp(54px,min(19cqw,9dvh),82px);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}
+#passcodeScreen .passcode-title{top:22%;font-size:clamp(19px,5.3cqw,23px);font-weight:550}
+#passcodeScreen .dots{top:calc(22% + 43px);gap:18px}
+#passcodeScreen .passcode-error{top:calc(22% + 61px)}
+#passcodeScreen .keypad{top:35%;width:min(77%,324px);gap:clamp(8px,1.4dvh,15px) 0}
+#passcodeScreen .key{width:var(--key-size);height:var(--key-size);font-size:clamp(28px,8.7cqw,39px);font-weight:350;border:0;background:#ffffff30;box-shadow:none}
+#passcodeScreen .key.pressed{background:#ffffff73}
+#passcodeScreen .key small{font-size:10px;font-weight:600;letter-spacing:1.7px}
+#passcodeScreen .passcode-cancel,#passcodeScreen .passcode-delete{left:auto;right:8%;bottom:max(5%,calc(env(safe-area-inset-bottom) + 10px));min-height:44px;font-size:16px}
+#passcodeScreen.shake .keypad{animation:none}
+#passcodeScreen.shake .dots{animation:keyShake .32s ease}
+@media(max-height:470px){
+ #lockScreen .lock-face{top:9%}
+ #lockScreen .lock-face #lockTime.lock-time{font-size:70px!important}
+ #passcodeScreen{--key-size:clamp(35px,13dvh,52px)}
+ #passcodeScreen .keypad{top:10%;left:66%;width:34%}
+ #passcodeScreen :is(.passcode-title,.dots,.passcode-error){right:50%}
+ #passcodeScreen .key{font-size:24px}
+}
 </style>
 </head>
 <body>
@@ -2068,14 +2102,15 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
         <div class="lock-note">今天也要開心喔</div></div>
         <div class="unlock-hint">向上滑動以解鎖</div>
         <div class="lock-bottom">
-          <button class="round-control" aria-label="手電筒" id="flashlight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l1 5-2 2v9l-2 2-2-2v-9L8 8l1-5Z"/><path d="M9 8h6"/></svg></button>
+          <button class="round-control" aria-label="手電筒" id="flashlight" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l1 5-2 2v9l-2 2-2-2v-9L8 8l1-5Z"/><path d="M9 8h6"/></svg></button>
           <button class="round-control" aria-label="相機" id="lockCamera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
         </div>
       </section>
 
+      <input id="lockCameraPicker" type="file" accept="image/*" capture="environment" hidden>
       <section class="passcode-screen" id="passcodeScreen">
         <div class="passcode-title">輸入密碼</div>
-        <div class="passcode-subtitle">解鎖 iPhone</div>
+
         <div class="dots" id="dots"><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i></div>
         <div class="passcode-error" id="passcodeError">密碼錯誤，請再試一次</div>
         <div class="keypad" id="keypad">
@@ -2088,12 +2123,12 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
           <button class="key" data-key="7">7<small>PQRS</small></button>
           <button class="key" data-key="8">8<small>TUV</small></button>
           <button class="key" data-key="9">9<small>WXYZ</small></button>
-          <button class="key blank" tabindex="-1"></button>
+          <span aria-hidden="true"></span>
           <button class="key" data-key="0">0<small>&nbsp;</small></button>
-          <button class="key utility" data-action="delete">刪除</button>
+
         </div>
         <button class="passcode-cancel" id="cancelPasscode">取消</button>
-        <button class="passcode-delete" id="deletePasscode" style="display:none">刪除</button>
+        <button class="passcode-delete" id="deletePasscode" hidden>刪除</button>
       </section>
 
       <section class="home-screen" id="homeScreen">
@@ -2476,7 +2511,11 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     lockScreen.addEventListener("animationend",onLockReturn);
     entered="";updateDots();
   }
-  function updateDots(){document.querySelectorAll(".dot").forEach((d,i)=>d.classList.toggle("filled",i<entered.length))}
+  function updateDots(){
+    document.querySelectorAll("#dots .dot").forEach((dot,i)=>dot.classList.toggle("filled",i<entered.length));
+    $("#deletePasscode").hidden=entered.length===0;
+    $("#cancelPasscode").hidden=entered.length>0;
+  }
   function enterDigit(d){
     if(entered.length>=4)return;
     entered+=d;updateDots();
@@ -2502,10 +2541,10 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     }
   }
   function deleteDigit(){if(!entered.length)return;entered=entered.slice(0,-1);updateDots();$("#passcodeError").classList.remove("show")}
-  let touchStartY=null,lockMoved=false,suppressLockClick=false;
+  let touchStartX=0,touchStartY=null,lockMoved=false,suppressLockClick=false;
   $("#lockScreen").addEventListener("touchstart",e=>{
     if(e.target.closest("button")){touchStartY=null;return}
-    touchStartY=e.touches[0].clientY;lockMoved=false;
+    touchStartX=e.touches[0].clientX;touchStartY=e.touches[0].clientY;lockMoved=false;
     lockScreen.style.transition="none";
   },{passive:true});
   $("#lockScreen").addEventListener("touchmove",e=>{
@@ -2525,7 +2564,10 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     lockScreen.style.transform="";
     lockScreen.style.opacity="";
     touchStartY=null;
-    if(distance>48){
+    const left=touchStartX-e.changedTouches[0].clientX;
+    if(left>60&&left>Math.abs(distance)*1.4){
+      lockMoved=true;openLockCamera();
+    }else if(distance>48){
       suppressLockClick=true;showPasscode();
       setTimeout(()=>{suppressLockClick=false},450);
     }
@@ -2551,8 +2593,45 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   $("#keypad").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.key)enterDigit(b.dataset.key);if(b.dataset.action==="delete")deleteDigit()});
   $("#cancelPasscode").addEventListener("click",cancelPasscode);
   $("#deletePasscode").addEventListener("click",deleteDigit);
-  $("#flashlight").addEventListener("click",()=>showToast("手電筒已開啟"));
-  $("#lockCamera").addEventListener("click",()=>showToast("解鎖後即可使用相機"));
+  function openLockCamera(){
+    const picker=$("#lockCameraPicker");
+    picker.value="";picker.click();
+  }
+  $("#lockCameraPicker").onchange=async event=>{
+    const blob=event.target.files?.[0];
+    if(!blob)return;
+    try{
+      await putPhotoRecord({id:newPhotoId(),name:"相機照片",createdAt:Date.now(),blob,album:"library"});
+      showToast("已儲存到照片");
+    }catch{showToast("照片儲存失敗，請再試一次")}
+  };
+  function lockShortcut(button,activate){
+    let timer=0,ready=false;
+    function clear(){clearTimeout(timer);timer=0;ready=false;button.classList.remove("holding")}
+    button.addEventListener("pointerdown",event=>{
+      if(event.pointerType==="mouse")return;
+      clear();button.setPointerCapture(event.pointerId);button.classList.add("holding");
+      timer=setTimeout(()=>{ready=true;hapticFeedback(12)},360);
+    });
+    button.addEventListener("pointermove",event=>{
+      if(!timer)return;
+      const box=button.getBoundingClientRect();
+      if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)clear();
+    });
+    button.addEventListener("pointerup",()=>{const fire=ready;clear();if(fire)activate()});
+    button.addEventListener("pointercancel",clear);
+    button.addEventListener("contextmenu",event=>event.preventDefault());
+    button.addEventListener("click",event=>{
+      if(event.detail===0||event.pointerType==="mouse")activate();
+    });
+  }
+  lockShortcut($("#lockCamera"),openLockCamera);
+  lockShortcut($("#flashlight"),()=>{
+    const on=$("#flashlight").getAttribute("aria-pressed")!=="true";
+    $("#flashlight").setAttribute("aria-pressed",String(on));
+    lockScreen.classList.toggle("screen-light",on);
+    showToast(on?"螢幕照明已開啟":"螢幕照明已關閉");
+  });
   document.addEventListener("keydown",e=>{
     if(passcodeScreen.classList.contains("visible")){
       if(/^[0-9]$/.test(e.key))enterDigit(e.key);
