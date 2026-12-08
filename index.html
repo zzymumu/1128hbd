@@ -426,7 +426,7 @@ button{border:0;cursor:pointer}
 .line-call-log-duration{margin-left:auto;color:#6f7a82;font-size:12px;font-variant-numeric:tabular-nums}
 .line-call-log-time{font-size:9px;color:#78858e}
 .line-call-log-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
-.line-call-log-replay{border:0;border-radius:14px;padding:6px 10px;background:#eaf8ef;color:#078d43;font:600 11px inherit;cursor:pointer}
+.line-call-log-replay{border:0;border-radius:14px;padding:6px 10px;background:#eaf8ef;color:#078d43;font:600 11px system-ui,sans-serif;cursor:pointer}
 .line-call-log-no-audio{font-size:10px;color:#8a949b}
 .line-call-log-transcript{width:min(100%,340px);box-sizing:border-box;padding:8px 10px;border:1px solid #e5eaee;border-radius:11px;background:#ffffffd9;color:#596670;font-size:11px}
 .line-call-log-transcript summary{cursor:pointer;list-style:none;font-weight:650}
@@ -6547,7 +6547,7 @@ function linePageHtml(){
     const AudioContextClass=window.AudioContext||window.webkitAudioContext;
     if(!AudioContextClass){showToast("這個瀏覽器暫時不支援通話回放");return;}
     try{
-      if(!lineCallAudioContext)lineCallAudioContext=new AudioContextClass();
+      if(!lineCallAudioContext||lineCallAudioContext.state==="closed")lineCallAudioContext=new AudioContextClass();
       const context=lineCallAudioContext;
       if(context.state==="suspended")await context.resume();
       if(context.state!=="running")throw new Error("AudioContext is not running");
@@ -6565,8 +6565,6 @@ function linePageHtml(){
         const source=context.createBufferSource();
         source.buffer=buffer;
         source.connect(context.destination);
-        source.start(startAt);
-        startAt+=buffer.duration+0.18;
         return source;
       });
       lineCallRecordPlaybackSources=sources;
@@ -6576,6 +6574,10 @@ function linePageHtml(){
         sources.forEach(source=>{try{source.disconnect()}catch(_){}});
         showToast("這通 LINE 通話已回放完畢");
       };
+      sources.forEach(source=>{
+        source.start(startAt);
+        startAt+=source.buffer.duration+0.18;
+      });
       showToast("正在回放通話中的角色原聲");
     }catch(error){
       if(playbackId===lineCallRecordPlaybackId){
@@ -7114,7 +7116,7 @@ function linePageHtml(){
     const AudioContextClass=window.AudioContext||window.webkitAudioContext;
     if(!AudioContextClass)return Promise.resolve(false);
     try{
-      if(!lineCallAudioContext)lineCallAudioContext=new AudioContextClass();
+      if(!lineCallAudioContext||lineCallAudioContext.state==="closed")lineCallAudioContext=new AudioContextClass();
       const context=lineCallAudioContext;
       if(context.state==="suspended"){
         const resumePromise=context.resume();
