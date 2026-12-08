@@ -1215,6 +1215,41 @@ function buildMasaRelationshipAwarenessPrompt(settings) {
   ].join("\n");
 }
 
+function buildGroupRelationshipPriorityPrompt(settings) {
+  if (!settings || typeof settings !== "object") return "";
+  const relationshipLabels = {
+    strangers: "陌生人，尚未建立熟悉關係",
+    acquaintances: "認識但不熟",
+    friends: "普通朋友",
+    close_friends: "非常要好的朋友",
+    childhood_friends: "青梅竹馬",
+    crush: "暗戀／單向好感",
+    ambiguous: "曖昧中",
+    dating: "戀愛中",
+    long_term: "穩定交往多年",
+    conflict: "仍在交往，但目前冷戰／有摩擦",
+    exes: "已分手的前任",
+    reunion: "曾經分手，目前正在重新靠近，尚未代表復合",
+    married: "夫妻／已婚",
+    custom: settings.relationshipCustom || "玩家自訂關係"
+  };
+  const relationship = relationshipLabels[settings.relationship] || "依玩家目前設定";
+  return [
+    "【五月天群聊關係設定｜本輪最高優先級｜五位團員共同已知】",
+    "- 以下資料來自玩家目前選定的故事設定，是五位團員共同知道的故事事實；不是只有怪獸知道，也不是本輪才第一次聽說。",
+    "- 玩家姓名：" + (settings.playerName || "未指定"),
+    "- 玩家身份：" + (settings.playerIdentity || "未指定"),
+    "- 玩家個人背景：" + (settings.playerProfile || "未補充"),
+    "- 玩家與怪獸目前的關係：" + relationship,
+    "- 關係歷史：" + (settings.relationshipHistory || "未補充；不得自行編造"),
+    "- 故事背景：" + (settings.storyBackground || "未補充"),
+    "- 目前劇情：" + (settings.currentPlot || "依目前群聊自然延續"),
+    "- 怪獸是這份關係設定中的主要對象。阿信、瑪莎、石頭、冠佑都必須知道並理解玩家與怪獸的關係，但不能把這段伴侶／前任／曖昧關係誤認成自己與玩家的關係。",
+    "- 不得假裝不知道、突然追問兩人是什麼關係，也不得用舊聊天印象覆蓋玩家最新設定；關係相關時要依設定自然反應，不相關時不用刻意宣讀。",
+    "- 破鏡重圓代表曾經分手、正在重新靠近，尚未復合；冷戰代表關係仍存在但正在摩擦；前任不等於現任；曖昧或單向好感不等於雙向；自訂關係嚴格照玩家填寫的文字。"
+  ].join("\n");
+}
+
 function buildGroupStorySettingsPrompt(settings) {
   if (!settings) return "";
   const relationshipLabels = {
@@ -4393,7 +4428,7 @@ export default {
     const groupSharedContextPrompt = groupMode ? "" : buildGroupChatContextPrompt(body.groupContext);
     const commerceContextPrompt = hasRecentCommerceContext(body) ? "\n\n" + buildCommerceSystemPrompt(groupMode) : "";
     const systemPrompt = (groupMode
-      ? baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories) + (groupFriendRequestPrompt ? "\n\n" + groupFriendRequestPrompt : "")
+      ? buildGroupRelationshipPriorityPrompt(storySettings) + "\n\n" + baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories) + (groupFriendRequestPrompt ? "\n\n" + groupFriendRequestPrompt : "")
       : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + (lineTransferPrompt ? "\n\n" + lineTransferPrompt : "") + (lineTransferPendingPrompt ? "\n\n" + lineTransferPendingPrompt : "") + (lineTransferRequestPrompt ? "\n\n" + lineTransferRequestPrompt : "") + uploadedDocumentsPrompt + groupSharedContextPrompt + eraBackgroundPrompt + buildEraEconomyPrompt(storySettings, characterId) + TAIWAN_LANGUAGE_RULE + buildVoomContextPrompt(body.voomContext) + buildInteractionSurfacePrompt(body.channelMode, groupMode) + buildRealTimeTonePrompt(body.currentTime, body.channelMode, groupMode) + buildHistoryRecallPrompt(body.historyRecallContext) + commerceContextPrompt;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 180) {
