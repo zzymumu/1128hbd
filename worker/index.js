@@ -1054,7 +1054,7 @@ function sanitizeUploadedDocuments(raw) {
     if (!item || typeof item !== "object" || typeof item.text !== "string") continue;
     const text = item.text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ").trim();
     if (!text || total >= 36000) continue;
-    const safeText = text.slice(0, Math.min(20000, 36000 - total));
+    const safeText = text.slice(0, Math.min(25000, 36000 - total));
     if (!safeText) continue;
     result.push({
       name: typeof item.name === "string" ? item.name.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 100) : "玩家設定文件",
