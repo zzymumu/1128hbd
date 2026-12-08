@@ -2837,7 +2837,7 @@ button.line-transfer-card{cursor:pointer;-webkit-tap-highlight-color:transparent
     const url=lineExtractCommerceUrl(payload.content);if(!url)return payload;
     let preview=lineCommerceFallbackPreview(url);
     try{
-      const controller=new AbortController(),timeoutId=setTimeout(()=>controller.abort(),9000);
+      const controller=new AbortController(),timeoutId=setTimeout(()=>controller.abort(),4500);
       try{
         const response=await fetch(LINE_API_URL.replace(/\/chat$/,"/commerce/preview"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url}),signal:controller.signal});
         const data=await response.json().catch(()=>({}));
@@ -6228,9 +6228,9 @@ function linePageHtml(){
     linePendingMessage=pending;lineSending=true;lineStickerPanelOpen=false;linePhotoPickerOpen=false;lineForceScrollBottom=true;renderLine();
     try{
       lineState.messages.push(pending);
-      const memoryCaptured=lineActiveCharacterId==="monster"&&payload.type==="text"?captureExplicitMemoryFromText(payload.content):false;
+      const memoryCaptured=lineActiveCharacterId==="monster"&&(payload.type==="text"||payload.type==="commerce")?captureExplicitMemoryFromText(payload.content):false;
       await saveLineState();
-      if(payload.type==="text")advanceLineStoryYear(payload.content);
+      if(payload.type==="text"||payload.type==="commerce")advanceLineStoryYear(payload.content);
       if(memoryCaptured)showToast("怪獸已把這件事記進共同記憶");
       linePendingMessage=null;
       if(activeApp==="line")renderLine();
@@ -6367,6 +6367,7 @@ function linePageHtml(){
     return lines.join("\n").slice(-6000);
   }
   async function sendLineGroupPayload(payload){
+    if(lineGroupSending)return;
     if(payload&&payload.type==="text")payload=await linePrepareCommercePayload(payload);
     const type=payload&&payload.type==="commerce"?"commerce":payload&&payload.type==="image"?"image":payload&&payload.type==="sticker"?"sticker":"text";
     const content=String(payload&&payload.content||"").trim().slice(0,800);
@@ -6391,7 +6392,7 @@ function linePageHtml(){
     pending=lineGroupMessages.find(message=>message&&message.id===pending.id)||pending;
     if(activeApp==="line"&&lineView==="group-chat")renderLine();
     try{
-      if(type==="text")advanceLineStoryYear(content);
+      if(type==="text"||type==="commerce")advanceLineStoryYear(content);
       const previous=lineGroupMessages.slice(0,-1).filter(message=>message.deliveryStatus!=="failed").slice(-60)
         .map(message=>(message.role==="user"?"妳":lineGroupMemberName(message.speakerId))+"："+lineGroupPromptMessageText(message).replace(/\s+/g," ").slice(0,240))
         .join("\n");
