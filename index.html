@@ -10381,6 +10381,7 @@ function bshopAddressEditor(state){
     const seq=state.nearbySeq=(state.nearbySeq||0)+1;
     state.address=value;
     state.addressDraft=value;
+    state.location=null;
     state.addressEditorOpen=false;
     state.nearbyLoading=true;
     state.nearbyError="";
