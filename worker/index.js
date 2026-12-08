@@ -4205,7 +4205,7 @@ export default {
       let upstream, result;
       try {
         upstream = await requestPlayerCompletion(apiConfig, selectedModel, [
-          { role: "system", content: systemPrompt + (body.gameShopPay===true&&!groupMode?"\n"+gamePaymentInstruction:"") },
+          { role: "system", content: systemPrompt + (body.gameShopPay===true&&!groupMode?"\n"+gamePaymentInstruction:"") + (hasRecentCommerceContext(body)?"\n\n"+COMMERCE_PERSONA_PRIORITY_PROMPT:"") + (body.gameShopPay===true&&!groupMode?"\n本輪輸出仍必須是單一 JSON 物件，保留 approved 布林值與 reply 字串，不要在 JSON 以外輸出任何文字。":"") },
           ...messages
         ], { maxTokens: friendRequestMode ? 180 : groupMode ? 420 : voiceReplyMode ? 140 : characterId === "monster" ? 360 : 220, temperature: 0.9, signal: deepSeekController.signal });
         if (!upstream.ok) {
