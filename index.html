@@ -5652,7 +5652,7 @@ function lineChatPage(){
     }else{
       bubbleContent=lineRenderMentionText(message.content);
     }
-    const bubble='<div class="line-group-message-bubble'+bubbleClass+'"'+deleteAttributes+'>'+bubbleContent+'</div>';
+    const bubble='<div class="line-group-message-bubble'+bubbleClass+'">'+bubbleContent+'</div>';
     const deleteAttributes=Number.isInteger(index)&&lineMessageCanBeCopied(message)?' data-line-message-scope="group" data-line-message-index="'+index+'"':"";
     if(mine){
       return '<div class="line-group-message-row mine"'+deleteAttributes+'><div class="line-group-message-stack">'+
