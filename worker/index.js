@@ -3138,7 +3138,7 @@ async function commerceSearchDuckDuckGoImage(market, product) {
   if (!html) return null;
   const tokenMatch = html.match(/\bvqd\s*=\s*["']([^"']+)["']/i)
     || html.match(/"vqd"\s*:\s*"([^"]+)"/i)
-    || html.match(/[?&]vqd=([^&"'\\s]+)/i);
+    || html.match(/[?&]vqd=([^&"'\s]+)/i);
   const token = tokenMatch ? String(tokenMatch[1] || "").trim() : "";
   if (!token) return null;
 
@@ -3177,7 +3177,7 @@ async function commerceSearchDuckDuckGoImage(market, product) {
     const source = commerceNormalizeHttpsUrl(row && row.url);
     const imageUrl = thumbnail ? thumbnail.href : original ? original.href : "";
     if (!imageUrl) continue;
-    const sourceHost = source ? source.hostname.replace(/^www\\./, "") : "";
+    const sourceHost = source ? source.hostname.replace(/^www\./, "") : "";
     candidates.push({
       imageUrl,
       imageOriginalUrl: original ? original.href : imageUrl,
@@ -3340,7 +3340,7 @@ async function gameCatalog(body, complete) {
       return { ...product, imageStatus: "unavailable" };
     }
   }));
-  const visibleProducts = withImages.filter(product => typeof product.imageUrl === "string" && /^https:\\/\\//i.test(product.imageUrl));
+  const visibleProducts = withImages.filter(product => typeof product.imageUrl === "string" && /^https:\/\/i.test(product.imageUrl));
   if (!visibleProducts.length) throw new Error("no sufficiently matched product images");
   return {
     products: visibleProducts,
