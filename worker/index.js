@@ -3005,11 +3005,8 @@ async function commerceFetchPreview(value) {
     if (Number.isFinite(amount) && amount > 0) priceAmount = detectedCurrency === "TWD" ? Math.round(amount) : Math.round(amount * 100) / 100;
   }
   if (!priceAmount && ["TWD", "CNY", "SGD"].includes(detectedCurrency)) {
-    const explicitTwd = (title + " " + description).match(/(?:NT\s?\$|NTD\s?\$?|新臺幣|新台幣)\s*([\d,]+)/i);
-    if (explicitTwd) {
-      const amount = Number(explicitTwd[1].replace(/,/g, ""));
-      if (Number.isSafeInteger(amount) && amount > 0) { priceAmount = amount; detectedCurrency = "TWD"; }
-    }
+    const explicitAmount = commerceParsePriceText(title + " " + description, detectedCurrency);
+    if (explicitAmount > 0) priceAmount = detectedCurrency === "TWD" ? Math.round(explicitAmount) : explicitAmount;
   }
   if (!priceAmount) {
     const jsonPrice = commerceJsonLdPrice(html);
@@ -3248,7 +3245,7 @@ async function commerceSearchDuckDuckGoImage(market, product) {
       commerceImageMatchScore(imageTerms || name, candidateText),
       commerceImageMatchScore(name, candidateText)
     );
-    if (score < 0.34) continue;
+    if (score < 0.58) continue;
     const thumbnail = commerceNormalizeHttpsUrl(row && row.thumbnail);
     const original = commerceNormalizeHttpsUrl(row && row.image);
     const source = commerceNormalizeHttpsUrl(row && row.url);
@@ -3311,7 +3308,7 @@ async function commerceSearchImage(market, product, searchQuery = "") {
       if(/\b(?:ai[- ]generated|midjourney|stable diffusion|dall[ -]?e)\b|AI生成|人工智慧生成/i.test(title+" "+description))continue;
       const candidateText=title+" "+description;
       const score=Math.max(commerceImageMatchScore(name,candidateText),commerceImageMatchScore(imageTerms,candidateText));
-      if(score<0.36)continue;
+      if(score<0.58)continue;
       const thumb=commerceNormalizeHttpsUrl(tile.turl),original=commerceNormalizeHttpsUrl(tile.murl),source=commerceNormalizeHttpsUrl(tile.purl);
       const imageUrl=thumb?thumb.href:original?original.href:"";if(!imageUrl)continue;
       const host=source?source.hostname.replace(/^www\./,""):"";
