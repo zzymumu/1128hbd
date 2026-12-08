@@ -3114,10 +3114,15 @@ function lineParseTransferAmount(value){
   }
   let lineMessageActionPending=null;
   function lineMessageCanBeCopied(message){
-    return !!message&&["user","assistant"].includes(message.role)&&![ "sending","pending" ].includes(message.deliveryStatus);
+    if(!message||!["user","assistant"].includes(message.role))return false;
+    const status=String(message.deliveryStatus||"");
+    if(status==="sending")return false;
+    if(status==="pending"&&(lineGroupSending||lineSending))return false;
+    // A pending status left behind by an older save/reference bug is actionable once no send is active.
+    return true;
   }
   function lineMessageCanBeDeleted(message){
-    return !!message&&["user","assistant"].includes(message.role)&&message.type!=="transfer"&&![ "sending","pending" ].includes(message.deliveryStatus);
+    return lineMessageCanBeCopied(message)&&message.type!=="transfer";
   }
   function openLineMessageActionMenu(scope,index){
     if($("#lineMessageActionMenu"))return;
@@ -6142,7 +6147,7 @@ function linePageHtml(){
     if(lineGroupSending)return;
     if(lineSending||lineCallActive){showToast("等目前的聊天或通話結束，再傳群組訊息喔");return}
     if(!hasPlayerApiSettings()){showToast("請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key");return}
-    const pending={...payload,type, id:"group-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),role:"user",speakerId:"user",content,time:Date.now(),deliveryStatus:"pending"};
+    let pending={...payload,type, id:"group-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),role:"user",speakerId:"user",content,time:Date.now(),deliveryStatus:"pending"};
     lineGroupMessages.push(pending);
     lineGroupSending=true;
     lineGroupScrollTop=0;
@@ -6154,6 +6159,7 @@ function linePageHtml(){
       if(activeApp==="line"&&lineView==="group-chat")renderLine();
       return;
     }
+    pending=lineGroupMessages.find(message=>message&&message.id===pending.id)||pending;
     if(activeApp==="line"&&lineView==="group-chat")renderLine();
     try{
       if(type==="text")advanceLineStoryYear(content);
