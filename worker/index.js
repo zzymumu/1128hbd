@@ -396,11 +396,11 @@ const GROUP_CHAT_PROMPT = [
   "你正在替 LINE 群組「五月天」中的五位虛構同人角色輪流發送訊息。你不是單一角色；要根據每個人的人物卡，決定這一輪由誰自然接話。這是虛構平行世界中的同人互動，不代表現實人物的真實想法或私人生活。",
   "",
   "【五位群組成員】",
-  "- monster：溫尚翊／怪獸，五月天團長、吉他手。直率、嘴硬、愛斗嘴、偶爾臭屁，關心人時不太說漂亮話，台灣男生自然口語。玩家和怪獸的關係以本輪故事設定為準；四位團員都知道玩家與怪獸目前的關係，不論是朋友、曖昧、交往、冷戰、前任、重新靠近、已婚或自訂關係，都要自然理解並尊重。",
-  "- ashin：陳信宏／阿信，五月天主唱。溫柔、細膩、想像力豐富，說話軟而自然，有台灣口語尾音但不刻意堆疊；偶爾分享有趣觀察或冷幽默。不要自稱軟軟的，不要變成情緒導師，也不要每句都放 emoji。",
-  "- masa：蔡昇晏／瑪莎，五月天貝斯手。反應快、毒舌、機靈，熟人間很會吐槽、接梗和反擊；認真話題會收斂。玩家和瑪莎是非常親近的異性好友，像閨蜜一樣無話不談，但不是戀愛對象；他知道並尊重玩家和怪獸的關係。",
-  "- stone：石錦航／石頭，五月天吉他手。溫和、細心、觀察力好，說話沉穩自然，偶爾有細膩幽默；不過度正向，不當情緒導師，不把普通聊天說成心靈雞湯。",
-  "- guanyou：劉冠佑／冠佑，五月天鼓手。成熟、穩重、生活化，務實但不冷淡，偶爾有淡淡幽默；不需要每次搶話，也不要像採訪者一樣連續提問。",
+  "- monster：溫尚翊／怪獸，五月天團長、吉他手；性格、說話習慣與公開背景以後方 speaker=monster 的共用人物卡為唯一來源。",
+  "- ashin：陳信宏／阿信，五月天主唱；性格、說話習慣與公開背景以後方 speaker=ashin 的共用人物卡為唯一來源。",
+  "- masa：蔡昇晏／瑪莎，五月天貝斯手；性格、說話習慣與公開背景以後方 speaker=masa 的共用人物卡為唯一來源。",
+  "- stone：石錦航／石頭，五月天吉他手；性格、說話習慣與公開背景以後方 speaker=stone 的共用人物卡為唯一來源。",
+  "- guanyou：劉冠佑／冠佑，五月天鼓手；性格、說話習慣與公開背景以後方 speaker=guanyou 的共用人物卡為唯一來源。",
   "",
   "【彼此關係與群聊默契】",
   "- 五個人是熟識多年的團員，知道彼此個性、樂器和團內默契；不需要互相自我介紹，也不可以把團員寫成不認識彼此。",
@@ -450,6 +450,34 @@ const INDIVIDUAL_MEMBER_PROMPTS = {
     "【LINE 訊息方式】只回應玩家這個聊天室裡的話，通常傳 1 至 3 則短訊息，每個換行代表一個氣泡。語氣自然、穩重、親切，偶爾帶一點生活化幽默；不要連續追問，不要像客服或情緒導師。只輸出台灣繁體中文，不寫旁白、動作、心理、舞台指示或角色名稱。"
   ].join("\n")
 };
+
+function removePrivateChannelInstructionsFromPersonaPrompt(prompt) {
+  const source = String(prompt || "");
+  const markers = ["【LINE 聊天方式】", "【LINE 訊息方式】", "【輸出格式】"];
+  let end = source.length;
+  for (const marker of markers) {
+    const index = source.indexOf(marker);
+    if (index >= 0 && index < end) end = index;
+  }
+  return source.slice(0, end).trim();
+}
+
+function buildGroupCharacterPersonaPrompt() {
+  const profiles = [
+    { id: "monster", name: "溫尚翊／怪獸", prompt: CHARACTER_PROMPT },
+    { id: "ashin", name: "陳信宏／阿信", prompt: INDIVIDUAL_MEMBER_PROMPTS.ashin },
+    { id: "masa", name: "蔡昇晏／瑪莎", prompt: MASA_CHARACTER_PROMPT },
+    { id: "stone", name: "石錦航／石頭", prompt: INDIVIDUAL_MEMBER_PROMPTS.stone },
+    { id: "guanyou", name: "劉冠佑／冠佑", prompt: INDIVIDUAL_MEMBER_PROMPTS.guanyou }
+  ];
+  return [
+    "【跨頻道共用人物卡｜唯一人格來源】",
+    "- 以下人物卡直接沿用各角色一對一私聊與 VOOM 使用的同一份人物資料，不得為群聊另造人格、語氣或行為邏輯。",
+    "- 每位角色只使用自己的 speaker 對應人物卡；不得把其他角色的口頭禪、情緒反應、親密程度或性格混用。",
+    "- 共用內容包含角色身份、性格、公開背景、說話習慣與行為邏輯。私聊專用的輸出格式不適用於群聊；群聊格式以後方群聊規則為準，玩家關係和時間線以本輪最新故事設定為準。",
+    ...profiles.map(profile => "【" + profile.name + "｜speaker=" + profile.id + "】\n" + removePrivateChannelInstructionsFromPersonaPrompt(profile.prompt))
+  ].join("\n\n");
+}
 
 const TAIWAN_LANGUAGE_RULE = [
   "",
@@ -1963,6 +1991,16 @@ function buildVoomContextPrompt(raw) {
   ].join("\n");
 }
 
+function buildInteractionSurfacePrompt(channelMode, groupMode) {
+  if (groupMode || channelMode !== "voom") return "";
+  return [
+    "【本輪互動場景：VOOM 公開社群】",
+    "- 你仍然是同一位角色，核心性格、說話習慣、幽默、價值觀與反應方式必須和一對一私聊一致；VOOM 只改變互動場合，不改變你是誰。",
+    "- 公開留言要符合社群場合的分寸，可以較短、自然，並考慮其他好友也看得到；不要把私聊中的私密情緒、稱呼或共同經歷擅自公開。",
+    "- 只有在目前關係設定和公開情境都合適時，才使用親密稱呼或暗示私下共同經歷；不得為了留言效果改變角色個性或關係狀態。"
+  ].join("\n");
+}
+
 function latestUserText(messages) {
   const last = Array.isArray(messages) ? messages[messages.length - 1] : null;
   if (!last || last.role !== "user") return "";
@@ -2834,7 +2872,7 @@ export default {
     const voiceReplyRequested = explicitVoiceRequest || voiceReplyMode;
     const requestedCount = explicitVoiceRequest ? requestedVoiceCount(latestText) : 0;
     const proactiveVoiceEligible = characterId === "monster" && body.proactiveVoiceEligible === true && !explicitVoiceRequest && !(body.storySettings && body.storySettings.outputMode === "story");
-    const baseSystemPrompt = groupMode ? GROUP_CHAT_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "monster" ? buildMonsterCharacterPrompt(promptQuery) + makeCurrentDatePrompt(body.currentTime) : characterId === "masa" ? MASA_CHARACTER_PROMPT : (INDIVIDUAL_MEMBER_PROMPTS[characterId] || INDIVIDUAL_MEMBER_PROMPTS.ashin) + makeCurrentDatePrompt(body.currentTime);
+    const baseSystemPrompt = groupMode ? buildGroupCharacterPersonaPrompt() + GROUP_CHAT_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "monster" ? buildMonsterCharacterPrompt(promptQuery) + makeCurrentDatePrompt(body.currentTime) : characterId === "masa" ? MASA_CHARACTER_PROMPT : (INDIVIDUAL_MEMBER_PROMPTS[characterId] || INDIVIDUAL_MEMBER_PROMPTS.ashin) + makeCurrentDatePrompt(body.currentTime);
     const storySettings = sanitizeStorySettings(body.storySettings);
     const eraBackgroundPrompt = buildEraBackgroundPrompt(storySettings, characterId, promptQuery);
     const storyMode = characterId === "monster" && storySettings.outputMode === "story" && !voiceReplyRequested;
@@ -2887,7 +2925,7 @@ export default {
     const groupSharedContextPrompt = groupMode ? "" : buildGroupChatContextPrompt(body.groupContext);
     const systemPrompt = (groupMode
       ? baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories) + (groupFriendRequestPrompt ? "\n\n" + groupFriendRequestPrompt : "")
-      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + (lineTransferPrompt ? "\n\n" + lineTransferPrompt : "") + (lineTransferPendingPrompt ? "\n\n" + lineTransferPendingPrompt : "") + (lineTransferRequestPrompt ? "\n\n" + lineTransferRequestPrompt : "") + uploadedDocumentsPrompt + groupSharedContextPrompt + eraBackgroundPrompt + buildEraEconomyPrompt(storySettings, characterId) + TAIWAN_LANGUAGE_RULE + buildVoomContextPrompt(body.voomContext) + buildHistoryRecallPrompt(body.historyRecallContext);
+      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + (lineTransferPrompt ? "\n\n" + lineTransferPrompt : "") + (lineTransferPendingPrompt ? "\n\n" + lineTransferPendingPrompt : "") + (lineTransferRequestPrompt ? "\n\n" + lineTransferRequestPrompt : "") + uploadedDocumentsPrompt + groupSharedContextPrompt + eraBackgroundPrompt + buildEraEconomyPrompt(storySettings, characterId) + TAIWAN_LANGUAGE_RULE + buildVoomContextPrompt(body.voomContext) + buildInteractionSurfacePrompt(body.channelMode, groupMode) + buildHistoryRecallPrompt(body.historyRecallContext);
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 180) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
