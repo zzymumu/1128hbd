@@ -19,7 +19,18 @@
     document.documentElement.classList.toggle("home-launch",homeLaunch);
     document.documentElement.classList.toggle("ios-home-launch",ios&&homeLaunch);
   }
-  apply();
+  // Some installed iPhones expose a shorter interactive viewport than their display.
+  // Keep controls within that viewport, and paint the lock wallpaper on the document canvas.
+  function sizeBackdrop(){
+    const root=document.documentElement;
+    const viewport=window.innerHeight;
+    const gap=screen.height-viewport;
+    const backing=root.classList.contains("ios-home-launch")&&window.innerHeight>window.innerWidth&&gap>0&&gap<=100;
+    root.style.setProperty("--phone-backdrop-height",backing?screen.height+"px":"100%");
+  }
+  window.addEventListener("resize",sizeBackdrop);
+  window.addEventListener("pageshow",sizeBackdrop);
+  apply();sizeBackdrop();
   installed.addEventListener?.("change",apply);
   window.addEventListener("pageshow",apply);
 })();
@@ -1999,6 +2010,29 @@ html.home-launch,html.home-launch body{width:100%;height:100%;min-height:0;margi
 #lockScreen .round-control{width:50px;height:50px;border-radius:50%;border:0!important;background:rgba(28,28,30,.50)!important;color:white}
 #lockScreen .round-control svg{width:22px;height:22px}
 #lockScreen .unlock-hint{bottom:max(17px,calc(env(safe-area-inset-bottom) + 3px));left:0;right:0;text-align:center;transform:none;font-size:12px;font-weight:550;letter-spacing:.02em;color:#fff;animation:none}
+
+html.ios-home-launch{--lock-photo:url("./assets/wallpapers/monster-default.jpg");--lock-sky:linear-gradient(180deg,#00000008 0%,transparent 38%,#02061155 100%)}
+html.ios-home-launch:has(#lockScreen:not([style*="display: none"])) {
+  height:var(--phone-backdrop-height,100%);background-color:#121214;
+  background-image:var(--lock-sky),var(--lock-photo);
+  background-size:cover;background-repeat:no-repeat;background-position:center;
+}
+html.ios-home-launch:has(#lockScreen:not([style*="display: none"])) body{background:transparent}
+html.ios-home-launch:has(#homeScreen.visible):not(:has(#appWindow.visible)){
+  height:var(--phone-backdrop-height,100%);background:#121214 var(--home-photo,url("./assets/wallpapers/monster-default.jpg")) center/cover no-repeat;
+}
+html.ios-home-launch:has(#homeScreen.visible):not(:has(#appWindow.visible)) body{background:transparent}
+html.ios-home-launch .home-wallpaper{height:var(--phone-backdrop-height,100%);bottom:auto}
+html.ios-home-launch .stage{position:absolute;top:0;bottom:auto;height:100dvh}
+html.ios-home-launch .wallpaper{height:var(--phone-backdrop-height,100%);bottom:auto}
+#lockScreen .lock-face{top:max(9%,calc(env(safe-area-inset-top) + 10px))}
+.face-padlock{display:block;width:17px;height:20px;color:white;margin-bottom:6px;filter:drop-shadow(0 1px 2px #0004)}
+#lockScreen .lock-face #lockTime.lock-time{font-size:clamp(72px,min(24vw,13dvh),102px)!important;letter-spacing:-.041em!important;font-weight:590!important;line-height:.98!important}
+#lockScreen .lock-face .lock-date{font-size:clamp(16px,4.5vw,19px)!important;font-weight:550!important}
+#lockScreen .lock-face .lock-note{min-height:0!important;background:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;text-shadow:0 1px 5px #0009;padding:0!important;margin-top:12px!important;font-size:13px!important}
+#lockScreen .round-control{width:48px;height:48px;background:#28282d75!important;backdrop-filter:blur(18px)!important}
+#lockScreen .unlock-hint{font-weight:500;color:#ffffffe0!important}
+@media(max-height:470px){#lockScreen .lock-face{top:8%}.face-padlock{display:none}}
 </style>
 </head>
 <body>
@@ -2018,7 +2052,7 @@ html.home-launch,html.home-launch body{width:100%;height:100%;min-height:0;margi
       <div class="dynamic-island"></div>
 
       <section class="lock-content" id="lockScreen">
-        <div class="lock-face"><div class="lock-date" id="lockDate">11月28日 星期六</div>
+        <div class="lock-face"><svg class="face-padlock" aria-hidden="true" viewBox="0 0 20 24"><path d="M5 10V7a5 5 0 0 1 10 0v3" stroke="currentColor" stroke-width="2.6" fill="none"/><rect x="2.7" y="9.3" width="14.6" height="12" rx="3.2" fill="currentColor"/></svg><div class="lock-date" id="lockDate">11月28日 星期六</div>
         <div class="lock-time" id="lockTime">9:41</div>
         <div class="lock-note">今天也要開心喔</div></div>
         <div class="unlock-hint">向上滑動以解鎖</div>
@@ -8865,6 +8899,7 @@ function linePageHtml(){
     if(wallpaperObjectUrls[target])URL.revokeObjectURL(wallpaperObjectUrls[target]);
     wallpaperObjectUrls[target]=url;
     element.style.backgroundImage='url("'+url+'")';
+    document.documentElement.style.setProperty(target==="lock"?"--lock-photo":"--home-photo",element.style.backgroundImage);
     element.style.backgroundSize="cover";
     element.style.backgroundPosition="center center";
     element.style.backgroundRepeat="no-repeat";
@@ -8908,6 +8943,7 @@ function linePageHtml(){
       targets.forEach(item=>{
         const element=wallpaperElement(item);
         if(element)element.style.removeProperty("background-image");
+        document.documentElement.style.removeProperty(item==="lock"?"--lock-photo":"--home-photo");
         if(wallpaperObjectUrls[item]){URL.revokeObjectURL(wallpaperObjectUrls[item]);wallpaperObjectUrls[item]=null}
       });
       if(!activeApp&&!phoneCallMode)refreshWallpaperStatus();
