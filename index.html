@@ -2854,7 +2854,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     let total=0;
     for(const item of lineStoryDocuments.filter(doc=>doc&&doc.enabled!==false)){
       if(total>=36000)break;
-      const text=String(item.text||"").slice(0,Math.min(20000,36000-total));
+      const text=String(item.text||"").slice(0,Math.min(25000,36000-total));
       if(!text.trim())continue;
       uploadedDocuments.push({name:String(item.name||"玩家設定文件").slice(0,100),text});
       total+=text.length;
@@ -6940,7 +6940,7 @@ async function appendLineVoomPrivateMessage(memberId,content,postId){
         showToast("正在讀取 "+file.name+"…");
         let text=String(await extractLineStoryDocumentText(file)||"").replace(/\u0000/g,"").trim();
         if(!text)throw new Error("沒有讀取到可用文字："+file.name);
-        if(text.length>25000)text=text.slice(0,25000)+"\n\n（文件內容較長，已截取前 25,000 字）";
+        if(text.length>25000){text=text.slice(0,25000)+"\n\n（文件超過單份上限，後續內容未載入）";showToast("文件超過 25,000 字，已載入前 25,000 字；若後面還有重要設定，請拆成另一份文件："+file.name)}
         const id="story-doc-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
         const item={id,name:file.name||"設定文件",type:file.type||String(file.name||"").split(".").pop(),text,charCount:text.length,enabled:true,createdAt:Date.now()};
         await putLineStoryDocument(item);
@@ -6990,8 +6990,8 @@ async function appendLineVoomPrivateMessage(memberId,content,postId){
       '<section class="line-story-section"><div class="line-story-section-title">05 · 怪獸的人設</div><label class="line-story-label" for="lineStoryMonsterPersona">妳想補充或調整他的性格嗎？</label><textarea class="line-story-textarea tall" id="lineStoryMonsterPersona" maxlength="1600" placeholder="例如：這條故事裡他比較慢熱，遇到感情問題不會逃避，但不太會直接說甜言蜜語。留空則沿用原本的溫尚翊人設卡。">'+lineEscape(settings.monsterPersona)+'</textarea></section>',
       '<section class="line-story-section"><div class="line-story-section-title">06 · 目前劇情</div><label class="line-story-label" for="lineStoryCurrentPlot">現在故事進行到哪裡？接下來想怎麼發展？</label><textarea class="line-story-textarea tall" id="lineStoryCurrentPlot" maxlength="1600" placeholder="例如：剛重逢不久，兩個人都還有心結；先從工作上的再次合作開始，不要太快復合。">'+lineEscape(settings.currentPlot)+'</textarea><label class="line-story-label" for="lineStoryTone">故事風格</label><select class="line-story-select" id="lineStoryTone">'+optionList(LINE_STORY_TONES,settings.tone)+'</select><label class="line-story-label" for="lineStoryToneCustom">自訂風格（選填）</label><input class="line-story-input" id="lineStoryToneCustom" maxlength="240" value="'+lineEscape(settings.toneCustom)+'" placeholder="例如：細膩、曖昧、帶一點黑色幽默"><label class="line-story-label" for="lineStoryOutputMode">互動方式</label><select class="line-story-select" id="lineStoryOutputMode"><option value="line" '+(settings.outputMode==="line"?"selected":"")+'>LINE 日常聊天（只傳訊息）</option><option value="story" '+(settings.outputMode==="story"?"selected":"")+'>沉浸式劇情（旁白＋動作＋對話）</option></select></section>',
       '<section class="line-story-section"><div class="line-story-section-title">07 · 其他界線與偏好</div><label class="line-story-label" for="lineStoryBoundaries">還有什麼一定要遵守？</label><textarea class="line-story-textarea" id="lineStoryBoundaries" maxlength="1000" placeholder="例如：不要 OOC；不要替我決定行動；不接受冷暴力；節奏慢一點……">'+lineEscape(settings.boundaries)+'</textarea></section>',
-      '<section class="line-story-section"><div class="line-story-section-title">08 · 上傳自己的設定文件</div><p class="line-story-doc-intro">可以把自己寫好的模擬器說明、人設卡、世界觀、人物關係、劇情大綱或對話規則上傳進來。系統會讀取文件文字，作為 LINE 角色的參考資料。</p><label class="line-story-doc-upload" for="lineStoryDocumentInput">＋　選擇文件（可多選）</label><input id="lineStoryDocumentInput" type="file" accept=".txt,.md,.markdown,.json,.csv,.pdf,.docx" multiple hidden>'+lineStoryDocumentsHtml()+'<p class="line-story-doc-footnote">支援 TXT、MD、JSON、CSV、PDF、DOCX；每份最多 12 MB、最多 8 份。文件內容只在本機解析並保存在這台裝置的瀏覽器，不會上傳到網站檔案庫。聊天時會把已勾選的文字內容送入 AI 上下文。</p></section>',
-      '<div class="line-story-actions"><button class="line-story-save" type="submit">儲存並套用設定</button><button class="line-story-reset" type="button" data-line-action="reset-story-settings">重置劇情設定</button></div><div class="line-story-note">設定只會影響之後新生成的回覆，不會刪除或改寫舊聊天記錄。新設定會優先於舊故事中的身份和關係；重置劇情設定會保留身份、關係與已保存記憶。設定只作用於怪獸的人設主線，不會改動其他團員原有人物卡。</div></form></div>'
+      '<section class="line-story-section"><div class="line-story-section-title">08 · 上傳自己的設定文件</div><p class="line-story-doc-intro">可以把自己寫好的模擬器說明、人設卡、世界觀、人物關係、劇情大綱或對話規則上傳進來。系統會讀取完整文件，作為所有角色共用的正式人設與世界觀設定。怪獸、阿信、瑪莎、石頭、冠佑在私聊、群聊、VOOM、主動訊息和語音互動時都會載入；角色專屬內容只套用到對應角色。</p><label class="line-story-doc-upload" for="lineStoryDocumentInput">＋　選擇文件（可多選）</label><input id="lineStoryDocumentInput" type="file" accept=".txt,.md,.markdown,.json,.csv,.pdf,.docx" multiple hidden>'+lineStoryDocumentsHtml()+'<p class="line-story-doc-footnote">支援 TXT、MD、JSON、CSV、PDF、DOCX；每份最多 12 MB、25,000 字，最多 8 份，全部文件最多載入 36,000 字。文件在本機解析並保存在這台裝置；每次生成都會把已勾選文件的完整可用文字送入所有角色的 AI 上下文，超出上限的部分不會載入。</p></section>',
+      '<div class="line-story-actions"><button class="line-story-save" type="submit">儲存並套用設定</button><button class="line-story-reset" type="button" data-line-action="reset-story-settings">重置劇情設定</button></div><div class="line-story-note">設定只會影響之後新生成的回覆，不會刪除或改寫舊聊天記錄。新設定會優先於舊故事中的身份和關係；重置劇情設定會保留身份、關係與已保存記憶。這些結構化故事欄位仍是怪獸主線設定；但本頁「上傳設定文件」會由所有團員共用，並依文件中的角色名稱套用各自人設。</div></form></div>'
     ].join("");
   }
   async function openLineStorySettings(){
