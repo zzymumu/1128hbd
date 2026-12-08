@@ -4404,7 +4404,8 @@ export default {
     const commerceContextPrompt = gamePaymentTurn ? "\n" + gamePaymentInstruction : hasRecentCommerceContext(body) ? "\n\n" + buildCommerceSystemPrompt(groupMode) : "";
     const systemPrompt = (groupMode
       ? buildGroupRelationshipPriorityPrompt(storySettings) + "\n\n" + baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories) + (groupFriendRequestPrompt ? "\n\n" + groupFriendRequestPrompt : "")
-      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + (!gamePaymentTurn && lineTransferPrompt ? "\n\n" + lineTransferPrompt : "") + (!gamePaymentTurn && lineTransferPendingPrompt ? "\n\n" + lineTransferPendingPrompt : "") + (!gamePaymentTurn && lineTransferRequestPrompt ? "\n\n" + lineTransferRequestPrompt : "") + groupSharedContextPrompt + eraBackgroundPrompt + buildEraEconomyPrompt(storySettings, characterId) + TAIWAN_LANGUAGE_RULE + buildVoomContextPrompt(body.voomContext) + buildInteractionSurfacePrompt(body.channelMode, groupMode) + buildRealTimeTonePrompt(body.currentTime, body.channelMode, groupMode) + buildHistoryRecallPrompt(body.historyRecallContext) + commerceContextPrompt + uploadedDocumentsPrompt;
+      : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + (!gamePaymentTurn && lineTransferPrompt ? "\n\n" + lineTransferPrompt : "") + (!gamePaymentTurn && lineTransferPendingPrompt ? "\n\n" + lineTransferPendingPrompt : "") + (!gamePaymentTurn && lineTransferRequestPrompt ? "\n\n" + lineTransferRequestPrompt : "") + groupSharedContextPrompt + eraBackgroundPrompt + buildEraEconomyPrompt(storySettings, characterId) + TAIWAN_LANGUAGE_RULE + buildVoomContextPrompt(body.voomContext) + buildInteractionSurfacePrompt(body.channelMode, groupMode) + buildRealTimeTonePrompt(body.currentTime, body.channelMode, groupMode) + buildHistoryRecallPrompt(body.historyRecallContext) + commerceContextPrompt;
+    const finalSystemPrompt = systemPrompt + (commerceContextPrompt ? "\n" + COMMERCE_PERSONA_PRIORITY_PROMPT : "") + uploadedDocumentsPrompt;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 180) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
@@ -4487,7 +4488,7 @@ export default {
       let upstream, result;
       try {
         upstream = await requestPlayerCompletion(apiConfig, selectedModel, [
-          { role: "system", content: systemPrompt + (commerceContextPrompt ? "\n" + COMMERCE_PERSONA_PRIORITY_PROMPT : "") },
+          { role: "system", content: finalSystemPrompt },
           ...messages
         ], { maxTokens: gamePaymentTurn ? 220 : friendRequestMode ? 180 : groupMode ? 420 : voiceReplyMode ? 140 : characterId === "monster" ? 360 : 220, temperature: 0.9, signal: deepSeekController.signal });
         if (!upstream.ok) {
