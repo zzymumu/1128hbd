@@ -4745,7 +4745,7 @@ function lineParseTransferAmount(value){
     const response=await fetch(LINE_API_URL,{
       method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({
-        ...requestContext,characterId:memberId,messages:history,currentTime:getLineDeviceDateTime(),
+        ...requestContext,characterId:memberId,channelMode:"voom",messages:history,currentTime:getLineDeviceDateTime(),
         memories:memberId==="monster"?lineMonsterMemoriesForPrompt():[],
         groupContext:buildLineGroupSharedContext(),
         voomContext:await lineVoomContextForPrompt(),
