@@ -1106,17 +1106,21 @@ function buildUploadedSimulatorModePrompt(characterId, groupMode, options = {}) 
     }
   } else {
     const selectedName = names[characterId] || "本輪選取的角色";
-    lines.push(
-      "【本輪角色路由】本輪訊息送往「" + selectedName + "」的私聊。角色 ID 只供程式分流，不是人設來源；必須從上傳文件辨認這位角色的正式身份與演繹方式。若文件沒有定義這位角色，先簡短確認，不得套用內建角色卡。"
-    );
     const dateParticipantIds = Array.isArray(options.dateParticipants)
       ? [...new Set(options.dateParticipants.filter(id => Object.hasOwn(names, id)))].slice(0, 5)
       : [];
-    if (options.channelMode === "date" && dateParticipantIds.length > 1) {
+    const multiDate = options.channelMode === "date" && dateParticipantIds.length > 1;
+    if (multiDate) {
       lines.push(
-        "【多人約會輸出協定】本輪是多人當面約會，不是一對一私聊。只演繹玩家選定的同行角色：" + dateParticipantIds.join("、") + "；所有角色的姓名、性格、關係與行為完全依上傳文件。角色可以彼此對話、互相回應，但不得讓未同行角色出場。只描寫玩家看得見的互動，不替玩家決定台詞或行動。輸出格式依約會互動小說的 JSON paragraphs 協定；每個 dialogue 段必須標示 speaker（同行角色 ID）及 speakerName（文件中的角色姓名）。"
+        "【多人約會角色路由】本輪是多人當面約會，同行角色為：" + dateParticipantIds.join("、") + "。這些 ID 只作程式分流，所有角色的姓名、性格、關係和行為完全依上傳文件。所有同行角色都可在同一場景自然互動；不得讓未同行角色出場，也不得只扮演第一位角色。"
+      );
+      lines.push(
+        "【多人約會輸出協定】只輸出約會互動小說 JSON paragraphs，不要 Markdown 或額外說明。每個 dialogue 段必須標示 speaker（同行角色 ID）及 speakerName（文件中的正式角色姓名）；旁白與動作描寫依約會系統格式。每位角色只按文件中的設定行動，不得把其他人的性格或經歷混到他身上。"
       );
     } else {
+      lines.push(
+        "【本輪角色路由】本輪訊息送往「" + selectedName + "」的私聊。角色 ID 只供程式分流，不是人設來源；必須從上傳文件辨認這位角色的正式身份與演繹方式。若文件沒有定義這位角色，先簡短確認，不得套用內建角色卡。"
+      );
       lines.push(
         "【一對一輸出協定】只扮演本輪目標角色回覆玩家，不代替其他角色發言；一般聊天只輸出可直接送出的訊息，不加角色名稱、系統解說或多餘標題。"
       );
@@ -4594,16 +4598,18 @@ export default {
     const dateCharacterName = hasUploadedSimulator
       ? "以上傳模擬器文件中各角色的正式身份與姓名為準"
       : dateParticipantIds.map(id => dateCharacterLabels[id]).join("、");
-    const dateBehaviorById = {
-      monster: "嘴硬心軟、好勝、反應快，熟悉時會接梗、吐槽，也會露出孩子氣；可能一邊處理手邊的事一邊回話，在意的事上則會認真起來。",
-      ashin: "觀察細節、溫柔細膩、想像力豐富，偶爾鬼靈精怪、玩諧音或小小使壞；關心常落在具體細節，不是每次都只會凝視、微笑或溫柔說話。",
-      masa: "反應快、俐落、會抓語病、吐槽、裝傻和反擊；認真時懂得收斂毒舌，關心可以藏在陪伴或實際幫忙裡，不要把每一幕都寫成吐槽表演。",
-      stone: "溫和、沉穩、細心、觀察力好，不刻意搶戲或強勢撩人；關心通常落在實際的小動作與可靠的陪伴，語氣自然平實。",
-      guanyou: "成熟、穩重、務實、生活化，節奏從容，偶爾有淡淡的幽默；不必搶話或刻意製造浪漫，關心以自然的實際行動呈現。"
+    const datePersonaById = {
+      monster: CHARACTER_PROMPT,
+      ashin: INDIVIDUAL_MEMBER_PROMPTS.ashin,
+      masa: MASA_CHARACTER_PROMPT,
+      stone: INDIVIDUAL_MEMBER_PROMPTS.stone,
+      guanyou: INDIVIDUAL_MEMBER_PROMPTS.guanyou
     };
     const dateCharacterBehaviorPrompt = hasUploadedSimulator
       ? "【上傳模擬器接管】本輪所有同行角色的姓名、個性、行為習慣、表情反應、語氣、彼此關係與劇情，只能依上傳文件中各自的設定演繹；不得套用、補完或混合內建角色卡、舊人設或其他角色的習慣。文件未定義的部分保持未知。"
-      : dateParticipantIds.map(id => "【" + dateCharacterLabels[id] + "的個別行為底色】" + dateBehaviorById[id]).join("\n");
+      : dateParticipantIds.filter(id => id !== characterId).map(id =>
+          "【" + dateCharacterLabels[id] + "的完整人物卡｜只適用於此角色】\n" + removePrivateChannelInstructionsFromPersonaPrompt(datePersonaById[id])
+        ).join("\n\n");
     const dateParticipantContextPrompt = dateParticipantContext ? [
       "【各角色與妳的一對一私人互動參考】",
       "- 以下內容按角色分開，來自各自與妳的私人聊天或長期記憶，只能用來理解該角色自己的口吻、關係和共同經歷；其他同行角色不得自動知道別人的私人對話。",
@@ -4620,7 +4626,8 @@ export default {
         "【修羅場模式】玩家明確選擇多人修羅場，可以依人物性格和當前關係自然出現微妙較勁、吃醋、搶著幫忙、爭取妳身邊的位置、互相試探、吐槽、短暫沉默或不動聲色的比較。",
         "- 修羅場要有層次：有人可能直球，有人嘴硬，有人把在意藏在實際行動裡，也有人根本不把競爭掛在嘴上。不要所有人同時吃醋、告白、爭吵或做出相同反應。",
         "- 不要每輪都安排爭風吃醋；讓競爭藏在細節和互動裡，也允許角色真心相處、合作或暫時退讓。",
-        "- 只有在生效關係設定、角色自身感情和上傳文件允許時，才呈現浪漫嫉妒或佔有慾；不得擅自把所有同行者設定成戀人、暗戀者或情敵。若文件或既有設定與修羅場張力衝突，以文件和既有設定為準。"
+        "- 修羅場模式是玩家明確選擇的平行約會玩法，允許同行角色依各自性格出現競爭、在意、吃醋或曖昧張力；這只作用於本次約會場景，不永久改寫角色關係、長期記憶或後續故事設定。",
+        "- 不要把所有人一開始就寫成戀人，也不要強迫每個人都告白或爭風吃醋；讓好感與競爭依人物性格和互動逐步呈現。若上傳模擬器文件或明確故事邊界禁止某種關係，仍以文件和邊界為最高優先。"
       ].join("\n") : [
         "【輕鬆同行模式】這是一場多人出遊，不刻意製造戀愛競爭或嫉妒。讓大家依照熟悉程度自然聊天、互相照應、分享注意力；若角色本來就有好感，也只依既有關係自然流露。"
       ].join("\n")
