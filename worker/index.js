@@ -4722,7 +4722,7 @@ export default {
     ].join("\n") : "";
     const datePrompt = body.channelMode === "date" && storyMode ? [
       "【當面約會・互動小說】目的地：" + String(body.datePlace || "").slice(0,80),
-      "本輪同行角色：" + dateCharacterName + "。角色路由 ID 只用於區分說話者；旁白以角色在生效設定中的姓名或自然省略主詞，不用角色第一人稱「我」敘事；提到玩家時用「妳」。玩家輸入的「我」代表妳，角色台詞裡的「我」才是角色本人。由妳決定妳接下來說什麼、做什麼。",
+      "本輪同行角色：" + dateRoster + "。生效設定中的正式姓名以文件為準；角色路由 ID 只用於區分說話者，relationshipUpdates.characters 的 characterId 必須使用同行名單中的 ID。旁白以角色在生效設定中的姓名或自然省略主詞，不用角色第一人稱「我」敘事；提到玩家時用「妳」。玩家輸入的「我」代表妳，角色台詞裡的「我」才是角色本人。由妳決定妳接下來說什麼、做什麼。",
       dateParticipantIds.length > 1 ? "【多人約會路由優先】本輪不是單人私聊；不要只扮演第一位同行者。單一角色的基礎人設提示只用來保留該角色個性，不限制其他已選同行者出場。所有同行者都必須依各自人設自然參與。" : "",
       dateCharacterBehaviorPrompt,
       dateParticipantContextPrompt,
