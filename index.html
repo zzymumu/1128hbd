@@ -12509,9 +12509,9 @@ function weatherDescription(code,isDay){
     return score;
   }
 
-  function buildDateMemoryRecallContext(characterId,groupMode,query){
+  function buildDateMemoryRecallContext(characterId,groupMode,query,includeCurrentDate){
     const allIds=LINE_CHARACTERS.map(character=>character.id);
-    const sourceRecords=readDateHistoryRecords().concat(dateScene&&dateScene.key===dateStorageKey()&&Array.isArray(dateScene.turns)&&dateScene.turns.length?[dateScene]:[]);
+    const sourceRecords=readDateHistoryRecords().concat(includeCurrentDate!==false&&dateScene&&dateScene.key===dateStorageKey()&&Array.isArray(dateScene.turns)&&dateScene.turns.length?[dateScene]:[]);
     const records=sourceRecords.filter(record=>{
       const ids=dateRecordParticipantIds(record);
       return groupMode?ids.length>1&&allIds.length>0&&allIds.every(id=>ids.includes(id)):ids.includes(characterId);
@@ -12530,8 +12530,8 @@ function weatherDescription(code,isDay){
       return "【LINE 語音通話回憶｜"+dateRecordTimeLabel({endedAt:record.time})+"｜通話 "+durationText+"】\n"+turns;
     }).join("\n\n").slice(-3800);
   }
-  function buildLineCrossSurfaceMemoryContext(characterId,groupMode,query){
-    const dateMemory=buildDateMemoryRecallContext(characterId,groupMode===true,query);
+  function buildLineCrossSurfaceMemoryContext(characterId,groupMode,query,includeCurrentDate){
+    const dateMemory=buildDateMemoryRecallContext(characterId,groupMode===true,query,includeCurrentDate);
     const callMemory=groupMode===true?"":buildLineCallMemoryContext(characterId,query);
     return [dateMemory,callMemory].filter(Boolean).join("\n\n").slice(-5200);
   }
@@ -12726,7 +12726,7 @@ function weatherDescription(code,isDay){
         const direct=(lineStore.chats[participantId]?.messages||[]).filter(m=>!m.type||m.type==="text").filter(m=>!["failed","pending","sending"].includes(m.deliveryStatus)).slice(-14);
         const lines=direct.map(m=>(m.role==="user"?"妳":lineDisplayNameFor(participantId))+"："+String(m.content||"").slice(-360));
         const privateContext=lines.length?"【"+lineDisplayNameFor(participantId)+"與妳的一對一私聊參考｜僅此角色知情】\n"+lines.join("\n"):"";
-        return [privateContext,buildLineCrossSurfaceMemoryContext(participantId,false,entry)].filter(Boolean).join("\n\n");
+        return [privateContext,buildLineCrossSurfaceMemoryContext(participantId,false,entry,false)].filter(Boolean).join("\n\n");
       }).filter(Boolean);
       if(participantIds.includes("monster")&&id!=="monster"){
         const memories=lineMonsterMemoriesForPrompt().map(item=>item&&item.text?String(item.text).slice(0,260):"").filter(Boolean).slice(0,24);
