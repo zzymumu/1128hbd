@@ -4411,7 +4411,7 @@ export default {
     const latestText = latestUserText(body.messages);
     const requestedLineTransferAmount = characterId === "monster" ? inferRequestedLineTransferAmount(body.messages) : 0;
     const hasPendingLineTransfer = characterId === "monster" && body.hasPendingLineTransfer === true;
-    const explicitVoiceRequest = characterId === "monster" && isExplicitVoiceRequest(latestText);
+    const explicitVoiceRequest = body.channelMode !== "date" && characterId === "monster" && isExplicitVoiceRequest(latestText);
     const voiceReplyMode = characterId === "monster" && body.voiceReplyMode === true;
     const voiceReplyRequested = explicitVoiceRequest || voiceReplyMode;
     const requestedCount = explicitVoiceRequest ? requestedVoiceCount(latestText) : 0;
@@ -4429,7 +4429,7 @@ export default {
       : groupMode ? buildGroupCharacterPersonaPrompt() + GROUP_CHAT_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "monster" ? buildMonsterCharacterPrompt(promptQuery) + makeCurrentDatePrompt(body.currentTime) : characterId === "masa" ? MASA_CHARACTER_PROMPT : (INDIVIDUAL_MEMBER_PROMPTS[characterId] || INDIVIDUAL_MEMBER_PROMPTS.ashin) + makeCurrentDatePrompt(body.currentTime);
     const storySettings = sanitizeStorySettings(body.storySettings);
     const eraBackgroundPrompt = buildEraBackgroundPrompt(storySettings, characterId, promptQuery);
-    const storyMode = !groupMode && !friendRequestMode && !body.channelMode && !body.gameShopPay && !body.requestSongRecommendation && storySettings.outputMode === "story" && !voiceReplyRequested;
+    const storyMode = !groupMode && !friendRequestMode && (!body.channelMode || body.channelMode === "date") && !body.gameShopPay && !body.requestSongRecommendation && storySettings.outputMode === "story" && !voiceReplyRequested;
     const lineTransferPrompt = characterId === "monster" && !voiceReplyRequested ? [
       "【LINE 模擬轉帳功能】",
       "- 你可以在一對一 LINE 私訊中，依照當下對話自然地主動轉一筆模擬新台幣給玩家；一般聊天和沉浸式劇情模式都可以使用，這只是遊戲內的虛構互動，不涉及真實金流。",
@@ -4496,7 +4496,8 @@ export default {
         ? buildGroupRelationshipPriorityPrompt(storySettings) + "\n\n" + baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories) + (groupFriendRequestPrompt ? "\n\n" + groupFriendRequestPrompt : "")
         : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + (!gamePaymentTurn && lineTransferPrompt ? "\n\n" + lineTransferPrompt : "") + (!gamePaymentTurn && lineTransferPendingPrompt ? "\n\n" + lineTransferPendingPrompt : "") + (!gamePaymentTurn && lineTransferRequestPrompt ? "\n\n" + lineTransferRequestPrompt : "") + groupSharedContextPrompt + eraBackgroundPrompt + buildEraEconomyPrompt(storySettings, characterId) + TAIWAN_LANGUAGE_RULE + buildVoomContextPrompt(body.voomContext) + buildInteractionSurfacePrompt(body.channelMode, groupMode) + buildRealTimeTonePrompt(body.currentTime, body.channelMode, groupMode) + buildHistoryRecallPrompt(body.historyRecallContext) + commerceContextPrompt;
     const storyWritingPrompt = storyMode ? "\n\n【沉浸式私聊的寫法】把這一輪寫成互動小說的一小段。動作、神情或場景用敘述段；每次開口另起一段，用「」框住角色說出口的話，段落之間空一行。依當下節奏決定先說話或先敘事。從上一輪留下的動作、物件或聲響接下去，挑一兩個角色會注意的小細節，用動作的變化寫出情緒。台詞照角色自己的口吻說，停在玩家能自然接話或行動的地方。不要替玩家寫反應、堆疊形容詞，或加上旁白／台詞標籤。這只調整文字呈現；人物關係、劇情與口吻依目前生效的設定及上傳文件。" : "";
-    const finalSystemPrompt = systemPrompt + storyWritingPrompt + (commerceContextPrompt ? "\n" + COMMERCE_PERSONA_PRIORITY_PROMPT : "") + uploadedDocumentsPrompt;
+    const datePrompt = body.channelMode === "date" && storyMode ? "\n【當面約會】目的地：" + String(body.datePlace || "").slice(0,80) + "。角色和玩家此刻在同一個場景。依故事年份與既有關係自然相處，赴約本身不代表升級關係。承接這位角色知道的對話與約定，直接回應玩家剛寫的動作和台詞。一次只寫一個有進展的片刻。旅行從一站寫起，等玩家一起決定下一站。只輸出小說正文，不傳 LINE 卡片、語音或標記。" : "";
+    const finalSystemPrompt = systemPrompt + storyWritingPrompt + datePrompt + (commerceContextPrompt ? "\n" + COMMERCE_PERSONA_PRIORITY_PROMPT : "") + uploadedDocumentsPrompt;
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 180) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
