@@ -4568,6 +4568,7 @@ export default {
     const dateParticipantIds = [...new Set(requestedDateIds.filter(id => validDateCharacterIds.has(id)))].slice(0, 5);
     if (!dateParticipantIds.length) dateParticipantIds.push(validDateCharacterIds.has(characterId) ? characterId : "monster");
     if (validDateCharacterIds.has(characterId) && !dateParticipantIds.includes(characterId)) dateParticipantIds.unshift(characterId);
+    dateParticipantIds.splice(5);
     const dateMode = dateParticipantIds.length > 1 && body.dateMode === "rivalry" ? "rivalry" : dateParticipantIds.length > 1 ? "outing" : "solo";
     const dateParticipantContext = typeof body.dateParticipantContext === "string"
       ? body.dateParticipantContext.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, " ").trim().slice(-9000)
@@ -4628,7 +4629,7 @@ export default {
       "不得替妳寫動作、神態、台詞、心情或想法，也不能替妳決定答應、拒絕、靠近、親吻等重要行動；在妳能自然接話或行動的位置停下。"
     ].filter(Boolean).join("\n") : "";
     const dateFormat = dateParticipantIds.length > 1
-      ? '多人場景每輪通常 2 至 5 個自然短段，敘事與台詞依現場節奏交錯；目標約 280 至 420 字，快速互動可更短，情境需要最多 520 字，不要湊字或堆砌形容詞。至少一段敘事，並包含一個具體身體動作及一個不同的可見神態；每輪至少讓兩位同行角色透過動作、神態或台詞參與，但不必人人開口。旁白以角色姓名稱呼角色，玩家用「妳」。輸出 JSON 物件，paragraphs 陣列依閱讀順序，每段有 kind（narration 或 dialogue）與 text；每個 dialogue 段另含 speaker（同行角色 ID）和 speakerName（該角色在生效設定中的姓名），不得替未同行角色發言。台詞不加引號。物件另含 actionText 和 expressionText，分別逐字摘錄旁白中描寫角色具體動作、可見神態的兩個不同短語，兩者都必須能在 narration 原文找到。',
+      ? '多人場景每輪通常 2 至 5 個自然短段，敘事與台詞依現場節奏交錯；目標約 280 至 420 字，快速互動可更短，情境需要最多 520 字，不要湊字或堆砌形容詞。至少一段敘事，並包含一個具體身體動作及一個不同的可見神態；每輪至少讓兩位同行角色透過動作、神態或台詞參與，但不必人人開口。旁白以角色姓名稱呼角色，玩家用「妳」。輸出 JSON 物件，paragraphs 陣列依閱讀順序，每段有 kind（narration 或 dialogue）與 text；每個 dialogue 段另含 speaker（同行角色 ID）和 speakerName（該角色在生效設定中的姓名），不得替未同行角色發言。台詞不加引號。物件另含 actionText 和 expressionText，分別逐字摘錄旁白中描寫角色具體動作、可見神態的兩個不同短語，兩者都必須能在 narration 原文找到。'
       : '每輪通常以 2 至 4 個自然短段呈現（敘事與台詞分段，先後依現場節奏；安靜時可以只有敘事段）。目標約 220 至 320 字，快速接話可更短，情境需要最多 380 字；不要湊字、重複前文或堆砌形容詞。至少一段敘事，且敘事必須同時包含一個符合人設的具體身體動作，以及一個與之相連但不同的可見神態，不能只寫心理或情緒判斷。旁白以角色姓名稱呼角色，不用角色第一人稱「我」敘事；玩家用「妳」。輸出 JSON 物件，paragraphs 陣列依閱讀順序，每段有 kind（narration 或 dialogue）與 text，台詞不加引號。物件另含 actionText 和 expressionText，分別逐字摘錄旁白中描寫角色具體動作、可見神態的兩個不同短語；兩者都必須能在 narration 原文找到，不可相同，也不可使用抽象心理詞。';
     const finalSystemPrompt = systemPrompt + storyWritingPrompt + datePrompt + (commerceContextPrompt ? "\n" + COMMERCE_PERSONA_PRIORITY_PROMPT : "") + uploadedDocumentsPrompt + (datePrompt ? "\n" + dateFormat : "");
 
