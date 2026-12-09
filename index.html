@@ -2498,6 +2498,8 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
 @media(max-width:370px){.drawguess-root{padding-left:11px;padding-right:11px}.dg-character-grid{gap:7px}.dg-character-card{gap:7px;padding:8px 7px}.dg-avatar{width:34px;height:34px;flex-basis:34px}.dg-character-copy strong{font-size:10px}.dg-tool-actions button{padding:6px 6px;font-size:8px}#dgCanvas{height:195px}}
 
 </style>
+<link rel="stylesheet" href="./assets/flight.css">
+<script defer src="./assets/flight.js"></script>
 </head>
 <body>
 <div class="stage">
@@ -2605,6 +2607,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
 
   const apps=[
     {id:"date",name:"約會",icon:"date"},
+    {id:"flight",name:"飛行棋",icon:"flight"},
     {id:"drawguess",name:"你畫我猜",icon:"drawguess"},
     {id:"settings",name:"設定",icon:"settings"},
     {id:"messages",name:"訊息",icon:"messages"},
@@ -2640,7 +2643,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   };
   const drawGuessIconSvg="<svg viewBox=\"0 0 60 60\" xmlns=\"http://www.w3.org/2000/svg\"><defs><linearGradient id=\"drawGuessBg\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop stop-color=\"#665bd0\"/><stop offset=\".58\" stop-color=\"#a27cdd\"/><stop offset=\"1\" stop-color=\"#efa6c1\"/></linearGradient></defs><rect width=\"60\" height=\"60\" rx=\"16\" fill=\"url(#drawGuessBg)\"/><path d=\"M12 15.5a5.5 5.5 0 0 1 5.5-5.5h25A5.5 5.5 0 0 1 48 15.5v19a5.5 5.5 0 0 1-5.5 5.5H27l-9.5 8v-8.4a5.5 5.5 0 0 1-5.5-5.1z\" fill=\"#fff\" opacity=\".96\"/><path d=\"m21 31 12.7-12.7a3.2 3.2 0 0 1 4.5 4.5L25.5 35.5 19 37z\" fill=\"#8c75d4\"/><path d=\"m19 37 1.5-6 6 6z\" fill=\"#f4b75f\"/><circle cx=\"43.5\" cy=\"44.5\" r=\"7.5\" fill=\"#ffe18b\"/><path d=\"M43.5 40.5v8M39.5 44.5h8\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg>";
   function iconWrap(app,dock){
-    const artwork=app.id==="drawguess"?drawGuessIconSvg:rasterIcons[app.icon]
+    const artwork=app.id==="flight"?'<span style="display:grid;place-items:center;width:100%;height:100%;background:linear-gradient(145deg,#70c9a3,#216957);font-size:34px;color:white">✈</span>':app.id==="drawguess"?drawGuessIconSvg:rasterIcons[app.icon]
       ?'<img src="'+rasterIcons[app.icon]+'" alt="" draggable="false">'
       :iconSvg[app.icon];
     return '<button class="app-icon-wrap" data-app="'+app.id+'" aria-label="開啟'+app.name+'"><span class="app-icon">'+artwork+'</span><span class="app-label">'+app.name+'</span></button>';
@@ -13299,6 +13302,19 @@ function weatherDescription(code,isDay){
   let drawGameStrokes=[],drawGameCurrentStroke=null,drawGameColor="#25243a",drawGameBrushSize=8,drawGameEraser=false;
 
   function drawGameStorageKey(){return DRAW_GAME_STORAGE_KEY+":"+lineCallHistoryStorageId()}
+  async function flightChat(people,events,recent){
+    const prompt="大家正一起玩飛行棋。依自己的設定、關係和記憶，用繁體中文接最近的彈幕或棋步，讓一、兩位同桌的人各說一句短話。別替玩家說話。最近棋步："+events.join("／");
+    const members=people.map(p=>({id:p.id,name:roleLabel(p),persona:p.persona||""}));
+    const memberMemories=Object.fromEntries(people.map(p=>[p.id,roleMemoryContext([p.id],prompt,"flight",true,900)||""]));
+    const context=await lineApiRequestContext();
+    const storySettings=typeof lineCurrentStorySettings==="function"?lineCurrentStorySettings():lineStorySettingsForApi();
+    const body={...context,roleFriendChat:true,gameMode:"flight",roomTitle:"飛行棋",members,memberMemories,storySettings,transcript:[...recent,{speaker:"user",text:prompt}]};
+    const url=typeof lineAiEndpoint==="function"?lineAiEndpoint("chat"):LINE_API_URL;
+    const headers=typeof lineAiHeaders==="function"?lineAiHeaders({"Content-Type":"application/json"}):{"Content-Type":"application/json"};
+    const response=await (typeof lineAiFetch==="function"?lineAiFetch:fetch)(url,{method:"POST",headers,body:JSON.stringify(body)});
+    if(!response.ok)throw Error("flight chat");
+    return (await response.json()).roleReplies||[];
+  }
   function drawGameRoster(){
     const roster=roleRoster(roleCatalog());
     return Object.entries(roster||{}).map(([id,person])=>({...person,id:person.id||id})).filter(person=>person.id&&person.id!=="user");
@@ -13827,6 +13843,11 @@ function weatherDescription(code,isDay){
     const app=apps.find(a=>a.id===id);
     appWindow.className="app-window visible"+(id==="line"?" line-window":"");clearStatusWallpaperAppearance();$("#status").classList.add("show-time");$("#status").classList.toggle("dark",id!=="camera");
     if(["camera","clock","notes","weather"].includes(id)){appWindow.classList.add("device-"+id);$("#status").classList.toggle("dark",id==="notes")}
+    if(id==="flight"){
+      appWindow.innerHTML=appShell("飛行棋",'<section class="ft-table"></section>');
+      window.openFlightTable(appWindow.querySelector(".ft-table"),drawGameRoster(),roleLabel,p=>roleAvatar(p,"ft-avatar"),flightChat,()=>activeApp==="flight");
+      return;
+    }
     if(id==="drawguess"){drawGameRender();return}
     if(id==="date"){openDateApp();return}
     if(BRAND_COMMERCE_APP_IDS.includes(id)){bshopOpen(id);return;}
