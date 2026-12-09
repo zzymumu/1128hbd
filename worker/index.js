@@ -2,6 +2,13 @@ const ALLOWED_ORIGIN = "https://zzymumu.github.io";
 const MODEL = "deepseek-v4-pro";
 const MAX_IMAGES_PER_CONTEXT = 50;
 
+function cleanText(value, max = 4000) {
+  return String(value ?? "")
+    .replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g, " ")
+    .trim()
+    .slice(0, max);
+}
+
 
 /*
  * Simplified-to-Traditional (Taiwan) conversion dictionaries derived from OpenCC.
