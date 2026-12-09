@@ -4108,6 +4108,33 @@ async function commerceReverseGeocodeCoordinates(latValue,lonValue){
   }
 }
 
+async function roleFriendReplies(body,apiConfig){
+  const members=(Array.isArray(body.members)?body.members:[]).slice(0,20).filter(m=>m&&typeof m.id==="string"&&/^[\w-]{1,64}$/.test(m.id)&&m.id!=="user").map(m=>({id:m.id,name:String(m.name||"").slice(0,32),persona:String(m.persona||"").slice(0,4000)}));
+  const transcript=(Array.isArray(body.transcript)?body.transcript:[]).slice(-48).map(m=>({speaker:String(m?.speaker||"").slice(0,64),text:String(m?.text||"").slice(0,2000)}));
+  if(!members.length||transcript.at(-1)?.speaker!=="user")throw Error("缺少聊天成員或訊息");
+  const docs=sanitizeUploadedDocuments(body.uploadedDocuments);
+  if(body.uploadedSimulatorMode&&!docs.length)throw Error("請重新載入故事設定文件");
+  const system=[
+    members.some(m=>["monster","ashin","masa","stone","guanyou"].includes(m.id))&&!docs.length?buildGroupCharacterPersonaPrompt():"",
+    "你在 LINE 與玩家聊天。依據在場人物的人設與關係，以繁體中文自然接話。每則一個短氣泡，別替玩家說話。群聊可讓角色互相接話，回應被點名的人，只能由在場的角色發言。任何同名人物都以 id 區分。",
+    "故事設定："+JSON.stringify(body.storySettings||{}).slice(0,20000),
+    "在場的人物："+JSON.stringify(members),
+    docs.length?"玩家上傳的模擬器設定優先於其他人設："+buildUploadedDocumentsPrompt(docs,transcript.at(-1).text):"",
+    '只輸出 JSON {"replies":[{"speaker":"在場人物的完整 id","text":"一句訊息"}]}，一到六則。'
+  ].join("\n");
+  const messages=[{role:"system",content:system},{role:"user",content:JSON.stringify(transcript)}];
+  const upstream=await requestPlayerCompletion(apiConfig,apiConfig.model,messages,{maxTokens:1800,signal:AbortSignal.timeout(60000)});
+  if(!upstream.ok)throw Error("角色回覆失敗（HTTP "+upstream.status+"）");
+  const result=await upstream.json(), raw=gameCatalogExtractText(result.choices?.[0]?.message?.content);
+  const start=raw.indexOf("{"), end=raw.lastIndexOf("}");
+  let data;
+  try{data=JSON.parse(raw.slice(start,end+1))}catch{throw Error("角色回覆格式不完整，請再試一次")}
+  const ids=new Set(members.map(m=>m.id));
+  const replies=(Array.isArray(data?.replies)?data.replies:[]).filter(m=>ids.has(m?.speaker)&&typeof m.text==="string"&&m.text.trim()).slice(0,6).map(m=>({speaker:m.speaker,text:m.text.trim().slice(0,2000)}));
+  if(!replies.length)throw Error("沒有收到在場角色的回覆，請再試一次");
+  return {roleReplies:replies};
+}
+
 async function gameCatalog(body, apiConfig) {
   const config = commerceCatalogConfig(body && body.market);
   if (!config) throw new Error("找不到這個 App 的商店設定");
@@ -4549,6 +4576,10 @@ export default {
     }
     const apiConfig = sanitizePlayerApiConfig(body.apiConfig);
     if (!apiConfig) return reply({ error: "請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key 和模型名稱。" }, 401, origin);
+    if(body.roleFriendChat===true){
+      try{return reply(await roleFriendReplies(body,apiConfig),200,origin);}
+      catch(error){return reply({error:error.message},502,origin);}
+    }
     const promptQuery = buildPromptQuery(body.messages, body.storySettings, body.groupContext);
     const uploadedDocuments = sanitizeUploadedDocuments(body.uploadedDocuments);
     const hasUploadedSimulator = uploadedDocuments.length > 0;
