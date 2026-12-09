@@ -1109,9 +1109,18 @@ function buildUploadedSimulatorModePrompt(characterId, groupMode, options = {}) 
     lines.push(
       "【本輪角色路由】本輪訊息送往「" + selectedName + "」的私聊。角色 ID 只供程式分流，不是人設來源；必須從上傳文件辨認這位角色的正式身份與演繹方式。若文件沒有定義這位角色，先簡短確認，不得套用內建角色卡。"
     );
-    lines.push(
-      "【一對一輸出協定】只扮演本輪目標角色回覆玩家，不代替其他角色發言；一般聊天只輸出可直接送出的訊息，不加角色名稱、系統解說或多餘標題。"
-    );
+    const dateParticipantIds = Array.isArray(options.dateParticipants)
+      ? [...new Set(options.dateParticipants.filter(id => Object.hasOwn(names, id)))].slice(0, 5)
+      : [];
+    if (options.channelMode === "date" && dateParticipantIds.length > 1) {
+      lines.push(
+        "【多人約會輸出協定】本輪是多人當面約會，不是一對一私聊。只演繹玩家選定的同行角色：" + dateParticipantIds.join("、") + "；所有角色的姓名、性格、關係與行為完全依上傳文件。角色可以彼此對話、互相回應，但不得讓未同行角色出場。只描寫玩家看得見的互動，不替玩家決定台詞或行動。輸出格式依約會互動小說的 JSON paragraphs 協定；每個 dialogue 段必須標示 speaker（同行角色 ID）及 speakerName（文件中的角色姓名）。"
+      );
+    } else {
+      lines.push(
+        "【一對一輸出協定】只扮演本輪目標角色回覆玩家，不代替其他角色發言；一般聊天只輸出可直接送出的訊息，不加角色名稱、系統解說或多餘標題。"
+      );
+    }
     if (options.voiceReplyMode) {
       lines.push("【語音輸出協定】只輸出角色實際會說出口的口語，不加旁白、動作、括號或舞台指示；語氣、詞彙與情緒完全依上傳文件。");
     } else if (options.storyMode) {
@@ -4490,6 +4499,7 @@ export default {
           voiceReplyMode: voiceReplyRequested,
           storyMode: !groupMode && !!(body.storySettings && body.storySettings.outputMode === "story") && !voiceReplyRequested,
           channelMode: body.channelMode,
+          dateParticipants: body.dateParticipants,
           requestSongRecommendation: body.requestSongRecommendation === true,
           allowTransfer: characterId === "monster" && !voiceReplyRequested && body.gameShopPay !== true
         })
@@ -4618,6 +4628,7 @@ export default {
     const datePrompt = body.channelMode === "date" && storyMode ? [
       "【當面約會・互動小說】目的地：" + String(body.datePlace || "").slice(0,80),
       "本輪同行角色：" + dateCharacterName + "。角色路由 ID 只用於區分說話者；旁白以角色在生效設定中的姓名或自然省略主詞，不用角色第一人稱「我」敘事；提到玩家時用「妳」。玩家輸入的「我」代表妳，角色台詞裡的「我」才是角色本人。由妳決定妳接下來說什麼、做什麼。",
+      dateParticipantIds.length > 1 ? "【多人約會路由優先】本輪不是單人私聊；不要只扮演第一位同行者。單一角色的基礎人設提示只用來保留該角色個性，不限制其他已選同行者出場。所有同行者都必須依各自人設自然參與。" : "",
       dateCharacterBehaviorPrompt,
       dateParticipantContextPrompt,
       dateMultiPrompt,
