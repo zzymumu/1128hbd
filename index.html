@@ -7707,7 +7707,7 @@ async function appendLineVoomPrivateMessage(memberId,content,postId){
     const currentStatus=character.id==="monster"?lineMonsterCurrentStatus():null;
     const proactiveEntry=lineGroupFriendState(character.id).status==="accepted"?'<button class="line-memory-open" type="button" data-line-action="open-proactive-settings" data-character-id="'+lineEscape(character.id)+'"><span class="line-memory-open-icon">✉</span><span class="line-memory-open-copy"><strong>主動訊息設定</strong><small>只在有相關話題時主動私訊 · 每位團員分開設定</small></span><span class="line-memory-open-arrow">›</span></button>':"";
     const chatBackgroundEntry="<button class=\"line-memory-open\" type=\"button\" data-line-action=\"open-chat-background\"><span class=\"line-memory-open-icon\">▧</span><span class=\"line-memory-open-copy\"><strong>聊天背景</strong><small>只套用到目前這個聊天室</small></span><span class=\"line-memory-open-arrow\">›</span></button>";
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero">'+avatar+avatarSettings+'<div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div>'+(character.id==="monster"?"":'<div class="line-profile-caption">'+lineEscape(caption)+'</div>')+'</div>'+chatBackgroundEntry+proactiveEntry+(character.id==="monster"?'<button class="line-memory-open line-life-status-open" type="button" data-line-action="open-life-status"><span class="line-memory-open-icon">◷</span><span class="line-memory-open-copy"><strong>'+lineEscape(lineDisplayNameFor("monster"))+'的生活狀態</strong><small>現在：'+lineEscape(currentStatus.title)+' · '+lineEscape(currentStatus.short)+'</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-story-saves"><span class="line-memory-open-icon">◷</span><span class="line-memory-open-copy"><strong>故事存檔／讀檔</strong><small>保存目前進度，隨時回到另一條故事線</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open line-story-open" type="button" data-line-action="open-story-settings"><span class="line-memory-open-icon">✎</span><span class="line-memory-open-copy"><strong>角色與劇情設定</strong><small>'+lineEscape(lineStorySettingsSummary())+'</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-timeline"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同紀念日</strong><small>把重要日子和小小回憶收進時間軸 · '+lineTimelineEvents.length+' 件</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-memories"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同記憶</strong><small>妳們之間重要的事 · '+normalizeLineMemories(lineStore.memories).length+' 條</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-album"><span class="line-memory-open-icon">▧</span><span class="line-memory-open-copy"><strong>共同相簿</strong><small>一起收藏照片 · 只有妳分享後'+lineEscape(lineDisplayNameFor("monster"))+'才看得到</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-playlist"><span class="line-memory-open-icon">♫</span><span class="line-memory-open-copy"><strong>共同歌單</strong><small>一起分享喜歡的歌 · '+linePlaylistSongs.length+' 首收藏</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-call-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.79a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.89.34 1.83.58 2.79.7A2 2 0 0 1 22 16.92z"/></svg></span><span class="line-memory-open-copy"><strong>主動來電設定</strong><small>勿擾時間 · 來電頻率</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-note-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M14 3.5v4h4M8 12h8M8 16h8"/></svg></span><span class="line-memory-open-copy"><strong>每日小紙條</strong><small>偶爾分享生活 · 文字或語音</small></span><span class="line-memory-open-arrow">›</span></button>':"")+'<form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變對方的角色身份或聊天記憶。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero">'+avatar+avatarSettings+'<div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div>'+(character.id==="monster"?"":'<div class="line-profile-caption">'+lineEscape(caption)+'</div>')+'</div>'+chatBackgroundEntry+proactiveEntry+(character.id==="monster"?'<button class="line-memory-open line-life-status-open" type="button" data-line-action="open-life-status"><span class="line-memory-open-icon">◷</span><span class="line-memory-open-copy"><strong>'+lineEscape(lineDisplayNameFor("monster"))+'的生活狀態</strong><small>現在：'+lineEscape(currentStatus.title)+' · '+lineEscape(currentStatus.short)+'</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-story-manager"><span class="line-memory-open-icon">✦</span><span class="line-memory-open-copy"><strong>我的故事線</strong><small>建立分支、獨立保存並隨時切換</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-story-saves"><span class="line-memory-open-icon">◷</span><span class="line-memory-open-copy"><strong>故事存檔／讀檔</strong><small>保存目前進度，隨時回到另一條故事線</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open line-story-open" type="button" data-line-action="open-story-settings"><span class="line-memory-open-icon">✎</span><span class="line-memory-open-copy"><strong>角色與劇情設定</strong><small>'+lineEscape(lineStorySettingsSummary())+'</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-timeline"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同紀念日</strong><small>把重要日子和小小回憶收進時間軸 · '+lineTimelineEvents.length+' 件</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-memories"><span class="line-memory-open-icon">♡</span><span class="line-memory-open-copy"><strong>共同記憶</strong><small>妳們之間重要的事 · '+normalizeLineMemories(lineStore.memories).length+' 條</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-album"><span class="line-memory-open-icon">▧</span><span class="line-memory-open-copy"><strong>共同相簿</strong><small>一起收藏照片 · 只有妳分享後'+lineEscape(lineDisplayNameFor("monster"))+'才看得到</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-playlist"><span class="line-memory-open-icon">♫</span><span class="line-memory-open-copy"><strong>共同歌單</strong><small>一起分享喜歡的歌 · '+linePlaylistSongs.length+' 首收藏</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-call-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.79a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.89.34 1.83.58 2.79.7A2 2 0 0 1 22 16.92z"/></svg></span><span class="line-memory-open-copy"><strong>主動來電設定</strong><small>勿擾時間 · 來電頻率</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-note-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M14 3.5v4h4M8 12h8M8 16h8"/></svg></span><span class="line-memory-open-copy"><strong>每日小紙條</strong><small>偶爾分享生活 · 文字或語音</small></span><span class="line-memory-open-arrow">›</span></button>':"")+'<form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變對方的角色身份或聊天記憶。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
   }
   function lineMessageTime(value){
     return new Intl.DateTimeFormat("zh-TW",{hour:"numeric",minute:"2-digit",hourCycle:"h23"}).format(new Date(value||Date.now()));
@@ -7885,6 +7885,8 @@ function linePageHtml(){
     if(lineView==="group-info")return lineGroupInfoPage();
     if(lineView==="group-member-profile")return lineGroupMemberProfilePage();
     if(lineView==="story-saves")return lineStorySavePage();
+    if(lineView==="story-manager")return lineStoryManagerPage();
+    if(lineView==="story-manager")return lineStoryManagerPage();
     if(lineView==="story-settings")return lineStorySettingsPage();
     if(lineView==="memories")return lineMemoriesPage();
     if(lineView==="timeline")return lineTimelinePage();
@@ -14259,7 +14261,7 @@ function weatherDescription(code,isDay){
         if(name==="reset-chat-background"){resetLineChatBackground();return}
         if(name==="discard-chat-background-draft"){lineChatBackgroundDiscardDraft();renderLine();return}
         if(name==="open-memories"){openLineMemories();return}
-        if(name==="open-story-saves"){openLineStorySaves();return}
+        if(name==="open-story-manager"){openLineStoryManager();return} if(name==="open-story-saves"){openLineStorySaves();return}
         if(name==="open-story-settings"){openLineStorySettings();return}
         if(name==="pick-story-documents"){$("#lineStoryDocumentInput")?.click();return}
         if(name==="reset-story-settings"){resetLineStorySettings();return}
@@ -14735,6 +14737,41 @@ function weatherDescription(code,isDay){
     catch(error){showToast(error.message||"刪除失敗")}
     finally{lineStorySaveBusy=false;if(lineView==="story-saves")renderLine()}
   }
+  async function openLineStoryManager(){
+    lineView="story-manager";lineStorySaveLoading=true;renderLine();
+    try{lineStorySaveSlots=await readLineStorySaveSlots()}
+    catch(error){showToast(error.message||"故事清單讀取失敗")}
+    finally{lineStorySaveLoading=false;if(lineView==="story-manager")renderLine()}
+  }
+  function lineStoryManagerPage(){
+    let activeId="";try{activeId=localStorage.getItem("1128hbd_active_story_branch_v1")||""}catch(_){}
+    const records=lineStorySaveSlots.filter(item=>!item.auto);
+    const cards=records.map(item=>{
+      const active=item.id===activeId;
+      const date=new Date(item.updatedAt||item.createdAt||Date.now()).toLocaleString("zh-TW",{year:"numeric",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+      const stats=item.stats||{};
+      const detail=(Number(stats.chats)||0)+" 則聊天 · "+(Number(stats.voom)||0)+" 則 VOOM · "+(Number(stats.calls)||0)+" 通話";
+      return '<article class="line-story-save-card"><div class="line-story-save-card-top"><div><strong>'+lineEscape(item.name||"未命名故事")+'</strong><small>'+lineEscape(date)+'</small></div>'+(active?'<span class="line-story-save-auto">目前故事</span>':"")+'</div><div class="line-story-save-detail">'+lineEscape(detail)+'</div><div class="line-story-save-actions">'+(active?'<button type="button" class="line-story-save-overwrite" disabled>使用中</button>':'<button type="button" class="line-story-save-load" data-line-save-action="manager-switch" data-save-id="'+lineEscape(item.id)+'">切換到這條故事</button>')+'<button type="button" class="line-story-save-delete" data-line-save-action="manager-delete" data-save-id="'+lineEscape(item.id)+'">刪除</button></div></article>';
+    }).join("");
+    return '<div class="line-chat-header"><button type="button" data-line-save-action="manager-back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">我的故事線</span></div><div class="line-story-page line-story-save-page"><div class="line-story-save-intro"><strong>把每一種可能，都好好留下來</strong><p>建立新的故事分支，切換時會完整還原當時的私聊、群聊、記憶、VOOM、通話、約會與共同相簿進度。切換前會自動備份目前進度。</p></div><div class="line-story-save-form"><label for="lineStoryBranchName">建立一條新的故事線</label><input id="lineStoryBranchName" maxlength="60" placeholder="例如：平行世界、重新相遇、戀人日常"><button type="button" data-line-save-action="manager-new" '+(lineStorySaveBusy?"disabled":"")+' >從目前進度建立分支</button><small>新分支會先複製目前故事的完整進度，再獨立保存。</small></div><div class="line-story-save-list-title">已建立的故事線 <span>'+records.length+' 條</span></div>'+(lineStorySaveLoading?'<div class="line-story-save-empty">正在讀取故事…</div>':cards||'<div class="line-story-save-empty">還沒有故事分支，先建立第一條吧 ♡</div>')+'<div class="line-story-save-footnote">故事分支存在目前裝置的瀏覽器中。建議定期建立新分支，或另行手動存檔保護進度。</div></div>';
+  }
+  async function lineStoryManagerCreateBranch(){
+    const input=document.getElementById("lineStoryBranchName");
+    const name=String(input?.value||"").trim().slice(0,60);
+    if(!name){showToast("先替新故事線取個名字喔");return}
+    lineStorySaveBusy=true;renderLine();
+    try{
+      const record=await lineStorySaveCaptureRecord(name,null,false);
+      try{localStorage.setItem("1128hbd_active_story_branch_v1",record.id)}catch(_){}
+      lineStorySaveSlots=await readLineStorySaveSlots();
+      showToast("已建立故事線「"+name+"」");
+    }catch(error){showToast(error.message||"建立故事線失敗")}
+    finally{lineStorySaveBusy=false;if(lineView==="story-manager")renderLine()}
+  }
+  async function lineStoryManagerSwitchBranch(id){
+    try{localStorage.setItem("1128hbd_active_story_branch_v1",id)}catch(_){}
+    await loadLineStorySnapshot(id);
+  }
   async function openLineStorySaves(){
     lineStorySavePreviousView=lineView;
     lineView="story-saves";lineStorySaveLoading=true;renderLine();
@@ -14755,6 +14792,11 @@ function weatherDescription(code,isDay){
   async function handleLineStorySaveAction(button){
     const action=button.dataset.lineSaveAction,id=button.dataset.saveId||"";
     if(action==="back"){lineView=lineStorySavePreviousView||"friend-profile";renderLine();return}
+    if(action==="manager"){openLineStoryManager();return}
+    if(action==="manager-back"){lineView="friend-profile";renderLine();return}
+    if(action==="manager-new"){await lineStoryManagerCreateBranch();return}
+    if(action==="manager-switch"){await lineStoryManagerSwitchBranch(id);return}
+    if(action==="manager-delete"){await deleteLineStorySnapshot(id);return}
     if(action==="save"){await saveLineStorySnapshot(document.getElementById("lineStorySaveName")?.value||"");return}
     if(action==="load"){await loadLineStorySnapshot(id);return}
     if(action==="overwrite"){
