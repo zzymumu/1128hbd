@@ -2160,7 +2160,7 @@ function readDatePassage(raw) {
   if (scene.actionText === scene.expressionText || !excerpts.every(excerpt =>
     typeof excerpt === "string" && excerpt.trim().length >= 2 && narration.some(text => text.includes(excerpt.trim()))
   )) return "";
-  return proseCount >= 1 && proseCount <= 3 && proseLength + dialogueLength <= 180 ? lines.join("\n\n") : "";
+  return proseCount >= 1 && proseCount <= 3 && paragraphs.length <= 5 && proseLength + dialogueLength <= 380 ? lines.join("\n\n") : "";
 }
 
 function buildInteractionSurfacePrompt(channelMode, groupMode) {
@@ -4540,14 +4540,30 @@ export default {
         ? buildGroupRelationshipPriorityPrompt(storySettings) + "\n\n" + baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories) + (groupFriendRequestPrompt ? "\n\n" + groupFriendRequestPrompt : "")
         : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + (!gamePaymentTurn && lineTransferPrompt ? "\n\n" + lineTransferPrompt : "") + (!gamePaymentTurn && lineTransferPendingPrompt ? "\n\n" + lineTransferPendingPrompt : "") + (!gamePaymentTurn && lineTransferRequestPrompt ? "\n\n" + lineTransferRequestPrompt : "") + groupSharedContextPrompt + eraBackgroundPrompt + buildEraEconomyPrompt(storySettings, characterId) + TAIWAN_LANGUAGE_RULE + buildVoomContextPrompt(body.voomContext) + buildInteractionSurfacePrompt(body.channelMode, groupMode) + buildRealTimeTonePrompt(body.currentTime, body.channelMode, groupMode) + buildHistoryRecallPrompt(body.historyRecallContext) + commerceContextPrompt;
     const storyWritingPrompt = storyMode && body.channelMode !== "date" ? "\n\n【沉浸式私聊的寫法】把這一輪寫成互動小說的一小段。動作、神情或場景用敘述段；每次開口另起一段，用「」框住角色說出口的話，段落之間空一行。依當下節奏決定先說話或先敘事。從上一輪留下的動作、物件或聲響接下去，挑一兩個角色會注意的小細節，用動作的變化寫出情緒。台詞照角色自己的口吻說，停在玩家能自然接話或行動的地方。不要替玩家寫反應、堆疊形容詞，或加上旁白／台詞標籤。這只調整文字呈現；人物關係、劇情與口吻依目前生效的設定及上傳文件。" : "";
+    const dateCharacterName = hasUploadedSimulator
+      ? "以上傳模擬器文件中本輪對應角色的正式身份與姓名為準"
+      : ({ monster:"溫尚翊", ashin:"陳信宏", masa:"瑪莎", stone:"石頭", guanyou:"劉冠佑" }[characterId] || "目前選定的角色");
+    const dateCharacterBehaviorPrompt = hasUploadedSimulator
+      ? "【上傳模擬器接管】本輪角色的姓名、個性、行為習慣、表情反應、語氣、關係與劇情只依上傳文件；不得套用、補完或混合內建角色卡、舊人設或其他角色的習慣。文件沒有定義的部分保持未知。"
+      : ({
+          monster: "【怪獸的行為底色】嘴硬心軟、好勝、反應快，熟悉時會接梗、吐槽，也會露出孩子氣；他可能一邊處理手邊的事一邊回話，在意的事上則會認真起來。這是性格底色，不是固定動作清單。",
+          ashin: "【阿信的行為底色】觀察細節、溫柔細膩、想像力豐富，偶爾鬼靈精怪、玩諧音或小小使壞；關心常落在具體細節，不是每次都只會凝視、微笑或溫柔說話。",
+          masa: "【瑪莎的行為底色】反應快、俐落、會抓語病、吐槽、裝傻和反擊；認真時懂得收斂毒舌，關心可以藏在陪伴或實際幫忙裡，不要把每一幕都寫成吐槽表演。",
+          stone: "【石頭的行為底色】溫和、沉穩、細心、觀察力好，不刻意搶戲或強勢撩人；關心通常落在實際的小動作與可靠的陪伴，語氣自然平實。",
+          guanyou: "【冠佑的行為底色】成熟、穩重、務實、生活化，節奏從容，偶爾有淡淡的幽默；不必搶話或刻意製造浪漫，關心以自然的實際行動呈現。"
+        })[characterId] || "";
     const datePrompt = body.channelMode === "date" && storyMode ? [
       "【當面約會・互動小說】目的地：" + String(body.datePlace || "").slice(0,80),
-      "本輪敘事主角：" + ({ monster:"溫尚翊", ashin:"陳信宏", masa:"瑪莎", stone:"石頭", guanyou:"冠佑" }[characterId] || "目前選定的角色") + "。若文件另定姓名，以文件為準。旁白用角色名，稱玩家為妳。玩家輸入的我是妳；角色台詞裡的我是角色。由妳決定妳接下來說什麼、做什麼。",
-      "先接妳這句話：妳是在逗他、提醒他、認真問，還是在等他做件事？用當前這個人的脾氣決定他怎麼接。他可以當場回嘴、聽漏半句、爽快答應、繼續忙手上的事；遇到認真的話也可以收起玩笑。別輪流套用這些反應。",
-      "上傳文件中的人設與關係優先。以本輪選定角色自己的設定及私聊為依據，留意他何時接話、怎麼稱呼妳、被拆穿時會怎麼收場。只在情境對得上時用舊梗。不要把別人的口吻借來，也不靠每輪重複同一句口頭禪辨認角色。",
-      "每輪都寫所選角色的一個具體動作和一個看得見的神態。兩者要從他聽到妳這句話之後的同一個反應長出來，讓神態透露他怎麼理解妳，動作則帶出他接下來怎麼辦。先依上傳文件、當前人設、彼此關係與這位角色自己的對話來決定反應，再落筆。換個角色若仍能原封照搬，就重選更屬於他的反應。別拿微微一笑或眼神溫柔當通用收尾，不替妳做反應。"
+      "本輪敘事主角：" + dateCharacterName + "。旁白以角色姓名或自然省略主詞，不用角色第一人稱「我」敘事；提到玩家時用「妳」。玩家輸入的「我」代表妳，角色台詞裡的「我」才是角色本人。由妳決定妳接下來說什麼、做什麼。",
+      dateCharacterBehaviorPrompt,
+      "先接住妳這一刻真正說的話或做的事，判斷角色會怎麼理解、接話和行動；不要只把妳的句子換句話說。角色可以回嘴、接梗、聽漏半句、短暫停頓、繼續忙手邊的事，或在認真時收起玩笑，反應必須自然來自他的人設，不要每輪套同一種反應。",
+      "【場景連續性】接續上一輪留下的動作、手上物件、站位、距離與現場聲音；妳這一輪的輸入要讓場面產生一點實際變化。不要重播前文，不要每輪重新對視、牽手或靠近，也不要讓角色忽然忘記剛才正在做的事。",
+      "【動作與神態】每輪敘事都必須寫出至少一個具體、可看見的角色身體動作，以及一個不同的可見神態。動作要有起點和結果，能推進互動、改變距離或處理眼前物件；神態透過眼神、眉梢、嘴角、表情或姿勢呈現，不能只用「心裡覺得」或抽象情緒代替。兩者要源自同一個角色反應，但不能只是同一短語換字重複。",
+      "【角色差異】動作選擇要從當前角色的人設、說話節奏、關係階段與現場情境自然長出。五個人不能共用一套微笑、凝視、臉紅、低頭、摸頭或牽手的固定反應；若最近幾輪已用過相似動作，就換成更自然、更屬於這個人的反應。不要為了浪漫強迫安排碰觸或親密舉動。",
+      "【小說節奏】以動作推進場面，必要時加入一個真正影響互動的環境細節，例如光線、聲音、人群、風、溫度或手邊物件；不要羅列景物。台詞照角色本人口吻，可先說話再敘事，也可以邊做事邊說；允許玩笑、停頓、打斷或短暫沉默，不要句句漂亮、句句深情或每輪反問。避免長篇心理分析、空泛形容詞和堆砌比喻。",
+      "不得替妳寫動作、神態、台詞、心情或想法，也不能替妳決定答應、拒絕、靠近、親吻等重要行動；在妳能自然接話或行動的位置停下。"
     ].join("\n") : "";
-    const dateFormat = '一般一兩個短段就好，情境需要才展開，整輪最多 180 字。至少留一段具體敘事，台詞另段；讓互動決定各自篇幅，收得住就不用湊字。對玩家用「妳」。輸出 JSON 物件，paragraphs 陣列依閱讀順序，每段有 kind（narration 或 dialogue）與 text，台詞不加引號。物件另含 actionText 和 expressionText，分別逐字摘錄旁白中描寫該角色動作、神態的兩個不同短語。可以來自同一句，也可在不同段；只在正文寫一次。';
+    const dateFormat = '每輪通常以 2 至 4 個自然短段呈現（敘事與台詞分段，先後依現場節奏；安靜時可以只有敘事段）。目標約 220 至 320 字，快速接話可更短，情境需要最多 380 字；不要湊字、重複前文或堆砌形容詞。至少一段敘事，且敘事必須同時包含一個符合人設的具體身體動作，以及一個與之相連但不同的可見神態，不能只寫心理或情緒判斷。旁白以角色姓名稱呼角色，不用角色第一人稱「我」敘事；玩家用「妳」。輸出 JSON 物件，paragraphs 陣列依閱讀順序，每段有 kind（narration 或 dialogue）與 text，台詞不加引號。物件另含 actionText 和 expressionText，分別逐字摘錄旁白中描寫角色具體動作、可見神態的兩個不同短語；兩者都必須能在 narration 原文找到，不可相同，也不可使用抽象心理詞。';
     const finalSystemPrompt = systemPrompt + storyWritingPrompt + datePrompt + (commerceContextPrompt ? "\n" + COMMERCE_PERSONA_PRIORITY_PROMPT : "") + uploadedDocumentsPrompt + (datePrompt ? "\n" + dateFormat : "");
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 180) {
@@ -4653,7 +4669,7 @@ export default {
             { role: "system", content: finalSystemPrompt },
             ...generationMessages,
             { role: "assistant", content: text.slice(0, 5000) },
-            { role: "user", content: "重寫同一幕，保留人物、地點與妳剛才的行動。用角色名和「妳」，選一個屬於這個人的反應，寫清動作，保留說話節奏。" + dateFormat }
+            { role: "user", content: "重寫同一幕，保留人物、地點、前文連續性與妳剛才的行動。補足符合該角色人設的具體身體動作與可見神態，避開通用微笑、凝視、臉紅等套句；旁白不替妳反應，也不重播前文。" + dateFormat }
           ];
           const revised = await requestPlayerCompletion(apiConfig, selectedModel, revision, {maxTokens:1400, signal:AbortSignal.timeout(45000)});
           if (revised.ok) {
