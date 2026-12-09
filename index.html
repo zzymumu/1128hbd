@@ -12446,6 +12446,71 @@ function weatherDescription(code,isDay){
     try{localStorage.setItem(scene.key,JSON.stringify(scene))}
     catch(_){showToast("手機空間不足，這次約會只能暫存在目前頁面")}
   }
+  function dateRelationshipMemoryKey(sceneKey){return String(sceneKey||dateStorageKey())+":relationship-memory-v1"}
+  function readDateRelationshipMemory(sceneKey){
+    try{
+      const value=JSON.parse(localStorage.getItem(dateRelationshipMemoryKey(sceneKey))||"null");
+      return value&&typeof value==="object"&&!Array.isArray(value)?{
+        version:1,characters:value.characters&&typeof value.characters==="object"?value.characters:{},
+        dynamics:Array.isArray(value.dynamics)?value.dynamics:[],events:Array.isArray(value.events)?value.events:[]
+      }:{version:1,characters:{},dynamics:[],events:[]};
+    }catch(_){return {version:1,characters:{},dynamics:[],events:[]}}
+  }
+  function buildDateRelationshipMemoryPayload(sceneKey,participantIds){
+    const memory=readDateRelationshipMemory(sceneKey),allowed=new Set(participantIds);
+    const characters=participantIds.map(id=>{
+      const state=memory.characters[id];
+      if(!state||typeof state!=="object")return null;
+      return {characterId:id,bond:state.bond||"",feeling:state.feeling||"",jealousy:state.jealousy||"",unresolved:state.unresolved||"",nextTime:state.nextTime||"",memories:Array.isArray(state.memories)?state.memories.slice(-5):[]};
+    }).filter(Boolean);
+    const dynamics=memory.dynamics.filter(item=>item&&Array.isArray(item.knownTo)&&item.knownTo.some(id=>allowed.has(id))).slice(-10);
+    const events=memory.events.filter(item=>item&&Array.isArray(item.participants)&&item.participants.some(id=>allowed.has(id))).slice(-8);
+    return {characters,dynamics,events};
+  }
+  function saveDateRelationshipUpdates(scene,updates){
+    if(!updates||typeof updates!=="object")return;
+    const ids=[...new Set((Array.isArray(scene.ids)&&scene.ids.length?scene.ids:[scene.id]).filter(id=>LINE_CHARACTERS.some(c=>c.id===id)))];
+    const allowed=new Set(ids),memory=readDateRelationshipMemory(scene.key),now=getLineDeviceDateTime();
+    const stamp=[now?.date,now?.time].filter(Boolean).join(" ")||new Date().toISOString();
+    const clean=(value,max=180)=>typeof value==="string"?value.replace(/[\\u0000-\\u001f]/g," ").replace(/\\s+/g," ").trim().slice(0,max):"";
+    for(const update of Array.isArray(updates.characters)?updates.characters:[]){
+      if(!update||!allowed.has(update.characterId))continue;
+      const id=update.characterId,state=memory.characters[id]&&typeof memory.characters[id]==="object"?memory.characters[id]:{memories:[]};
+      for(const field of ["bond","feeling","jealousy","unresolved","nextTime"]){const value=clean(update[field],180);if(value)state[field]=value}
+      const notableMemory=clean(update.notableMemory,180);
+      if(notableMemory){
+        state.memories=Array.isArray(state.memories)?state.memories:[];
+        if(state.memories[state.memories.length-1]?.text!==notableMemory)state.memories.push({text:notableMemory,place:clean(scene.place,60),at:stamp});
+        state.memories=state.memories.slice(-8);
+      }
+      state.updatedAt=stamp;memory.characters[id]=state;
+    }
+    for(const update of Array.isArray(updates.dynamics)?updates.dynamics:[]){
+      const pair=Array.isArray(update?.between)?[...new Set(update.between.filter(id=>allowed.has(id)))].sort():[];
+      if(pair.length!==2)continue;
+      const key=pair.join("|");
+      let state=memory.dynamics.find(item=>item.key===key);
+      if(!state){state={key,between:pair,knownTo:[],summary:"",events:[]};memory.dynamics.push(state)}
+      state.knownTo=[...new Set([...(state.knownTo||[]),...ids])];
+      const summary=clean(update.summary,180),event=clean(update.event,180);
+      if(summary)state.summary=summary;
+      if(event){
+        state.events=Array.isArray(state.events)?state.events:[];
+        if(state.events[state.events.length-1]?.text!==event)state.events.push({text:event,place:clean(scene.place,60),at:stamp});
+        state.events=state.events.slice(-6);
+      }
+      state.updatedAt=stamp;
+    }
+    const sceneSummary=clean(updates.sceneSummary,180);
+    if(sceneSummary){
+      memory.events=Array.isArray(memory.events)?memory.events:[];
+      if(memory.events[memory.events.length-1]?.summary!==sceneSummary)memory.events.push({summary:sceneSummary,place:clean(scene.place,60),participants:ids,at:stamp});
+      memory.events=memory.events.slice(-12);
+    }
+    memory.updatedAt=stamp;
+    try{localStorage.setItem(dateRelationshipMemoryKey(scene.key),JSON.stringify(memory))}
+    catch(_){showToast("這次約會已完成，但手機空間不足，無法保存感情延續記憶")}
+  }
   function renderDateApp(){
     if(activeApp!=="date")return;
     const scene=dateScene;
@@ -12518,13 +12583,14 @@ function weatherDescription(code,isDay){
       const recent=scene.turns.slice(-12).map(turn=>({...turn,content:turn.content.slice(-2400)}));
       if(recent[0]?.role==="assistant")recent.unshift({role:"user",content:"接續這段約會。"});
       const messages=recent.concat({role:"user",content:entry||"從抵達目的地的第一刻寫起，留給我回應。"});
-      const body={...context,characterId:id,dateParticipants:participantIds,dateMode:scene.mode||"solo",dateParticipantContext,channelMode:"date",datePlace:scene.place,messages,currentTime:getLineDeviceDateTime(),storySettings:{...lineStorySettingsForApi(),outputMode:"story"},groupContext:buildLineGroupSharedContext(),historyRecallContext:"",memories:id==="monster"?lineMonsterMemoriesForPrompt():[],hasPendingLineTransfer:true};
+      const dateRelationshipMemory=buildDateRelationshipMemoryPayload(scene.key,participantIds);
+      const body={...context,characterId:id,dateParticipants:participantIds,dateMode:scene.mode||"solo",dateParticipantContext,dateRelationshipMemory,channelMode:"date",datePlace:scene.place,messages,currentTime:getLineDeviceDateTime(),storySettings:{...lineStorySettingsForApi(),outputMode:"story"},groupContext:buildLineGroupSharedContext(),historyRecallContext:"",memories:id==="monster"?lineMonsterMemoriesForPrompt():[],hasPendingLineTransfer:true};
       const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
       const data=await response.json();
       if(!response.ok||typeof data.reply!=="string"||!data.reply.trim())throw new Error(data.error||"這一段沒有寫完，請再試一次");
       if(dateScene!==scene||dateStorageKey()!==scene.key)return;
       if(entry)scene.turns.push({role:"user",content:entry});
-      scene.turns.push({role:"assistant",content:data.reply.trim()});scene.draft="";persistDate(scene);
+      scene.turns.push({role:"assistant",content:data.reply.trim()});saveDateRelationshipUpdates(scene,data.relationshipUpdates);scene.draft="";persistDate(scene);
     }catch(error){if(dateScene===scene)showToast(error.message||"約會暫時無法續寫，請再試一次")}
     finally{if(datePending===scene)datePending=null;if(dateScene===scene)renderDateApp()}
   }
