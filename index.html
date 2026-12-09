@@ -5068,7 +5068,7 @@ function lineParseTransferAmount(value){
           lineGroupMessages=normalizeLineGroupMessages(legacyGroup.messages);
           await writeLineHistory(LINE_GROUP_ID,lineGroupMessages);
         }
-        if(backfillMissingLineTransferCards()){
+        if(!resetAt&&backfillMissingLineTransferCards()){
           try{await writeLineHistory("monster",lineStore.chats.monster.messages)}catch(error){console.warn("LINE transfer history backfill could not be persisted:",error)}
         }
         lineHistoryLoaded=true;
