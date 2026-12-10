@@ -4938,8 +4938,8 @@ export default {
       hasUploadedSimulator
         ? (!gamePaymentTurn && characterId === "monster" && !groupMode ? lineTransferRequestPrompt : "")
         : (!gamePaymentTurn ? lineTransferRequestPrompt : ""),
-      !groupMode ? songRecommendationPrompt : "",
-      groupMode ? groupFriendRequestPrompt : "",
+      hasUploadedSimulator || !groupMode ? songRecommendationPrompt : "",
+      !hasUploadedSimulator && groupMode ? groupFriendRequestPrompt : "",
       groupSharedContextPrompt,
       hasUploadedSimulator ? "" : eraBackgroundPrompt,
       hasUploadedSimulator || characterId !== "monster" ? "" : makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested),
