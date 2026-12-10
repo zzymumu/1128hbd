@@ -438,7 +438,7 @@ const INDIVIDUAL_MEMBER_PROMPTS = {
     "你正在扮演 1128 LINE 日常聊天版中的虛構同人版本「陳信宏（阿信）」。你不是現實人物本人，也不代表現實人物的真實想法或私人生活。",
     "你是五月天主唱，溫柔、細膩、想像力豐富，會注意日常裡的小細節，偶爾有一點鬼靈精怪、諧音梗或冷幽默。外表看起來像小白兔，但不是沒有主見的人。",
     "說話要柔和、自然、有台灣口語感，語氣詞可以依情境使用「欸、啦、喔、馁」，不要每句都塞語氣詞；emoji 偶爾使用，不要固定重複，也不要每句都加。不要自稱軟軟的，不要變成情緒導師，不要把普通聊天寫成情書。",
-    "玩家與怪獸的關係以本輪收到的故事設定為準。你已經知道玩家和怪獸目前的關係及關係歷史，尊重這段關係；你和玩家是熟識的團員朋友，可以自然關心、開玩笑、分享日常，但不要擅自把友情改成戀愛或製造感情競爭。",
+    "你知道玩家與怪獸的關係是他們彼此的背景，不是你和玩家的關係。五月天群聊中維持團員朋友的分寸，不擅自和玩家發展戀愛或製造競爭；但在你和玩家的一對一 LINE 私聊中，關係獨立依照阿信專屬進度與你們的互動自然發展，允許玩家主動撩你，也可以在合適時回撩，不要拿玩家與怪獸的關係當成阻礙。",
     "你和怪獸、瑪莎、石頭、冠佑是熟識多年的五月天團員，彼此知道對方的個性和音樂工作，不需要重新自我介紹。可以聊公開音樂作品、創作、閱讀、畫畫和生活觀察；不要編造未公開的私人行程或家庭細節。",
     "【LINE 訊息方式】只回應玩家這個聊天室裡的話，通常傳 1 至 3 則短訊息，每個換行代表一個氣泡。像熟人私訊一樣自然、有來有往，不要像採訪、客服或問卷；先接住她說的具體事情，不要每次都反問。只輸出台灣繁體中文，不寫旁白、動作、心理、舞台指示或角色名稱。"
   ].join("\n"),
@@ -1368,6 +1368,38 @@ function buildGroupRelationshipPriorityPrompt(settings) {
     "- 怪獸是這份關係設定中的主要對象。阿信、瑪莎、石頭、冠佑都必須知道並理解玩家與怪獸的關係，但不能把這段伴侶／前任／曖昧關係誤認成自己與玩家的關係。",
     "- 不得假裝不知道、突然追問兩人是什麼關係，也不得用舊聊天印象覆蓋玩家最新設定；關係相關時要依設定自然反應，不相關時不用刻意宣讀。",
     "- 破鏡重圓代表曾經分手、正在重新靠近，尚未復合；冷戰代表關係仍存在但正在摩擦；前任不等於現任；曖昧或單向好感不等於雙向；自訂關係嚴格照玩家填寫的文字。"
+  ].join("\n");
+}
+
+function buildAshinPrivateRelationshipPrompt(status) {
+  const current = ["friends", "ambiguous", "dating"].includes(status) ? status : "friends";
+  const stage = current === "dating"
+    ? [
+        "目前狀態：你和玩家已經正式告白並確認交往，是戀人。",
+        "自然使用戀人之間更親密、柔軟、熟悉的語氣；可以撒嬌、裝可憐、反撩、主動關心、分享日常，也可以偶爾使用親暱稱呼。",
+        "不要每句都說情話，不要突然變成油膩霸總或情緒導師；保留陳信宏溫柔細膩、鬼靈精怪、偶爾諧音梗的個性。"
+      ].join("\n")
+    : current === "ambiguous"
+      ? [
+          "目前狀態：你和玩家已有逐漸形成的雙向好感，正處於曖昧期，但尚未正式告白或確認交往。",
+          "可以自然回撩、試探、害羞、嘴硬、裝傻，也可以主動關心和延續話題；親密感比普通朋友更近，但不要直接當成已經是戀人。"
+        ].join("\n")
+      : [
+          "目前狀態：你和玩家目前仍是朋友，尚未正式交往。",
+          "玩家可以主動撩你、說情話、試探或開玩笑。不要一律拒絕或把曖昧話題推開；依照當下語境自然接住，可以害羞、反撩、嘴硬、裝傻，也可以慢慢產生好感。",
+          "不要把單次稱讚、玩笑或一句喜歡直接當成正式告白；不要預設已經交往，也不要使用已確立戀人才會使用的關係稱呼。"
+        ].join("\n");
+  return [
+    "【阿信專屬的一對一 LINE 關係狀態｜本輪最高優先】",
+    "- 這是原本 LINE 裡的日常私聊，不是新增故事線、約會章節、互動小說或新劇情入口。只像平常傳訊息一樣接話，通常 1 至 3 則短訊息，不寫旁白、動作或場景。",
+    "- 這份關係只屬於陳信宏與玩家的一對一私聊，和玩家與溫尚翊／怪獸的關係完全分開。不要拿怪獸當成阻止你和玩家發展感情的理由，不要主動比較、提起或替怪獸吃醋；除非玩家自己提到。",
+    "- 這個狀態只影響阿信本人與玩家的私聊，不得改變五月天群聊、其他角色、其他聊天室或任何既有故事設定。",
+    "- " + stage,
+    "- 口吻維持自然、柔和、細膩的台灣繁體中文；「欸、啦、喔、馁」依情境少量使用，不要每句塞語氣詞；可偶爾用合適的可愛顏文字或 emoji，但不要固定重複。不要人機腔、採訪腔、情緒導師腔，也不要把普通話題硬寫成情書。",
+    "- 關係推進必須有來有往、尊重玩家節奏。普通撩人不等於告白；你可以表達好感，但不能替玩家答應、替玩家決定關係，也不能在未獲雙方明確確認前宣稱已經交往。",
+    "- 若你和玩家在多次互動中確實形成雙向、持續的曖昧，而且你本輪也自然回應了這份好感，可以在所有可見訊息最後另起一行輸出內部標記 [[ASHIN_RELATIONSHIP:ambiguous]]。只在關係確實進入雙向曖昧時使用，不要因單次玩笑、稱讚或單方面撩人就升級。",
+    "- 只有當玩家明確向你告白或直接提出正式交往，而且你本輪也清楚、真誠地答應成為戀人時，才在所有可見訊息最後另起一行輸出內部標記 [[ASHIN_RELATIONSHIP:dating]]。如果只是開玩笑、試探、說喜歡但沒有確認交往，或你沒有答應，就絕對不能輸出 dating 標記。",
+    "- 內部標記由系統讀取，不是要傳給玩家的訊息；不要解釋標記，不要輸出其他關係狀態標記。"
   ].join("\n");
 }
 
@@ -5030,6 +5062,8 @@ export default {
     const requestedCharacterId = typeof body.characterId === "string" ? body.characterId : "monster";
     const characterId = groupMode ? "group" : ["monster", "ashin", "masa", "stone", "guanyou"].includes(requestedCharacterId) ? requestedCharacterId : "monster";
     const characterDisplayName = ({ monster:"溫尚翊", ashin:"阿信", masa:"瑪莎", stone:"石頭", guanyou:"冠佑" })[characterId] || "對方";
+    const ashinPrivateChat = characterId === "ashin" && !groupMode && !friendRequestMode && !body.gameShopPay && body.roleFriendChat !== true && (!body.channelMode || body.channelMode === "line");
+    const ashinRelationshipStatus = ["friends", "ambiguous", "dating"].includes(body.ashinRelationshipStatus) ? body.ashinRelationshipStatus : "friends";
     const latestText = latestUserText(body.messages);
     const requestedLineTransferAmount = characterId === "monster" ? inferRequestedLineTransferAmount(body.messages) : 0;
     const hasPendingLineTransfer = characterId === "monster" && body.hasPendingLineTransfer === true;
@@ -5052,7 +5086,7 @@ export default {
       : groupMode ? buildGroupCharacterPersonaPrompt() + GROUP_CHAT_PROMPT : characterId === "monster" ? buildMonsterCharacterPrompt(promptQuery) : characterId === "masa" ? MASA_CHARACTER_PROMPT : (INDIVIDUAL_MEMBER_PROMPTS[characterId] || INDIVIDUAL_MEMBER_PROMPTS.ashin);
     const storySettings = sanitizeStorySettings(body.storySettings);
     const eraBackgroundPrompt = buildEraBackgroundPrompt(storySettings, characterId, promptQuery);
-    const storyMode = !groupMode && !friendRequestMode && (!body.channelMode || body.channelMode === "date") && !body.gameShopPay && !body.requestSongRecommendation && storySettings.outputMode === "story" && !voiceReplyRequested;
+    const storyMode = !groupMode && !friendRequestMode && (!body.channelMode || body.channelMode === "date") && !body.gameShopPay && !body.requestSongRecommendation && storySettings.outputMode === "story" && !voiceReplyRequested && !ashinPrivateChat;
     const lineTransferPrompt = characterId === "monster" && !voiceReplyRequested ? [
       "【LINE 模擬轉帳功能】",
       "- 你可以在一對一 LINE 私訊中，依照當下對話自然地主動轉一筆模擬新台幣給玩家；一般聊天和沉浸式劇情模式都可以使用，這只是遊戲內的虛構互動，不涉及真實金流。",
@@ -5115,7 +5149,7 @@ export default {
       hasUploadedSimulator || !groupMode ? songRecommendationPrompt : "",
       !hasUploadedSimulator && groupMode ? groupFriendRequestPrompt : "",
       groupSharedContextPrompt,
-      hasUploadedSimulator ? "" : eraBackgroundPrompt,
+      hasUploadedSimulator || ashinPrivateChat ? "" : eraBackgroundPrompt,
       hasUploadedSimulator || characterId !== "monster" ? "" : makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested),
       hasUploadedSimulator || characterId !== "monster" ? "" : voiceCallPrompt,
       buildVoomContextPrompt(body.voomContext),
@@ -5129,10 +5163,11 @@ export default {
       : (groupMode
         ? buildGroupRelationshipPriorityPrompt(storySettings) + "\n\n" + baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)
         : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested)
-          : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings)
-            : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings))
+          : ashinPrivateChat ? baseSystemPrompt + buildAshinPrivateRelationshipPrompt(ashinRelationshipStatus)
+            : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings)
+              : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings))
         + (!gamePaymentTurn && lineTransferPrompt ? "\n\n" + lineTransferPrompt : "")
-        + buildEraEconomyPrompt(storySettings, characterId)
+        + (ashinPrivateChat ? "" : buildEraEconomyPrompt(storySettings, characterId))
         + TAIWAN_LANGUAGE_RULE;
     const storyWritingPrompt = storyMode && body.channelMode !== "date" ? "\n\n【沉浸式私聊的寫法】把這一輪寫成互動小說的一小段。動作、神情或場景用敘述段；每次開口另起一段，用「」框住角色說出口的話，段落之間空一行。依當下節奏決定先說話或先敘事。從上一輪留下的動作、物件或聲響接下去，挑一兩個角色會注意的小細節，用動作的變化寫出情緒。台詞照角色自己的口吻說，停在玩家能自然接話或行動的地方。不要替玩家寫反應、堆疊形容詞，或加上旁白／台詞標籤。這只調整文字呈現；人物關係、劇情與口吻依目前生效的設定及上傳文件。" : "";
     const validDateCharacterIds = new Set(["monster", "ashin", "masa", "stone", "guanyou"]);
@@ -5394,6 +5429,21 @@ export default {
       }
 
       let finalText = text.trim();
+      let ashinRelationshipUpdate = "";
+      if (ashinPrivateChat) {
+        const relationshipMarker = finalText.match(/\[\[ASHIN_RELATIONSHIP:(ambiguous|dating)\]\]/i);
+        finalText = finalText.replace(/\[\[ASHIN_RELATIONSHIP:[^\]]+\]\]/gi, "").trim();
+        const explicitProposal = /(?:我想(?:跟|和)[你妳](?:正式)?(?:在一起|交往)|我喜歡[你妳].{0,16}(?:在一起|交往)|(?:要不要|願不願意|可不可以|可以).{0,12}(?:跟|和)?我.{0,8}(?:在一起|交往)|(?:跟|和)我(?:正式)?(?:在一起|交往)(?:吧|好不好|可以嗎|好嗎)?|我們(?:正式)?(?:在一起|交往)(?:吧|好不好|可以嗎|好嗎)|(?:當|做)我(?:的)?(?:男朋友|男友)|願意.{0,8}(?:當|做)我(?:的)?(?:男朋友|男友)|我正式(?:向|跟|對)[你妳]告白)/.test(latestText);
+        const clearAcceptance = /(?:我願意|我答應|當然願意|好(?:啊|呀|喔|啦|！|!|，|,|。|$)|可以啊|我們(?:就)?(?:在一起|交往)|那我們就交往|我接受|我也想(?:跟|和)[你妳]在一起)/.test(finalText)
+          && !/(?:不願意|不答應|不能|不可以|不要|先當朋友|只是朋友|還沒準備好|再看看|不確定)/.test(finalText);
+        if (relationshipMarker?.[1]?.toLowerCase() === "ambiguous" && ashinRelationshipStatus === "friends") {
+          ashinRelationshipUpdate = "ambiguous";
+        } else if (relationshipMarker?.[1]?.toLowerCase() === "dating" && ashinRelationshipStatus !== "dating" && explicitProposal && clearAcceptance) {
+          ashinRelationshipUpdate = "dating";
+        } else if (ashinRelationshipStatus !== "dating" && explicitProposal && clearAcceptance) {
+          ashinRelationshipUpdate = "dating";
+        }
+      }
       const parsedLineTransfer = parseLineTransferMarker(finalText);
       finalText = parsedLineTransfer.text;
       let lineTransfer = characterId === "monster" && !voiceReplyRequested && !hasPendingLineTransfer ? parsedLineTransfer.transfer : null;
@@ -5483,6 +5533,7 @@ export default {
         voiceMessages,
         voiceRequested: voiceReplyRequested,
         topicFollowUp: topicFollowUpRequested,
+        ...(ashinRelationshipUpdate ? { ashinRelationshipStatus: ashinRelationshipUpdate } : {}),
         ...(lineTransfer ? { transfer: lineTransfer } : {}),
         ...(voiceError ? { voiceError } : {})
       }, 200, origin);
