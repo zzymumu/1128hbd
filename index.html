@@ -3395,6 +3395,51 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   function splitAssistantReply(value){
     return String(value??"").replace(/\r\n?/g,"\n").split(/\n+/).map(part=>part.trim()).filter(Boolean);
   }
+
+  function splitAshinPrivateReply(value){
+    const source=String(value??"").replace(/\r\n?/g,"\n").trim();
+    if(!source)return [];
+    const output=[];
+    const lengthOf=value=>Array.from(value).length;
+    const hardSplit=value=>{
+      const chars=Array.from(value);
+      const chunks=[];
+      while(chars.length>42){
+        let cut=42;
+        for(let i=42;i>=30;i--){
+          if(/[，,、；;：:]/.test(chars[i-1])){cut=i;break}
+        }
+        chunks.push(chars.splice(0,cut).join(""));
+      }
+      if(chars.length)chunks.push(chars.join(""));
+      return chunks;
+    };
+    const splitSentence=sentence=>{
+      if(lengthOf(sentence)<=42)return [sentence];
+      const clauses=sentence.match(/[^，,、]+[，,、]?/gu)||[sentence];
+      if(clauses.length>1){
+        const parts=[];
+        let current="";
+        for(const clause of clauses){
+          if(current&&lengthOf(current+clause)>38){
+            parts.push(current);
+            current=clause;
+          }else current+=clause;
+        }
+        if(current)parts.push(current);
+        return parts.flatMap(part=>lengthOf(part)>48?hardSplit(part):[part]);
+      }
+      return hardSplit(sentence);
+    };
+    for(const line of source.split(/\n+/).map(part=>part.trim()).filter(Boolean)){
+      const sentences=line.match(/[^。！？!?；;]+[。！？!?；;]?/gu)||[line];
+      for(const sentence of sentences){
+        const clean=sentence.trim();
+        if(clean)output.push(...splitSentence(clean));
+      }
+    }
+    return output.filter(Boolean);
+  }
   function splitGameShopPayReply(value){
     const lines=String(value??"").replace(/\r\n?/g,"\n").split(/\n+/).map(part=>part.trim()).filter(Boolean);
     const output=[];
@@ -8500,7 +8545,7 @@ function linePageHtml(){
       const rawReplyText=isLineVoiceScaffoldMessage({role:"assistant",content:parsedCommerceSearch.text})?"欸，妳剛剛說什麼？我沒聽清楚，再講一次啦。":parsedCommerceSearch.text;
       const safeReplyText=lineCommerceSanitizeCurrencySymbols(rawReplyText);
       const isGameShopPayTurn=!!pending.commerce?.gameShop?.ask;
-      const replyParts=isGameShopPayTurn?splitGameShopPayReply(safeReplyText):data.storyMode===true?[safeReplyText]:splitAssistantReply(safeReplyText);
+      const replyParts=isGameShopPayTurn?splitGameShopPayReply(safeReplyText):lineActiveCharacterId==="ashin"?splitAshinPrivateReply(safeReplyText):data.storyMode===true?[safeReplyText]:splitAssistantReply(safeReplyText);
       if(!replyParts.length)throw new Error("對方還沒有回覆，請再試一次");
       const now=Date.now();
       const voiceMessages=Array.isArray(data.voiceMessages)?data.voiceMessages.slice(0,3).filter(item=>item&&typeof item.text==="string"&&!isLineVoiceScaffoldMessage({role:"assistant",content:item.text})&&typeof item.audioBase64==="string"&&/^[A-Za-z0-9+/=]+$/.test(item.audioBase64)):[];
