@@ -5255,7 +5255,7 @@ function lineParseTransferAmount(value){
     const historyMessages=Array.isArray(sourceMessages)?sourceMessages:lineState.messages;
     const messageLimit=Number.isFinite(Number(maxMessages))?Math.max(2,Math.min(120,Math.floor(Number(maxMessages)))):60;
     const charLimit=Number.isFinite(Number(maxChars))?Math.max(1000,Math.min(28000,Math.floor(Number(maxChars)))):14000;
-    historyMessages.filter(message=>message.type!=="call"&&message.type!=="transfer"&&message.deliveryStatus!=="failed"&&!isLineVoiceScaffoldMessage(message)&&!isLineInternalScaffoldMessage(message)).forEach(message=>{
+    historyMessages.filter(message=>message&&typeof message==="object"&&["user","assistant"].includes(message.role)&&message.type!=="call"&&message.type!=="transfer"&&!["failed","pending","sending"].includes(message.deliveryStatus)&&!isLineVoiceScaffoldMessage(message)&&!isLineInternalScaffoldMessage(message)).forEach(message=>{
       const content=lineApiContent(message);
       if(!content||(typeof content==="string"&&!content.trim()))return;
       const previous=grouped[grouped.length-1];
@@ -8499,34 +8499,53 @@ function linePageHtml(){
     };
   }
   async function sendLinePayload(payload){
-    if(!lineHistoryLoaded)await hydrateLineHistories();
     if(lineSending)return;
-    try{await hydrateLineCallHistory()}catch(error){console.warn("LINE call memory history could not load:",error)}
-    if(!hasPlayerApiSettings()){showToast("請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key");return}
-    if(payload&&payload.type==="text")payload=await linePrepareCommercePayload(payload);
-    const pending={...payload,replyTo:payload.replyTo||lineReplyTarget||null,role:"user",time:Date.now()};
-    const messages=buildLineApiHistory(lineState.messages,120,28000).concat([{role:"user",content:lineApiContent(pending)}]);
-    const requestContext=await lineApiRequestContext();
-    const historyRecallContext=[
-      buildLineHistoryRecallContext(lineState.messages,pending.content,"一對一私訊",lineDisplayNameFor(lineActiveCharacterId),120),
-      buildLineHistoryRecallContext(lineGroupMessages,pending.content,"五月天群聊","五月天團員"),
-      buildLineCrossSurfaceMemoryContext(lineActiveCharacterId,false,pending.content)
-    ].filter(Boolean).join("\n\n").slice(-7000);
-    const hasPendingLineTransfer=lineActiveCharacterId==="monster"&&lineState.messages.some(item=>item&&item.type==="transfer"&&item.transfer&&String(item.transfer.status||"pending")==="pending");
-    linePendingMessage=pending;lineSending=true;lineStickerPanelOpen=false;linePhotoPickerOpen=false;lineForceScrollBottom=true;renderLine();
+    const sendCharacterId=lineActiveCharacterId;
+    let pending=null,chatRef=null,pendingInHistory=false,replyReceived=false,shouldRenderOnFinish=false;
+    lineSending=true;
     try{
-      lineState.messages.push(pending);
-      const memoryCaptured=lineActiveCharacterId==="monster"&&(payload.type==="text"||payload.type==="commerce")?captureExplicitMemoryFromText(payload.content):false;
+      if(!lineHistoryLoaded)await hydrateLineHistories();
+      if(lineActiveCharacterId!==sendCharacterId)throw new Error("聊天室已切換，請重新開啟後再送出訊息");
+      chatRef=lineStore.chats[sendCharacterId]||(lineStore.chats[sendCharacterId]={remark:"",messages:[]});
+      if(!Array.isArray(chatRef.messages))chatRef.messages=[];
+      lineState=chatRef;
+      try{await hydrateLineCallHistory()}catch(error){console.warn("LINE call memory history could not load:",error)}
+      if(!hasPlayerApiSettings()){showToast("請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key");return}
+      if(payload&&payload.type==="text")payload=await linePrepareCommercePayload(payload);
+      if(lineActiveCharacterId!==sendCharacterId)throw new Error("聊天室已切換，請重新開啟後再送出訊息");
+      pending={...payload,replyTo:payload.replyTo||lineReplyTarget||null,role:"user",time:Date.now()};
+      linePendingMessage=pending;lineStickerPanelOpen=false;linePhotoPickerOpen=false;lineForceScrollBottom=true;shouldRenderOnFinish=true;
+      if(activeApp==="line")renderLine();
+
+      const messages=buildLineApiHistory(chatRef.messages,120,28000);
+      const currentContent=lineApiContent(pending);
+      if(messages.length&&messages[messages.length-1].role==="user"){
+        const last=messages[messages.length-1];
+        last.content=mergeLineApiContent(last.content,currentContent);
+      }else{
+        messages.push({role:"user",content:currentContent});
+      }
+      const requestContext=await lineApiRequestContext();
+      const historyRecallContext=[
+        buildLineHistoryRecallContext(chatRef.messages,pending.content,"一對一私訊",lineDisplayNameFor(sendCharacterId),120),
+        buildLineHistoryRecallContext(lineGroupMessages,pending.content,"五月天群聊","五月天團員"),
+        buildLineCrossSurfaceMemoryContext(sendCharacterId,false,pending.content)
+      ].filter(Boolean).join("\n\n").slice(-7000);
+      const hasPendingLineTransfer=sendCharacterId==="monster"&&chatRef.messages.some(item=>item&&item.type==="transfer"&&item.transfer&&String(item.transfer.status||"pending")==="pending");
+
+      chatRef.messages.push(pending);pendingInHistory=true;
+      const memoryCaptured=sendCharacterId==="monster"&&(payload.type==="text"||payload.type==="commerce")?captureExplicitMemoryFromText(payload.content):false;
       await saveLineState();
       if(payload.type==="text"||payload.type==="commerce")advanceLineStoryYear(payload.content);
       if(memoryCaptured)showToast("怪獸已把這件事記進共同記憶");
       linePendingMessage=null;
       if(activeApp==="line")renderLine();
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,gameShopPay:pending.commerce?.gameShop?.ask===true,characterId:lineActiveCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memories:lineActiveCharacterId==="monster"?lineMonsterMemoriesForPrompt():[],groupContext:buildLineGroupSharedContext(),historyRecallContext:historyRecallContext,voomContext:await lineVoomContextForPrompt(),storySettings:lineActiveCharacterId==="monster"?{...lineStorySettingsForApi(),outputMode:payload.requestSongRecommendation?"line":lineStorySettingsForApi().outputMode}:lineStorySettingsForApi(),ashinRelationshipStatus:lineActiveCharacterId==="ashin"?lineAshinRelationshipStatus:undefined,proactiveVoiceEligible:lineActiveCharacterId==="monster"&&lineCanSendProactiveVoice(),requestSongRecommendation:lineActiveCharacterId==="monster"&&payload.requestSongRecommendation===true,hasPendingLineTransfer})});
+
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,gameShopPay:pending.commerce?.gameShop?.ask===true,characterId:sendCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memories:sendCharacterId==="monster"?lineMonsterMemoriesForPrompt():[],groupContext:buildLineGroupSharedContext(),historyRecallContext:historyRecallContext,voomContext:await lineVoomContextForPrompt(),storySettings:sendCharacterId==="monster"?{...lineStorySettingsForApi(),outputMode:payload.requestSongRecommendation?"line":lineStorySettingsForApi().outputMode}:lineStorySettingsForApi(),ashinRelationshipStatus:sendCharacterId==="ashin"?lineAshinRelationshipStatus:undefined,proactiveVoiceEligible:sendCharacterId==="monster"&&lineCanSendProactiveVoice(),requestSongRecommendation:sendCharacterId==="monster"&&payload.requestSongRecommendation===true,hasPendingLineTransfer})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("對方還沒有回覆，請再試一次");
-      if(lineActiveCharacterId==="ashin"&&["ambiguous","dating"].includes(data.ashinRelationshipStatus)){
+      if(sendCharacterId==="ashin"&&["ambiguous","dating"].includes(data.ashinRelationshipStatus)){
         const nextRelationship=data.ashinRelationshipStatus;
         if(lineAshinRelationshipStatus!=="dating"&&(nextRelationship==="dating"||(nextRelationship==="ambiguous"&&lineAshinRelationshipStatus==="friends"))){
           if(saveLineAshinRelationshipStatus(nextRelationship)){
@@ -8545,29 +8564,32 @@ function linePageHtml(){
       const rawReplyText=isLineVoiceScaffoldMessage({role:"assistant",content:parsedCommerceSearch.text})?"欸，妳剛剛說什麼？我沒聽清楚，再講一次啦。":parsedCommerceSearch.text;
       const safeReplyText=lineCommerceSanitizeCurrencySymbols(rawReplyText);
       const isGameShopPayTurn=!!pending.commerce?.gameShop?.ask;
-      const replyParts=isGameShopPayTurn?splitGameShopPayReply(safeReplyText):lineActiveCharacterId==="ashin"?splitAshinPrivateReply(safeReplyText):data.storyMode===true?[safeReplyText]:splitAssistantReply(safeReplyText);
+      const replyParts=isGameShopPayTurn?splitGameShopPayReply(safeReplyText):sendCharacterId==="ashin"?splitAshinPrivateReply(safeReplyText):data.storyMode===true?[safeReplyText]:splitAssistantReply(safeReplyText);
       if(!replyParts.length)throw new Error("對方還沒有回覆，請再試一次");
       const now=Date.now();
       const voiceMessages=Array.isArray(data.voiceMessages)?data.voiceMessages.slice(0,3).filter(item=>item&&typeof item.text==="string"&&!isLineVoiceScaffoldMessage({role:"assistant",content:item.text})&&typeof item.audioBase64==="string"&&/^[A-Za-z0-9+/=]+$/.test(item.audioBase64)):[];
       if(voiceMessages.length){
-        voiceMessages.forEach((item,index)=>lineState.messages.push({role:"assistant",type:"voice",content:item.text,audioBase64:item.audioBase64,audioMime:item.audioMime==="audio/wav"?"audio/wav":"audio/mpeg",time:now+index}));
+        voiceMessages.forEach((item,index)=>chatRef.messages.push({role:"assistant",type:"voice",content:item.text,audioBase64:item.audioBase64,audioMime:item.audioMime==="audio/wav"?"audio/wav":"audio/mpeg",time:now+index}));
+        replyReceived=true;
       }else if(isGameShopPayTurn){
         for(let index=0;index<replyParts.length;index++){
           if(index>0)await new Promise(resolve=>setTimeout(resolve,420+Math.min(220,replyParts[index-1].length*7)));
-          lineState.messages.push({role:"assistant",content:replyParts[index],time:now+index*450});
+          chatRef.messages.push({role:"assistant",content:replyParts[index],time:now+index*450});
           if(activeApp==="line")renderLine();
         }
+        replyReceived=true;
         if(data.voiceRequested)showToast(data.voiceError||"語音暫時無法生成，先把文字回覆給妳");
       }else{
-        replyParts.forEach(part=>lineState.messages.push({role:"assistant",content:part,storyMode:data.storyMode===true,time:now}));
+        replyParts.forEach(part=>chatRef.messages.push({role:"assistant",content:part,storyMode:data.storyMode===true,time:now}));
+        replyReceived=true;
         if(data.voiceRequested)showToast(data.voiceError||"語音暫時無法生成，先把文字回覆給妳");
       }
       const transferMessage=hasPendingLineTransfer?null:createLineTransferMessage(data.transfer,now+Math.max(replyParts.length,voiceMessages.length)+1,now);
-      if(transferMessage)lineState.messages.push(transferMessage);
-      const commercePaymentMessage=lineCreateCommercePaymentMessage(parsedCommercePayment.payment,lineActiveCharacterId,now+Math.max(replyParts.length,voiceMessages.length)+2,lineState.messages);
-      if(commercePaymentMessage)lineState.messages.push(commercePaymentMessage);
+      if(transferMessage)chatRef.messages.push(transferMessage);
+      const commercePaymentMessage=lineCreateCommercePaymentMessage(parsedCommercePayment.payment,sendCharacterId,now+Math.max(replyParts.length,voiceMessages.length)+2,chatRef.messages);
+      if(commercePaymentMessage)chatRef.messages.push(commercePaymentMessage);
       else if(parsedCommercePayment.payment)showToast("商品頁沒有可確認的 NT$ 價格，先不要猜金額喔");
-      parsedCommerceSearch.searches.forEach((search,index)=>{const card=lineCreateCommerceSearchMessage(search,lineActiveCharacterId,now+Math.max(replyParts.length,voiceMessages.length)+3+index);if(card)lineState.messages.push(card)});
+      parsedCommerceSearch.searches.forEach((search,index)=>{const card=lineCreateCommerceSearchMessage(search,sendCharacterId,now+Math.max(replyParts.length,voiceMessages.length)+3+index);if(card)chatRef.messages.push(card)});
       if(payload.type==="image"&&payload.sharedAlbum===true&&payload.photoId){
         try{const remembered=await saveSharedPhotoInteraction(payload.photoId,payload.content,replyParts.join(" "));if(remembered)showToast("怪獸看過照片，也把這段回憶收好了 ♡")}catch(error){console.warn("Shared photo memory skipped:",error)}
       }
@@ -8579,7 +8601,7 @@ function linePageHtml(){
           const recommended=captureMonsterSongRecommendation(data.reply);
           if(recommended){
             const cardSong=await linePrepareMonsterSongCard(recommended);
-            lineState.messages.push({
+            chatRef.messages.push({
               role:"assistant",type:"music",
               content:"怪獸分享了一張歌曲卡片給妳。",
               title:cardSong.title,artist:cardSong.artist||"",provider:cardSong.provider||"applemusic",
@@ -8591,14 +8613,22 @@ function linePageHtml(){
           }else showToast("怪獸有分享想推薦的歌，不過這次沒辨識到歌名，可以再請他說清楚一點喔");
         }catch(error){console.warn("Monster song recommendation skipped:",error);showToast("歌曲已加入共同歌單，但卡片暫時沒有準備成功")}
       }
-      await saveLineState();lineReplyTarget=null;lineReactionPickerIndex=-1;linePendingMessage=null;lineSending=false;lineForceScrollBottom=true;if(activeApp==="line")renderLine();
+      await saveLineState();lineReplyTarget=null;lineReactionPickerIndex=-1;
     }catch(error){
+      if(pending&&chatRef){
+        if(!pendingInHistory){
+          chatRef.messages.push(pending);
+          pendingInHistory=true;
+        }
+        if(!replyReceived)pending.deliveryStatus="failed";
+        try{await saveLineState()}catch(saveError){console.warn("LINE failed-send history could not be saved:",saveError)}
+      }
+      showToast(error&&error.message?error.message:"連線暫時不穩定，請稍後再試");
+    }finally{
       linePendingMessage=null;
-      pending.deliveryStatus="failed";
-      await saveLineState();
       lineSending=false;
-      if(activeApp==="line")renderLine();
-      showToast(error.message||"連線暫時不穩定，請稍後再試");
+      lineForceScrollBottom=true;
+      if(shouldRenderOnFinish&&activeApp==="line")renderLine();
     }
   }
 
