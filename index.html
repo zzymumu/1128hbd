@@ -3671,7 +3671,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     const schedule=current.schedule.map(item=>item.start+"–"+item.end+" "+item.title).join("；");
     const availability=current.busy?"目前手邊有事，回覆可以稍短，但仍會正常回玩家":current.id==="sleep"?"目前已經準備休息，如果玩家傳訊息仍會自然回應":"目前步調比較有空，可以自然聊天";
     return [
-      {category:"shared",text:("怪獸今日生活狀態｜"+dateLabel+"｜目前："+current.title+"｜"+current.detail+"｜"+availability).slice(0,280)},
+      {category:"shared",text:("怪獸今日生活節奏｜"+dateLabel+"｜目前："+current.title+"｜"+current.detail+"｜"+availability).slice(0,280)},
       {category:"shared",text:("怪獸今日行程｜"+schedule).slice(0,280)},
       {category:"shared",text:("怪獸今天的小事｜"+moment.title+"："+moment.detail).slice(0,280)}
     ];
