@@ -5019,8 +5019,8 @@ function lineParseTransferAmount(value){
     showToast("這個聊天室的聊天記錄已清除");
   }
   async function initialize1128StoryProgress(){
-    if(lineSending||lineGroupSending||lineCallActive||lineCallSending||lineVoomPosting||lineVoomProcessingPostIds.size||lineVoomProcessingCommentIds.size||(typeof datePending!=="undefined"&&datePending)||(typeof rolePending!=="undefined"&&rolePending.size)){showToast("訊息、通話、約會或自訂角色互動進行中，請完成後再初始化");return}
-    if(!window.confirm("確定要初始化目前的 1128 劇情嗎？\n\n會清空五月天群組聊天記錄、五位團員的一對一 LINE 聊天記錄、VOOM 動態與圖片、全部留言／回覆／按讚紀錄、角色長期記憶（全部分類），以及非紀念日的共同時間軸與目前的約會篇章；重置前的約會與通話不再提供給 AI 作為記憶，但仍保留在回放紀錄中。\n\n會保留你的身份與個人背景、各角色人設與關係設定、已上傳的模擬器文件，以及好友狀態、API／語音設定、頭像、壁紙、共同紀念日、相簿和歌單。若模擬器文件或手動關係設定本身寫有過去經歷，角色仍會依照那些設定演繹。此操作無法復原。"))return;
+    if(lineSending||lineGroupSending||lineCallActive||lineCallSending||phoneCallMode||lineVoomPosting||lineVoomProcessingPostIds.size||lineVoomProcessingCommentIds.size||(typeof datePending!=="undefined"&&datePending)||(typeof rolePending!=="undefined"&&rolePending.size)){showToast("訊息、通話、約會或自訂角色互動進行中，請完成後再初始化");return}
+    if(!window.confirm("確定要初始化目前的 1128 劇情嗎？\n\n會清空五月天群組與五位團員的私聊、自訂角色聊天記錄、VOOM 動態／圖片／留言／回覆／按讚、全部長期記憶、共同時間軸與紀念日、約會篇章及完整回放、LINE 通話紀錄與錄音、手機通話記錄、共同相簿和共同歌單。這些舊內容不會再保留給 AI，也不能回放。\n\n會保留玩家身份與個人背景、各角色人設與關係設定（例如戀人／朋友／前任）、已上傳的模擬器文件、自訂角色人設與好友名單，以及 API／語音設定、頭像和壁紙。互動累積的好感、共同經歷與劇情進度會全部歸零；若模擬器或手動設定本身寫有過去經歷，角色仍會依照那些設定演繹。此操作無法復原。"))return;
     try{
       if(!lineHistoryLoaded)await hydrateLineHistories();
       if(lineVoomLoading){try{await lineVoomLoading}catch(_){}}
@@ -5028,9 +5028,30 @@ function lineParseTransferAmount(value){
       markLineStoryMemoryReset();
       await clearLineVoomPosts();
       resetLineVoomRuntimeState();
+      if(lineCallHistoryLoading){try{await lineCallHistoryLoading}catch(_){}}
+      const resetCallHistoryId=lineCallHistoryStorageId();
+      await writeLineCallHistoryStore(resetCallHistoryId,[]);
+      try{localStorage.removeItem(LINE_CALL_HISTORY_STORAGE_KEY+"::"+resetCallHistoryId)}catch(_){}
+      lineCallHistory=[];lineCallHistoryLoaded=true;lineCallHistoryLoadedId=resetCallHistoryId;lineCallHistoryLoading=null;lineCallHistoryUsingFallback=false;lineCallHistoryError="";
+      lineCallRecording=[];lineCallConversation=[];
+      if(lineCallRecordPlaybackAudio){try{lineCallRecordPlaybackAudio.pause();lineCallRecordPlaybackAudio.currentTime=0}catch(_){}}
+      lineCallRecordPlaybackAudio=null;revokePhotoUrls(lineCallRecordPlaybackUrls);
+      lineCallRecordPlaybackId=0;lineCallRecordPlaybackIndex=0;lineCallRecordPlaybackMessageIndex=-1;lineCallRecordPlaybackState="idle";
+      phoneRecents=[];
+      try{localStorage.removeItem(PHONE_RECENTS_KEY)}catch(_){}
+      linePlaylistSongs=[];
+      if(!saveLinePlaylistSongs())throw new Error("共同歌單無法清空，請確認手機儲存空間");
+      linePlaylistEditingId=null;linePlaylistFormOpen=false;linePlaylistReturnOnBack=false;
+      const resetSharedPhotos=await getSharedPhotoRecords();
+      for(const photo of resetSharedPhotos)await removePhotoRecord(photo.id);
+      lineSharedAlbumRecords=[];
+      revokePhotoUrls(lineSharedAlbumUrls);
+      if(lineSharedAlbumViewerUrl){try{URL.revokeObjectURL(lineSharedAlbumViewerUrl)}catch(_){}lineSharedAlbumViewerUrl=null}
+      activeSharedAlbumPhotoId=null;
+      lineMemoryEditingId=null;
       const previousTimelineEvents=lineTimelineEvents;
-      lineTimelineEvents=normalizeLineTimelineEvents(lineTimelineEvents).filter(item=>item.type==="anniversary");
-      if(!saveLineTimelineEvents()){lineTimelineEvents=previousTimelineEvents;throw new Error("共同時間軸初始化失敗，請確認手機儲存空間");}
+      lineTimelineEvents=[];
+      if(!saveLineTimelineEvents()){lineTimelineEvents=previousTimelineEvents;throw new Error("共同時間軸與紀念日無法清空，請確認手機儲存空間");}
       clearTimeout(lineIncomingCallTimer);clearTimeout(lineNoteTimer);
       lineIncomingCallTimer=null;lineNoteTimer=null;lineIncomingCallActive=false;
       let historyStoreCleared=true;
@@ -5053,8 +5074,8 @@ function lineParseTransferAmount(value){
       }
       localStorage.setItem(roleKey(),JSON.stringify(roleContacts));
       const resetDateKey=dateStorageKey();
-      dateScene=null;localStorage.removeItem(resetDateKey);
-      try{localStorage.removeItem(dateRelationshipMemoryKey(resetDateKey))}catch(_){}
+      dateScene=null;datePending=null;dateHistoryView="plan";dateReplayRecord=null;
+      try{localStorage.removeItem(resetDateKey);localStorage.removeItem(dateHistoryStorageKey());localStorage.removeItem(dateRelationshipMemoryKey(resetDateKey))}catch(_){}
       lineGroupMessages=[];
       lineGroupScrollTop=0;
       lineGroupPendingMessage=null;
@@ -5072,7 +5093,7 @@ function lineParseTransferAmount(value){
       try{localStorage.removeItem(LINE_LEGACY_STORAGE_KEY)}catch(_){}
       scheduleLineIncomingCall();scheduleLineDailyNote();
       if(activeApp==="line")renderLine();
-      showToast("1128 劇情已初始化！VOOM、群聊、五位團員私聊與角色長期記憶都已清空，人設、關係及紀念日已保留 ♡");
+      showToast("1128 劇情已徹底初始化！聊天、長期記憶、VOOM、約會與通話回放、共同時間軸、相簿及歌單都已清空；角色人設、玩家身份與關係設定已保留 ♡");
     }catch(error){
       console.error("1128 story initialization failed:",error);
       showToast(error.message||"初始化未完成，請稍後再試");
