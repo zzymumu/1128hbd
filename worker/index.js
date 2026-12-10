@@ -4794,7 +4794,7 @@ export default {
     const requestedDateIds = Array.isArray(body.dateParticipants) ? body.dateParticipants : [];
     const dateParticipantIds = [...new Set(requestedDateIds.filter(id => validDateCharacterIds.has(id)))].slice(0, 5);
     if (!dateParticipantIds.length) dateParticipantIds.push(validDateCharacterIds.has(characterId) ? characterId : "monster");
-    if (validDateCharacterIds.has(characterId) && !dateParticipantIds.includes(characterId)) dateParticipantIds.unshift(characterId);
+
     dateParticipantIds.splice(5);
     const dateMode = dateParticipantIds.length > 1 && body.dateMode === "rivalry" ? "rivalry" : dateParticipantIds.length > 1 ? "outing" : "solo";
     const dateParticipantContext = typeof body.dateParticipantContext === "string"
@@ -4865,7 +4865,7 @@ export default {
     const dateFormat = dateParticipantIds.length > 1
       ? '多人場景每輪通常 2 至 5 個自然短段，敘事與台詞依現場節奏交錯；目標約 280 至 420 字，快速互動可更短，情境需要最多 520 字，不要湊字或堆砌形容詞。至少一段敘事，並包含一個具體身體動作及一個不同的可見神態；每輪至少讓兩位同行角色透過動作、神態或台詞參與，但不必人人開口。旁白以角色姓名稱呼角色，玩家用「妳」。輸出 JSON 物件，paragraphs 陣列依閱讀順序，每段有 kind（narration 或 dialogue）與 text；每個 dialogue 段另含 speaker（同行角色 ID）和 speakerName（該角色在生效設定中的姓名），不得替未同行角色發言。台詞不加引號。物件另含 actionText 和 expressionText，分別逐字摘錄旁白中描寫角色具體動作、可見神態的兩個不同短語，兩者都必須能在 narration 原文找到。另含 relationshipUpdates 物件：sceneSummary 為本輪實際發生的簡短摘要；characters 陣列中每位同行角色各有一筆 characterId、bond、feeling、jealousy、notableMemory、unresolved、nextTime；dynamics 陣列記錄本輪實際可見的角色間互動，欄位為 between（兩個同行角色 ID）、summary、event。只記錄本輪文本能支持的事實與情緒，欄位沒有變化時留空字串，不得推測未說出口的秘密或永久改寫關係。'
       : '每輪通常以 2 至 4 個自然短段呈現（敘事與台詞分段，先後依現場節奏；安靜時可以只有敘事段）。目標約 220 至 320 字，快速接話可更短，情境需要最多 380 字；不要湊字、重複前文或堆砌形容詞。至少一段敘事，且敘事必須同時包含一個符合人設的具體身體動作，以及一個與之相連但不同的可見神態，不能只寫心理或情緒判斷。旁白以角色姓名稱呼角色，不用角色第一人稱「我」敘事；玩家用「妳」。輸出 JSON 物件，paragraphs 陣列依閱讀順序，每段有 kind（narration 或 dialogue）與 text，台詞不加引號。物件另含 actionText 和 expressionText，分別逐字摘錄旁白中描寫角色具體動作、可見神態的兩個不同短語；兩者都必須能在 narration 原文找到，不可相同，也不可使用抽象心理詞。另含 relationshipUpdates 物件：sceneSummary 為本輪實際發生的簡短摘要；characters 陣列中該角色一筆 characterId、bond、feeling、jealousy、notableMemory、unresolved、nextTime。只記錄本輪文本能支持的事實與情緒，欄位沒有變化時留空字串，不得推測未說出口的秘密或永久改寫關係。';
-    const finalSystemPrompt = systemPrompt + storyWritingPrompt + datePrompt + (commerceContextPrompt ? "\n" + COMMERCE_PERSONA_PRIORITY_PROMPT : "") + uploadedDocumentsPrompt + (datePrompt ? "\n" + dateFormat : "");
+    const finalSystemPrompt = systemPrompt + storyWritingPrompt + datePrompt + (commerceContextPrompt ? "\n" + COMMERCE_PERSONA_PRIORITY_PROMPT : "") + uploadedDocumentsPrompt + (datePrompt ? "\n" + dateFormat + "\n【本幕定位】當前地點是「"+String(body.datePlace||"").slice(0,80)+"」，本幕同行名單只有妳和 "+dateRoster+"。上傳文件決定人設與世界觀；文件範例、群聊、過往約會都不是本次的開場或同行名單。開場要讓讀者從具體動作認出所選場所。夜市從攤位街景寫起，電影院從售票、候場或影廳寫起，其他地點依其本身特徵安排；不要自行改成住宿行程。續寫只承接本章與玩家本輪輸入。摘要和關係更新只記錄本輪正文已發生的事。" : "");
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 180) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
@@ -4978,7 +4978,7 @@ export default {
             const value = (await revised.json()).choices?.[0]?.message?.content;
             const revisedText = Array.isArray(value) ? value.map(part=>part.text || "").join("") : value;
             passage = readDatePassage(revisedText, dateParticipantIds);
-            if (!relationshipUpdates) relationshipUpdates = readDateRelationshipUpdates(revisedText, dateParticipantIds);
+            relationshipUpdates = readDateRelationshipUpdates(revisedText, dateParticipantIds);
           }
         }
         if (!passage) return reply({error:"這一段未能完成小說敘述，請再試一次"}, 502, origin);
