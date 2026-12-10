@@ -3427,7 +3427,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
           }else current+=clause;
         }
         if(current)parts.push(current);
-        return parts.flatMap(part=>lengthOf(part)>48?hardSplit(part):[part]);
+        return parts.flatMap(part=>lengthOf(part)>42?hardSplit(part):[part]);
       }
       return hardSplit(sentence);
     };
