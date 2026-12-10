@@ -5024,7 +5024,7 @@ function lineParseTransferAmount(value){
     try{
       if(!lineHistoryLoaded)await hydrateLineHistories();
       if(lineVoomLoading){try{await lineVoomLoading}catch(_){}}
-      if(lineSending||lineGroupSending||lineCallActive||lineCallSending||lineVoomPosting||lineVoomProcessingPostIds.size||lineVoomProcessingCommentIds.size||(typeof datePending!=="undefined"&&datePending)||(typeof rolePending!=="undefined"&&rolePending.size)){showToast("目前仍有訊息、通話、約會或自訂角色互動進行中，請完成後再初始化");return}
+      if(lineSending||lineGroupSending||lineCallActive||lineCallSending||phoneCallMode||lineVoomPosting||lineVoomProcessingPostIds.size||lineVoomProcessingCommentIds.size||(typeof datePending!=="undefined"&&datePending)||(typeof rolePending!=="undefined"&&rolePending.size)){showToast("目前仍有訊息、通話、約會或自訂角色互動進行中，請完成後再初始化");return}
       markLineStoryMemoryReset();
       await clearLineVoomPosts();
       resetLineVoomRuntimeState();
@@ -5084,6 +5084,17 @@ function lineParseTransferAmount(value){
       catch(error){lineHistoryFallback=true;try{localStorage.setItem(LINE_GROUP_STORAGE_KEY,JSON.stringify({messages:[]}))}catch(_){groupSaved=false}}
       if(!groupSaved)throw new Error("五月天群組聊天記錄無法清除，請確認瀏覽器儲存空間");
       lineStore.memories=[];
+      const resetCallSettings=normalizeLineCallSettings(lineStore.callSettings);
+      lineStore.callSettings={...resetCallSettings,lastIncomingAt:0,nextIncomingAt:0};
+      const resetNoteSettings=normalizeLineNoteSettings(lineStore.noteSettings);
+      lineStore.noteSettings={...resetNoteSettings,sentAnniversaryReminders:[],lastNoteAt:0,nextNoteAt:0};
+      const resetProactiveSettings=normalizeLineProactiveSettings(lineStore.proactiveSettings);
+      const resetProactiveCharacters={};
+      LINE_CHARACTERS.forEach(character=>{
+        const item=resetProactiveSettings.characters[character.id]||{};
+        resetProactiveCharacters[character.id]={...item,lastSentAt:0,lastEvaluatedContextAt:0,nextCheckAt:0};
+      });
+      lineStore.proactiveSettings={...resetProactiveSettings,characters:resetProactiveCharacters,recentSentAt:[],lockUntil:0};
       const current=normalizeLineStorySettings(lineStore.storySettings);
       lineStore.storySettings=normalizeLineStorySettings({...current,storyWorld:"modern",storyPeriod:"2026",currentStoryYear:2026,storyWorldCustom:"",storyBackground:"",currentPlot:"",tone:"natural",toneCustom:"",outputMode:"line",boundaries:""});
       lineState=lineStore.chats[lineActiveCharacterId]||{remark:"",messages:[]};
