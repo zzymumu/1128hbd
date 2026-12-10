@@ -27,3 +27,10 @@ In the repository, open **Settings → Pages**. Under **Build and deployment**, 
 ## Next step
 
 Add the birthday-special story and LINE conversations after the phone shell is approved.
+
+## iPhone Voice Memos
+
+- The home screen includes an iPhone-style 語音備忘錄 app. Players can browse and play the recordings supplied by the creator; there is no player-side recording, upload, or edit control.
+- Creator uploads and deletes are protected by the Worker's signed admin session. Set the GitHub Actions secret ADMIN_PASSWORD in this repository to enable the creator-only management panel. Never place this password in the frontend.
+- The Worker deployment token also needs Workers KV Storage: Edit permission. The deployment workflow provisions the dedicated 1128hbd-voice-memos KV namespace and binds it as VOICE_MEMOS_KV.
+- Audio uploads support MP3, M4A, AAC, and WAV files up to 12 MB each. The catalog and audio bytes are stored in this project's own KV namespace, separate from 1206.
