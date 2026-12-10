@@ -1,4 +1,3 @@
-import { createAppleMusicDeveloperToken } from "./apple-music.js";
 const ALLOWED_ORIGIN = "https://zzymumu.github.io";
 const MODEL = "deepseek-v4-pro";
 const MAX_IMAGES_PER_CONTEXT = 50;
@@ -4836,21 +4835,6 @@ export default {
 
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: makeHeaders(origin) });
-    }
-
-    if (request.method === "GET" && url.pathname === "/music/developer-token") {
-      try {
-        const musicToken = await createAppleMusicDeveloperToken(env);
-        if (!musicToken) return reply({ ok: false, configured: false, error: "Apple Music 開發者憑證尚未設定，請管理者完成 MusicKit 設定。" }, 503, origin);
-        return reply({ ok: true, configured: true, ...musicToken }, 200, origin);
-      } catch (_) {
-        return reply({ ok: false, configured: false, error: "Apple Music 開發者權杖暫時無法產生。" }, 503, origin);
-      }
-    }
-
-
-    if (request.method === "GET" && url.pathname === "/health") {
-      return reply({ ok: true, service: "1128hbd-line-ai", model: "player-selected", voiceConfigured: false, socialStorageConfigured: !!env.DB }, 200, origin);
     }
 
     if (url.pathname.startsWith("/social/")) {
