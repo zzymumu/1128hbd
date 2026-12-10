@@ -1388,7 +1388,7 @@ function buildGroupStorySettingsPrompt(settings) {
 // #5525 anniversary tour, 2024 Hong Kong / Beijing stages, 2025 Sydney / Las Vegas / Taipei Dome
 // and Hualien benefit events, and 2026 #5525+2 Beijing / Taipei Dome finale and series summary;
 // MayDayLand dated chronology and Manday Fans timeline used as cross-checks for dates and sequence.
-// 2026 framework is current only through 2026-12-03; future announced December dates are not
+// 2026 framework is current through 2026-12-07; later events remain future until dated sources are added.
 // recorded as completed memories. Detailed individual-member work and private-life research is
 // intentionally deferred to the next research pass.
 // 2011–2020 expansion sources: MayDayLand's dated chronology; B'in Music official releases and videos;
@@ -2034,7 +2034,7 @@ function buildEraBackgroundPrompt(settings, characterId, query) {
     "2026": [
       "- 智慧型手機、LINE、社群平台、串流音樂、視訊通話、數位支付和 AI 工具可以自然出現；不要為了展示現代感而每輪刻意提起。",
       "- 不要把真實世界的即時新聞、人物當日行程或未經核實的事件自動塞入故事；玩家沒有提及時，保持虛構平行世界的日常連貫。",
-      "- 本階段團史骨架更新至 2026-12-03；只使用已發生且有公開資料支持的事件。已公告但尚未舉行的年末活動只能作為未來安排，不能寫成角色已經參與或回憶過的事情。成員個別合作、工作與生活經歷留待逐人考古，不可自行補寫。"
+      "- 本階段團史骨架更新至 2026-12-07；只使用已發生且有公開資料支持的事件。已公告但尚未舉行的活動只能作為未來安排，不能寫成角色已經參與或回憶過的事情；同一年內有明確月份或日期的事件，若故事日期未到或月份不明，不可自動視為已發生，需等玩家推進或劇情確認。成員個別合作、工作與生活經歷仍需逐人持續考古，不可自行補寫。"
     ]
   };
   const rules = [
