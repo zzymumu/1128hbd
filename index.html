@@ -6015,7 +6015,7 @@ function lineParseTransferAmount(value){
       add(bucket.latest,Math.min(820,Math.floor(limitChars*0.30)));
     }
     // Then add query-relevant older excerpts, preserving each room's two-block cap.
-    const extras=buckets.flatMap(bucket=>bucket.relevant===bucket.latest?[]:[bucket.relevant]).sort(rank);
+    const extras=buckets.flatMap(bucket=>bucket.relevant===bucket.latest?[]:[bucket.relevant]).sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0)||(Number(b.time)||0)-(Number(a.time)||0));
     for(const item of extras)add(item,Math.min(820,Math.floor(limitChars*0.30)));
     return chosen.length
       ?"以下是同一角色跨聊天室的親歷記憶。群聊與一對一私聊是雙向延續的：妳在自建群聊中親自看過的訊息，回到自己的私聊仍然記得；妳在自己的一對一私聊中經歷的事，進入有妳在場的群聊也能自然接續。每段都標示來源與知情角色；只可使用自己親自看過的內容，不得讀取其他角色的私人對話。\n"+chosen.join("\n\n").slice(0,limitChars)
