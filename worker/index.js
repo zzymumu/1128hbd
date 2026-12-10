@@ -5062,7 +5062,7 @@ export default {
     const requestedCharacterId = typeof body.characterId === "string" ? body.characterId : "monster";
     const characterId = groupMode ? "group" : ["monster", "ashin", "masa", "stone", "guanyou"].includes(requestedCharacterId) ? requestedCharacterId : "monster";
     const characterDisplayName = ({ monster:"溫尚翊", ashin:"阿信", masa:"瑪莎", stone:"石頭", guanyou:"冠佑" })[characterId] || "對方";
-    const ashinPrivateChat = characterId === "ashin" && !groupMode && !friendRequestMode && !body.gameShopPay && body.roleFriendChat !== true && (!body.channelMode || body.channelMode === "line");
+    const ashinPrivateChat = characterId === "ashin" && !hasUploadedSimulator && !groupMode && !friendRequestMode && !body.gameShopPay && body.roleFriendChat !== true && (!body.channelMode || body.channelMode === "line");
     const ashinRelationshipStatus = ["friends", "ambiguous", "dating"].includes(body.ashinRelationshipStatus) ? body.ashinRelationshipStatus : "friends";
     const latestText = latestUserText(body.messages);
     const requestedLineTransferAmount = characterId === "monster" ? inferRequestedLineTransferAmount(body.messages) : 0;
