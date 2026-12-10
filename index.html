@@ -5892,7 +5892,7 @@ function lineParseTransferAmount(value){
             if(!content.trim()&&message.type==="image")content="分享了一張照片";
             if(!content.trim()&&message.type==="sticker")content="傳送了一張貼圖";
             if(!content.trim())continue;
-            lines.push((message.closed||message.dissolving?"群組通知":display(speaker))+"："+content.trim().replace(/\\s+/g," ").slice(0,220));
+            lines.push((message.closed||message.dissolving?"群組通知":display(speaker))+"："+content.trim().replace(/\s+/g," ").slice(0,220));
             time=Math.max(time,Number(message.time)||0);
           }
           if(!lines.length)continue;
