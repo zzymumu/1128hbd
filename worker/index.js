@@ -5282,7 +5282,7 @@ export default {
       "- 不要把關心、解釋、玩笑和追問全部塞進同一大段；也不要為了湊氣泡數硬拆句子、重複內容或單獨傳語氣詞和 emoji。",
       "- 保留阿信自然、溫柔、帶台灣口語的說話方式；氣泡長短依對話節奏變化，不要每次固定數量，也不要因此改變你們的關係進度。",
       "- 只傳你自己會說的訊息，不替玩家發言，不要加旁白或訊息編號。"
-    ].join("\\n") : "";
+    ].join("\n") : "";
     const finalSystemPrompt = staticSystemPrompt + [
       buildCharacterAgePrompt(body.storySettings),
       voomPostDynamicPrompt,
