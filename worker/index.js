@@ -2247,6 +2247,15 @@ function buildVoomContextPrompt(raw) {
   ].join("\n");
 }
 
+function cacheStableCurrentTime(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const value = typeof raw.time === "string" ? raw.time : "";
+  const match = /^(\d{2}):(\d{2})(?::\d{2})?$/.exec(value);
+  if (!match) return raw;
+  const minute = Math.floor(Number(match[2]) / 15) * 15;
+  return { ...raw, time: match[1] + ":" + String(minute).padStart(2, "0") };
+}
+
 function buildRealTimeTonePrompt(currentTime, channelMode, groupMode) {
   const source = currentTime && typeof currentTime === "object" ? currentTime : {};
   const time = typeof source.time === "string" && /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(source.time) ? source.time : "";
@@ -4866,7 +4875,7 @@ export default {
           requestSongRecommendation: body.requestSongRecommendation === true,
           allowTransfer: characterId === "monster" && !voiceReplyRequested && body.gameShopPay !== true
         })
-      : groupMode ? buildGroupCharacterPersonaPrompt() + GROUP_CHAT_PROMPT + makeCurrentDatePrompt(body.currentTime) : characterId === "monster" ? buildMonsterCharacterPrompt(promptQuery) + makeCurrentDatePrompt(body.currentTime) : characterId === "masa" ? MASA_CHARACTER_PROMPT : (INDIVIDUAL_MEMBER_PROMPTS[characterId] || INDIVIDUAL_MEMBER_PROMPTS.ashin) + makeCurrentDatePrompt(body.currentTime);
+      : groupMode ? buildGroupCharacterPersonaPrompt() + GROUP_CHAT_PROMPT : characterId === "monster" ? buildMonsterCharacterPrompt(promptQuery) : characterId === "masa" ? MASA_CHARACTER_PROMPT : (INDIVIDUAL_MEMBER_PROMPTS[characterId] || INDIVIDUAL_MEMBER_PROMPTS.ashin);
     const storySettings = sanitizeStorySettings(body.storySettings);
     const eraBackgroundPrompt = buildEraBackgroundPrompt(storySettings, characterId, promptQuery);
     const storyMode = !groupMode && !friendRequestMode && (!body.channelMode || body.channelMode === "date") && !body.gameShopPay && !body.requestSongRecommendation && storySettings.outputMode === "story" && !voiceReplyRequested;
@@ -4919,22 +4928,38 @@ export default {
     const groupSharedContextPrompt = groupMode ? "" : buildGroupChatContextPrompt(body.groupContext);
     const gamePaymentTurn = body.gameShopPay === true && !groupMode;
     const commerceContextPrompt = gamePaymentTurn ? "\n" + gamePaymentInstruction : hasRecentCommerceContext(body) ? "\n\n" + buildCommerceSystemPrompt(groupMode) : "";
+    const currentDatePrompt = hasUploadedSimulator || characterId === "masa" ? "" : makeCurrentDatePrompt(cacheStableCurrentTime(body.currentTime));
+    const dynamicSystemPrompt = [
+      currentDatePrompt,
+      hasUploadedSimulator || (!groupMode && characterId !== "monster") ? "" : buildMemoryPrompt(memories),
+      hasUploadedSimulator
+        ? (!gamePaymentTurn && characterId === "monster" && !groupMode ? lineTransferPendingPrompt : "")
+        : (!gamePaymentTurn ? lineTransferPendingPrompt : ""),
+      hasUploadedSimulator
+        ? (!gamePaymentTurn && characterId === "monster" && !groupMode ? lineTransferRequestPrompt : "")
+        : (!gamePaymentTurn ? lineTransferRequestPrompt : ""),
+      hasUploadedSimulator || !groupMode ? songRecommendationPrompt : "",
+      !hasUploadedSimulator && groupMode ? groupFriendRequestPrompt : "",
+      groupSharedContextPrompt,
+      hasUploadedSimulator ? "" : eraBackgroundPrompt,
+      hasUploadedSimulator || characterId !== "monster" ? "" : makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested),
+      hasUploadedSimulator || characterId !== "monster" ? "" : voiceCallPrompt,
+      buildVoomContextPrompt(body.voomContext),
+      buildInteractionSurfacePrompt(body.channelMode, groupMode),
+      buildRealTimeTonePrompt(cacheStableCurrentTime(body.currentTime), body.channelMode, groupMode),
+      buildHistoryRecallPrompt(body.historyRecallContext),
+      commerceContextPrompt
+    ].filter(Boolean).join("\n\n");
     const systemPrompt = hasUploadedSimulator
-      ? [
-          baseSystemPrompt,
-          !gamePaymentTurn && characterId === "monster" && !groupMode ? lineTransferPendingPrompt : "",
-          !gamePaymentTurn && characterId === "monster" && !groupMode ? lineTransferRequestPrompt : "",
-          songRecommendationPrompt,
-          groupSharedContextPrompt,
-          buildVoomContextPrompt(body.voomContext),
-          buildInteractionSurfacePrompt(body.channelMode, groupMode),
-          buildRealTimeTonePrompt(body.currentTime, body.channelMode, groupMode),
-          buildHistoryRecallPrompt(body.historyRecallContext),
-          commerceContextPrompt
-        ].filter(Boolean).join("\n\n")
+      ? baseSystemPrompt
       : (groupMode
-        ? buildGroupRelationshipPriorityPrompt(storySettings) + "\n\n" + baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings) + buildMemoryPrompt(memories) + (groupFriendRequestPrompt ? "\n\n" + groupFriendRequestPrompt : "")
-        : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested) + buildMemoryPrompt(memories) + makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested) + voiceCallPrompt + (songRecommendationPrompt ? "\n\n" + songRecommendationPrompt : "") : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings) : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)) + (!gamePaymentTurn && lineTransferPrompt ? "\n\n" + lineTransferPrompt : "") + (!gamePaymentTurn && lineTransferPendingPrompt ? "\n\n" + lineTransferPendingPrompt : "") + (!gamePaymentTurn && lineTransferRequestPrompt ? "\n\n" + lineTransferRequestPrompt : "") + groupSharedContextPrompt + eraBackgroundPrompt + buildEraEconomyPrompt(storySettings, characterId) + TAIWAN_LANGUAGE_RULE + buildVoomContextPrompt(body.voomContext) + buildInteractionSurfacePrompt(body.channelMode, groupMode) + buildRealTimeTonePrompt(body.currentTime, body.channelMode, groupMode) + buildHistoryRecallPrompt(body.historyRecallContext) + commerceContextPrompt;
+        ? buildGroupRelationshipPriorityPrompt(storySettings) + "\n\n" + baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)
+        : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested)
+          : characterId === "masa" ? baseSystemPrompt + buildMasaRelationshipAwarenessPrompt(storySettings)
+            : baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings))
+        + (!gamePaymentTurn && lineTransferPrompt ? "\n\n" + lineTransferPrompt : "")
+        + buildEraEconomyPrompt(storySettings, characterId)
+        + TAIWAN_LANGUAGE_RULE;
     const storyWritingPrompt = storyMode && body.channelMode !== "date" ? "\n\n【沉浸式私聊的寫法】把這一輪寫成互動小說的一小段。動作、神情或場景用敘述段；每次開口另起一段，用「」框住角色說出口的話，段落之間空一行。依當下節奏決定先說話或先敘事。從上一輪留下的動作、物件或聲響接下去，挑一兩個角色會注意的小細節，用動作的變化寫出情緒。台詞照角色自己的口吻說，停在玩家能自然接話或行動的地方。不要替玩家寫反應、堆疊形容詞，或加上旁白／台詞標籤。這只調整文字呈現；人物關係、劇情與口吻依目前生效的設定及上傳文件。" : "";
     const validDateCharacterIds = new Set(["monster", "ashin", "masa", "stone", "guanyou"]);
     const requestedDateIds = Array.isArray(body.dateParticipants) ? body.dateParticipants : [];
@@ -5011,7 +5036,26 @@ export default {
     const dateFormat = dateParticipantIds.length > 1
       ? '多人場景每輪通常 2 至 5 個自然短段，敘事與台詞依現場節奏交錯；目標約 280 至 420 字，快速互動可更短，情境需要最多 520 字，不要湊字或堆砌形容詞。至少一段敘事，並包含一個具體身體動作及一個不同的可見神態；每輪至少讓兩位同行角色透過動作、神態或台詞參與，但不必人人開口。旁白以角色姓名稱呼角色，玩家用「妳」。輸出 JSON 物件，paragraphs 陣列依閱讀順序，每段有 kind（narration 或 dialogue）與 text；每個 dialogue 段另含 speaker（同行角色 ID）和 speakerName（該角色在生效設定中的姓名），不得替未同行角色發言。台詞不加引號。物件另含 actionText 和 expressionText，分別逐字摘錄旁白中描寫角色具體動作、可見神態的兩個不同短語，兩者都必須能在 narration 原文找到。另含 relationshipUpdates 物件：sceneSummary 為本輪實際發生的簡短摘要；characters 陣列中每位同行角色各有一筆 characterId、bond、feeling、jealousy、notableMemory、unresolved、nextTime；dynamics 陣列記錄本輪實際可見的角色間互動，欄位為 between（兩個同行角色 ID）、summary、event。只記錄本輪文本能支持的事實與情緒，欄位沒有變化時留空字串，不得推測未說出口的秘密或永久改寫關係。'
       : '每輪通常以 2 至 4 個自然短段呈現（敘事與台詞分段，先後依現場節奏；安靜時可以只有敘事段）。目標約 220 至 320 字，快速接話可更短，情境需要最多 380 字；不要湊字、重複前文或堆砌形容詞。至少一段敘事，且敘事必須同時包含一個符合人設的具體身體動作，以及一個與之相連但不同的可見神態，不能只寫心理或情緒判斷。旁白以角色姓名稱呼角色，不用角色第一人稱「我」敘事；玩家用「妳」。輸出 JSON 物件，paragraphs 陣列依閱讀順序，每段有 kind（narration 或 dialogue）與 text，台詞不加引號。物件另含 actionText 和 expressionText，分別逐字摘錄旁白中描寫角色具體動作、可見神態的兩個不同短語；兩者都必須能在 narration 原文找到，不可相同，也不可使用抽象心理詞。另含 relationshipUpdates 物件：sceneSummary 為本輪實際發生的簡短摘要；characters 陣列中該角色一筆 characterId、bond、feeling、jealousy、notableMemory、unresolved、nextTime。只記錄本輪文本能支持的事實與情緒，欄位沒有變化時留空字串，不得推測未說出口的秘密或永久改寫關係。';
-    const finalSystemPrompt = (body.channelMode==="voom" && body.voomOriginalPost===true ? "本輪以當前角色本人身份主動發布一則公開 VOOM 動態。使用角色自己的口吻，採用故事年份、人設與當地時間，話題來自自己的生活。直接輸出貼文，不寫留言、回覆、私訊、轉帳或其他指令標記。\n" : "") + systemPrompt + storyWritingPrompt + datePrompt + (commerceContextPrompt ? "\n" + COMMERCE_PERSONA_PRIORITY_PROMPT : "") + uploadedDocumentsPrompt + (datePrompt ? "\n" + dateFormat + "\n【本幕定位】當前地點是「"+String(body.datePlace||"").slice(0,80)+"」，本幕同行名單只有妳和 "+dateRoster+"。上傳文件決定人設與世界觀；文件範例、群聊、過往約會都不是本次的開場或同行名單。開場要讓讀者從具體動作認出所選場所。夜市從攤位街景寫起，電影院從售票、候場或影廳寫起，其他地點依其本身特徵安排；不要自行改成住宿行程。續寫只承接本章與玩家本輪輸入。摘要和關係更新只記錄本輪正文已發生的事。" : "");
+    const staticSystemPrompt = systemPrompt + storyWritingPrompt
+      + (commerceContextPrompt ? "\n" + COMMERCE_PERSONA_PRIORITY_PROMPT : "")
+      + uploadedDocumentsPrompt;
+    const voomPostDynamicPrompt = body.channelMode === "voom" && body.voomOriginalPost === true
+      ? "本輪以當前角色本人身份主動發布一則公開 VOOM 動態。使用角色自己的口吻，採用故事年份、人設與當地時間，話題來自自己的生活。直接輸出貼文，不寫留言、回覆、私訊、轉帳或其他指令標記。"
+      : "";
+    const dateSceneDynamicPrompt = datePrompt ? [
+      datePrompt,
+      dateFormat,
+      "【本幕定位】當前地點是「" + String(body.datePlace || "").slice(0,80) + "」，本幕同行名單只有妳和 " + dateRoster + "。上傳文件決定人設與世界觀；文件範例、群聊、過往約會都不是本次的開場或同行名單。開場要讓讀者從具體動作認出所選場所。夜市從攤位街景寫起，電影院從售票、候場或影廳寫起，其他地點依其本身特徵安排；不要自行改成住宿行程。續寫只承接本章與玩家本輪輸入。摘要和關係更新只記錄本輪正文已發生的事。"
+    ].join("\n") : "";
+    const uploadedSimulatorPriorityPrompt = hasUploadedSimulator
+      ? "【上傳模擬器最高優先重申】本輪已啟用玩家上傳的模擬器文件。以上動態時間、記憶、歷史摘要、VOOM、群聊或臨時情境只能補充當下背景，絕不能覆蓋文件中的人物設定、關係、世界觀、時間線、事件因果與禁忌；任何衝突一律以文件為準。"
+      : "";
+    const finalSystemPrompt = staticSystemPrompt + [
+      voomPostDynamicPrompt,
+      dateSceneDynamicPrompt,
+      dynamicSystemPrompt,
+      uploadedSimulatorPriorityPrompt
+    ].filter(Boolean).join("\n\n");
 
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 180) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
@@ -5102,6 +5146,28 @@ export default {
           return reply({ error: groupMode ? "群組現在好像沒看到訊息，等一下再試試看喔。" : characterDisplayName + "現在好像沒看到訊息，等一下再試試看喔。" }, 502, origin);
         }
         result = await upstream.json();
+        const usage = result && result.usage ? result.usage : {};
+        const usageDetails = usage.completion_tokens_details || {};
+        const cacheHitRaw = usage.prompt_cache_hit_tokens ?? (usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens);
+        const cacheMissRaw = usage.prompt_cache_miss_tokens;
+        const hasCacheMetrics = Number.isFinite(Number(cacheHitRaw)) && Number.isFinite(Number(cacheMissRaw));
+        const promptTokens = Number(usage.prompt_tokens) || 0;
+        const cacheHitTokens = hasCacheMetrics ? Number(cacheHitRaw) : null;
+        const cacheMissTokens = hasCacheMetrics ? Number(cacheMissRaw) : null;
+        const cacheHitRatePercent = hasCacheMetrics && cacheHitTokens + cacheMissTokens > 0
+          ? Math.round(cacheHitTokens / (cacheHitTokens + cacheMissTokens) * 1000) / 10
+          : null;
+        console.info("1128 AI completion received", {
+          provider: apiConfig.provider,
+          model: selectedModel,
+          promptTokens,
+          promptCacheHitTokens: cacheHitTokens,
+          promptCacheMissTokens: cacheMissTokens,
+          cacheHitRatePercent,
+          completionTokens: Number(usage.completion_tokens) || 0,
+          reasoningTokens: Number(usageDetails.reasoning_tokens) || 0,
+          totalTokens: Number(usage.total_tokens) || 0
+        });
       } finally {
         clearTimeout(deepSeekTimeoutId);
       }
