@@ -4928,10 +4928,10 @@ export default {
     const groupSharedContextPrompt = groupMode ? "" : buildGroupChatContextPrompt(body.groupContext);
     const gamePaymentTurn = body.gameShopPay === true && !groupMode;
     const commerceContextPrompt = gamePaymentTurn ? "\n" + gamePaymentInstruction : hasRecentCommerceContext(body) ? "\n\n" + buildCommerceSystemPrompt(groupMode) : "";
-    const currentDatePrompt = hasUploadedSimulator ? "" : makeCurrentDatePrompt(cacheStableCurrentTime(body.currentTime));
+    const currentDatePrompt = hasUploadedSimulator || characterId === "masa" ? "" : makeCurrentDatePrompt(cacheStableCurrentTime(body.currentTime));
     const dynamicSystemPrompt = [
       currentDatePrompt,
-      buildMemoryPrompt(memories),
+      hasUploadedSimulator || (!groupMode && characterId !== "monster") ? "" : buildMemoryPrompt(memories),
       hasUploadedSimulator
         ? (!gamePaymentTurn && characterId === "monster" && !groupMode ? lineTransferPendingPrompt : "")
         : (!gamePaymentTurn ? lineTransferPendingPrompt : ""),
