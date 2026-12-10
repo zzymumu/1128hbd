@@ -2582,7 +2582,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   height:22px;
 }
 </style>
-  <link rel="stylesheet" href="assets/voice-memos.css?v=10">
+  <link rel="stylesheet" href="assets/voice-memos.css?v=11">
 </head>
 <body>
 <div class="stage">
@@ -14771,6 +14771,33 @@ function weatherDescription(code,isDay){
     }
     if(e.target&&e.target.id==="lineMessageInput"&&e.key==="Enter"){e.preventDefault();sendLineMessage()}
   });
+  let voiceMemoHomePointer=null;
+  let suppressVoiceMemoHomeClickUntil=0;
+  const voiceMemoHomeIndicator=$("#homeIndicator");
+  voiceMemoHomeIndicator.addEventListener("pointerdown",e=>{
+    if(activeApp!=="voice-memos"||!e.isPrimary||(e.pointerType==="mouse"&&e.button!==0))return;
+    voiceMemoHomePointer={id:e.pointerId,x:e.clientX,y:e.clientY};
+    try{voiceMemoHomeIndicator.setPointerCapture(e.pointerId)}catch(_){}
+  },true);
+  voiceMemoHomeIndicator.addEventListener("pointerup",e=>{
+    if(activeApp!=="voice-memos"||!voiceMemoHomePointer||voiceMemoHomePointer.id!==e.pointerId)return;
+    const dx=e.clientX-voiceMemoHomePointer.x;
+    const dy=e.clientY-voiceMemoHomePointer.y;
+    voiceMemoHomePointer=null;
+    if(dy<=-18&&Math.abs(dx)<=56){
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      suppressVoiceMemoHomeClickUntil=Date.now()+650;
+      goHome();
+    }
+  },true);
+  voiceMemoHomeIndicator.addEventListener("pointercancel",()=>{voiceMemoHomePointer=null},true);
+  voiceMemoHomeIndicator.addEventListener("click",e=>{
+    if(Date.now()<suppressVoiceMemoHomeClickUntil){
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  },true);
   $("#homeIndicator").addEventListener("click",e=>{
     if(activeApp==="voice-memos"){
       e.preventDefault();
@@ -14783,54 +14810,6 @@ function weatherDescription(code,isDay){
     if(homeScreen.classList.contains("visible")){lockPhone();return}
     showPasscode();
   },true);
-  let voiceMemoHomePointer=null;
-  let voiceMemoHomeTouch=null;
-  appWindow.addEventListener("click",e=>{
-    if(activeApp!=="voice-memos")return;
-    const target=e.target instanceof Element?e.target:null;
-    if(!target?.closest(".voice-memos-window .app-homebar"))return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    goHome();
-  },true);
-  appWindow.addEventListener("pointerdown",e=>{
-    if(activeApp!=="voice-memos")return;
-    const target=e.target instanceof Element?e.target:null;
-    if(!target?.closest(".voice-memos-window .app-homebar"))return;
-    voiceMemoHomePointer={id:e.pointerId,x:e.clientX,y:e.clientY};
-  },true);
-  appWindow.addEventListener("pointerup",e=>{
-    if(activeApp!=="voice-memos"||!voiceMemoHomePointer||voiceMemoHomePointer.id!==e.pointerId)return;
-    const dx=e.clientX-voiceMemoHomePointer.x;
-    const dy=e.clientY-voiceMemoHomePointer.y;
-    voiceMemoHomePointer=null;
-    if((Math.abs(dx)<=32&&Math.abs(dy)<=32)||(dy<=-18&&Math.abs(dx)<=60)){
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      goHome();
-    }
-  },true);
-  appWindow.addEventListener("pointercancel",()=>{voiceMemoHomePointer=null},true);
-  appWindow.addEventListener("touchstart",e=>{
-    if(activeApp!=="voice-memos")return;
-    const target=e.target instanceof Element?e.target:null;
-    if(!target?.closest(".voice-memos-window .app-homebar"))return;
-    const touch=e.changedTouches&&e.changedTouches[0];
-    if(touch)voiceMemoHomeTouch={x:touch.clientX,y:touch.clientY};
-  },{capture:true,passive:true});
-  appWindow.addEventListener("touchend",e=>{
-    if(activeApp!=="voice-memos"||!voiceMemoHomeTouch)return;
-    const touch=e.changedTouches&&e.changedTouches[0];
-    if(!touch){voiceMemoHomeTouch=null;return}
-    const dx=touch.clientX-voiceMemoHomeTouch.x;
-    const dy=touch.clientY-voiceMemoHomeTouch.y;
-    voiceMemoHomeTouch=null;
-    if((Math.abs(dx)<=32&&Math.abs(dy)<=32)||(dy<=-18&&Math.abs(dx)<=60)){
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      goHome();
-    }
-  },{capture:true,passive:false});
   let utilitySwipeY=null;
   appWindow.addEventListener("pointerdown",e=>{
     if(activeApp!=="voice-memos"&&["camera","clock","notes","weather"].includes(activeApp)&&e.target.closest(".app-homebar")){
