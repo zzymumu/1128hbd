@@ -2582,7 +2582,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   height:22px;
 }
 </style>
-  <link rel="stylesheet" href="assets/voice-memos.css?v=4">
+  <link rel="stylesheet" href="assets/voice-memos.css?v=5">
 </head>
 <body>
 <div class="stage">
@@ -14228,7 +14228,7 @@ function weatherDescription(code,isDay){
     activeApp=id;
     const app=apps.find(a=>a.id===id);
     appWindow.className="app-window visible"+(id==="line"?" line-window":"");clearStatusWallpaperAppearance();$("#status").classList.add("show-time");$("#status").classList.toggle("dark",id!=="camera");
-    if(["camera","clock","notes","weather","voice-memos"].includes(id)){appWindow.classList.add("device-"+id);$("#status").classList.toggle("dark",id==="notes")}
+    if(["camera","clock","notes","weather","voice-memos"].includes(id)){appWindow.classList.add("device-"+id);$("#status").classList.toggle("dark",id==="notes"||id==="voice-memos")}
     if(id==="encore"){
       appWindow.innerHTML=appShell("練團室大逃脫",'<iframe title="練團室大逃脫" style="display:block;width:100%;height:100%;border:0"></iframe>');
       const partners=drawGameRoster().map(p=>({id:p.id,name:roleLabel(p)||p.id}));
