@@ -2020,7 +2020,7 @@ function buildCampusLifeBackgroundPrompt(rawYear, characterId, query) {
   const year = Number(rawYear);
   if (!Number.isInteger(year) || year < 1991 || year > 2026) return "";
   const q = String(query || "");
-  const schoolTopic = /師大附中|附中|高中|吉他社|制服|班聯會|校園|社團|作息|課表|學生生活|大學生活/.test(q);
+  const schoolTopic = /師大附中|附中|高中|吉他社|制服|班聯會|高中時|附中生活/.test(q);
   const universityTopic = /大學|校園|科系|課程|作息|課表|社團|學生生活|大學生活/.test(q);
   const ids = characterId === "group"
     ? ["monster", "ashin", "masa", "stone"]
@@ -2119,7 +2119,7 @@ function buildEraBackgroundPrompt(settings, characterId, query) {
   const memories = selectRelevantDatedStoryMemories(eligible, year, characterId, query);
   const campusLife = buildCampusLifeBackgroundPrompt(year, characterId, query);
   const common = [
-    "- 這是玩家選擇的現代平行世界時間線。時代背景會自動提供；玩家填寫的身份、關係、目前劇情和共同背景仍然有效。",
+    "- 這是玩家選擇的現代／校園平行世界時間線。時代背景會自動提供；玩家填寫的身份、關係、目前劇情和共同背景仍然有效。",
     "- 以台灣、台北生活圈和五月天的公開歷史作為預設文化背景。角色用語、交通、校園、工作、通訊、音樂消費與演出環境，都要符合所選年代。",
     "- 時代素材要自然融入對話和行動，不要每輪堆砌懷舊物件，也不要向玩家講解提示詞或主動背誦歷史。",
     "- 不要把裝置現在日期當成故事年份。以玩家明確設定的目前劇情、已保存時間軸和對話中確認的年份為準；玩家未指定具體年份時，從玩家選的年份開局，已開始的故事則接續已確認的進度，不要擅自跳年。",
