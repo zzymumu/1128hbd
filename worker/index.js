@@ -5275,11 +5275,20 @@ export default {
     const uploadedSimulatorPriorityPrompt = hasUploadedSimulator
       ? "【上傳模擬器最高優先重申】本輪已啟用玩家上傳的模擬器文件。以上動態時間、記憶、歷史摘要、VOOM、群聊或臨時情境只能補充當下背景，絕不能覆蓋文件中的人物設定、關係、世界觀、時間線、事件因果與禁忌；任何衝突一律以文件為準。"
       : "";
+    const ashinPrivateBubblePrompt = ashinPrivateChat ? [
+      "【阿信的一對一 LINE 氣泡節奏】",
+      "- 這是阿信和玩家的一對一私聊，不是長篇文章或小說段落。一般回合自然分成 2 至 3 則短訊息；內容很簡單時 1 則就好，需要多說時最多約 4 則。",
+      "- 每則只說一個完整意思，通常約 8 至 32 個中文字，盡量不要超過 42 字。不同意思請換行，讓每行成為獨立 LINE 氣泡。",
+      "- 不要把關心、解釋、玩笑和追問全部塞進同一大段；也不要為了湊氣泡數硬拆句子、重複內容或單獨傳語氣詞和 emoji。",
+      "- 保留阿信自然、溫柔、帶台灣口語的說話方式；氣泡長短依對話節奏變化，不要每次固定數量，也不要因此改變你們的關係進度。",
+      "- 只傳你自己會說的訊息，不替玩家發言，不要加旁白或訊息編號。"
+    ].join("\\n") : "";
     const finalSystemPrompt = staticSystemPrompt + [
       buildCharacterAgePrompt(body.storySettings),
       voomPostDynamicPrompt,
       dateSceneDynamicPrompt,
       dynamicSystemPrompt,
+      ashinPrivateBubblePrompt,
       uploadedSimulatorPriorityPrompt,
       buildCharacterIdentityGuard(
         friendRequestMode ? friendRequestTargetId : body.channelMode === "date" && dateParticipantIds.length > 1 ? "group" : characterId,
