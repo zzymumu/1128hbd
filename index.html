@@ -3204,6 +3204,19 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     {id:"stone",name:"石頭",nickname:"石頭",avatar:"/1128hbd/assets/avatars/stone.jpg",initial:"石",color:"#c8d6d1"},
     {id:"guanyou",name:"冠佑",nickname:"冠佑",avatar:"/1128hbd/assets/avatars/guanyou.jpg",initial:"佑",color:"#c9d2e2"}
   ];
+  const LINE_ASHIN_RELATIONSHIP_STORAGE_KEY="1128hbd_ashin_private_relationship_v1";
+  function loadLineAshinRelationshipStatus(){
+    try{
+      const value=localStorage.getItem(LINE_ASHIN_RELATIONSHIP_STORAGE_KEY);
+      return ["friends","ambiguous","dating"].includes(value)?value:"friends";
+    }catch(_){return "friends"}
+  }
+  function saveLineAshinRelationshipStatus(value){
+    if(!["friends","ambiguous","dating"].includes(value))return false;
+    try{localStorage.setItem(LINE_ASHIN_RELATIONSHIP_STORAGE_KEY,value);return true}
+    catch(error){showToast("阿信的關係進度暫時無法儲存，請確認瀏覽器儲存空間");return false}
+  }
+  let lineAshinRelationshipStatus=loadLineAshinRelationshipStatus();
   const LINE_GROUP_ID="mayday-group";
   const LINE_GROUP_STORAGE_KEY="1128hbd_line_group_v1";
   const LINE_GROUP_MEMBERS=[
@@ -8427,10 +8440,19 @@ function linePageHtml(){
       if(memoryCaptured)showToast("怪獸已把這件事記進共同記憶");
       linePendingMessage=null;
       if(activeApp==="line")renderLine();
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,gameShopPay:pending.commerce?.gameShop?.ask===true,characterId:lineActiveCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memories:lineActiveCharacterId==="monster"?lineMonsterMemoriesForPrompt():[],groupContext:buildLineGroupSharedContext(),historyRecallContext:historyRecallContext,voomContext:await lineVoomContextForPrompt(),storySettings:lineActiveCharacterId==="monster"?{...lineStorySettingsForApi(),outputMode:payload.requestSongRecommendation?"line":lineStorySettingsForApi().outputMode}:lineStorySettingsForApi(),proactiveVoiceEligible:lineActiveCharacterId==="monster"&&lineCanSendProactiveVoice(),requestSongRecommendation:lineActiveCharacterId==="monster"&&payload.requestSongRecommendation===true,hasPendingLineTransfer})});
+      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,gameShopPay:pending.commerce?.gameShop?.ask===true,characterId:lineActiveCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memories:lineActiveCharacterId==="monster"?lineMonsterMemoriesForPrompt():[],groupContext:buildLineGroupSharedContext(),historyRecallContext:historyRecallContext,voomContext:await lineVoomContextForPrompt(),storySettings:lineActiveCharacterId==="monster"?{...lineStorySettingsForApi(),outputMode:payload.requestSongRecommendation?"line":lineStorySettingsForApi().outputMode}:lineStorySettingsForApi(),ashinRelationshipStatus:lineActiveCharacterId==="ashin"?lineAshinRelationshipStatus:undefined,proactiveVoiceEligible:lineActiveCharacterId==="monster"&&lineCanSendProactiveVoice(),requestSongRecommendation:lineActiveCharacterId==="monster"&&payload.requestSongRecommendation===true,hasPendingLineTransfer})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("對方還沒有回覆，請再試一次");
+      if(lineActiveCharacterId==="ashin"&&["ambiguous","dating"].includes(data.ashinRelationshipStatus)){
+        const nextRelationship=data.ashinRelationshipStatus;
+        if(lineAshinRelationshipStatus!=="dating"&&(nextRelationship==="dating"||(nextRelationship==="ambiguous"&&lineAshinRelationshipStatus==="friends"))){
+          if(saveLineAshinRelationshipStatus(nextRelationship)){
+            lineAshinRelationshipStatus=nextRelationship;
+            if(nextRelationship==="dating")showToast("妳和阿信正式在一起了 ♡");
+          }
+        }
+      }
       if(pending.commerce?.gameShop?.ask){
         if(typeof data.gameShopApproved!=="boolean")throw new Error("代付結果尚未確認，請重試");
         if(data.gameShopApproved)gameShopPaid(pending.commerce.gameShop,pending.commerce.gameShop.recipient);
