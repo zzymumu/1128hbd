@@ -5948,7 +5948,7 @@ function lineParseTransferAmount(value){
       const full=heading+item.block;
       const available=limitChars-used;
       const take=Math.min(full.length,Math.max(160,Number(cap)||760),available);
-      if(take<140)return;
+      if(take<heading.length+20)return;
       chosen.push(full.slice(0,take));
       seen.add(key);
       roomCounts.set(item.roomId,count+1);
