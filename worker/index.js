@@ -5353,8 +5353,6 @@ export default {
       storyWritingPrompt,
       uploadedDocumentsPrompt,
       buildCharacterAgePrompt(body.storySettings),
-      voomPostDynamicPrompt,
-      dateSceneDynamicPrompt,
       ashinPrivateBubblePrompt,
       uploadedSimulatorPriorityPrompt,
       buildCharacterIdentityGuard(
@@ -5364,6 +5362,8 @@ export default {
       )
     ].filter(Boolean).join("\n\n");
     const cacheTurnContextPrompt = [
+      voomPostDynamicPrompt,
+      dateSceneDynamicPrompt,
       commerceContextPrompt ? COMMERCE_PERSONA_PRIORITY_PROMPT : "",
       dynamicSystemPrompt
     ].filter(Boolean).join("\n\n");
@@ -5518,8 +5518,8 @@ export default {
         let relationshipUpdates = readDateRelationshipUpdates(text, dateParticipantIds);
         if (!passage && text?.trim()) {
           const revision = [
-            { role: "system", content: finalSystemPrompt },
-            ...generationMessages,
+            { role: "system", content: requestSystemPrompt },
+            ...requestGenerationMessages,
             { role: "assistant", content: text.slice(0, 5000) },
             { role: "user", content: "重寫同一幕，保留人物、地點、前文連續性與妳剛才的行動。補足符合該角色人設的具體身體動作與可見神態，避開通用微笑、凝視、臉紅等套句；旁白不替妳反應，也不重播前文。" + dateFormat }
           ];
