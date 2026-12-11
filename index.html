@@ -6207,8 +6207,10 @@ function lineParseTransferAmount(value){
         changed=true;
       }
       if(changed)localStorage.setItem(groupKey,JSON.stringify(history.filter((message,index)=>!movedIndexes.has(index))));
-    }catch(error){console.warn("Could not migrate an older kicked-member reaction to private chat:",error)}
-    finally{
+    }catch(error){
+      changed=false;
+      console.warn("Could not migrate an older kicked-member reaction to private chat:",error);
+    }finally{
       roleKickMigrationPending.delete(groupKey);
       if(changed)roleRefresh(groupKey);
     }
