@@ -2302,6 +2302,210 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
 .date-go{box-shadow:0 4px 12px #8c285926}
 .date-page :is(textarea,input[name=custom]):focus-visible{outline:2px solid #98305e;outline-offset:2px}
 
+/* Date journal refinement: quiet, airy and editorial */
+.date-page{
+  --ink:#51474a;
+  --rust:#927780;
+  --paper:#fbf8f6;
+  padding:22px 19px 34px;
+  background:
+    radial-gradient(ellipse 78% 190px at 100% 0,rgba(232,213,216,.34),transparent 76%),
+    linear-gradient(180deg,#fcf8f7 0%,#fbf9f7 320px);
+  color:var(--ink);
+}
+#appWindow:has(.date-page) :is(.app-status-spacer,.app-nav,.app-content){background:#fbf8f7}
+#appWindow:has(.date-page) .app-nav{color:#55494d;border-color:#e9e0dd}
+#appWindow:has(.date-page) .nav-action{color:#8b7079;font-size:12px!important;font-weight:500}
+.date-page h3{
+  margin:0 0 20px;
+  color:#6b5960;
+  font:600 clamp(22px,5.6vw,27px)/1.42 "Songti TC","Noto Serif TC",serif;
+  letter-spacing:.045em;
+}
+.date-page fieldset{margin-bottom:20px}
+.date-page legend{margin-bottom:10px;color:#776a6d;font-size:13px;font-weight:600;letter-spacing:.045em}
+.date-toolbar{margin-bottom:22px;padding-bottom:13px;border-color:#e9dfdc}
+.date-toolbar-kicker,.date-archive-kicker{color:#9a858b;font-size:9px;letter-spacing:.22em}
+.date-toolbar-kicker::before,.date-archive-kicker::before{display:none}
+.date-history-open{min-height:32px!important;padding:4px 10px!important;border-color:#e8ddda!important;background:rgba(255,255,255,.55)!important;color:#806b72!important;font-size:11px!important;box-shadow:none}
+.date-history-count{background:#f0e7e7;color:#826c73}
+.date-people{gap:7px}
+.date-person span{
+  min-height:82px;
+  padding:8px 3px 7px;
+  border:1px solid #eee5e1;
+  border-radius:12px;
+  background:rgba(255,255,255,.55);
+  transition:background .16s,border-color .16s;
+}
+.date-person img{width:min(100%,43px);border:1px solid #fff}
+.date-person b{font-size:10.5px;line-height:1.4;color:#75666a}
+.date-person input:checked+span{background:#f3e9eb;border-color:#cbb4bb}
+.date-person input:checked+span img{outline:1px solid #b99aa4}
+.date-person input:checked+span b{color:#80636d}
+.date-person input:checked+span:after{right:5px;top:5px;width:15px;height:15px;background:#a98a94;font-size:9px}
+.date-selection-note{margin:-9px 0 19px;color:#8b7c80;font-size:11px}
+.date-tickets{gap:8px}
+.date-ticket span{
+  gap:5px;
+  min-height:66px;
+  box-sizing:border-box;
+  padding:10px 12px;
+  border:1px solid #ebe2de;
+  border-left:1px solid #ebe2de;
+  border-radius:12px;
+  background:rgba(255,255,255,.62);
+}
+.date-ticket:nth-child(4n+2) span,.date-ticket:nth-child(4n+3) span{background:#f8f1ef}
+.date-ticket small{color:#9a858b;font-size:9px;letter-spacing:.07em}
+.date-ticket b{color:#5d5054;font:600 15px/1.4 "Songti TC","Noto Serif TC",serif}
+.date-ticket input:checked+span{
+  border-color:#cbb3bb;
+  background:#f1e7e9;
+  color:#5d5054;
+  box-shadow:inset 0 0 0 1px rgba(203,179,187,.28);
+}
+.date-ticket input:checked+span small{color:#8d737c}
+.date-ticket input:checked+span b{color:#5d5054}
+.date-mode span{
+  min-height:74px;
+  padding:11px;
+  gap:6px;
+  border-color:#ebe2de;
+  border-radius:12px;
+  background:rgba(255,255,255,.62);
+}
+.date-mode b{color:#65565b;font-size:12.5px;font-weight:600}
+.date-mode small{color:#8a7b7f;font-size:10px;line-height:1.65}
+.date-mode input:checked+span{
+  border-color:#cbb3bb;
+  background:#f3e9eb;
+  box-shadow:inset 0 0 0 1px rgba(203,179,187,.22);
+}
+.date-page textarea,.date-page input[name=custom]{
+  margin-top:9px;
+  padding:11px 12px;
+  border:1px solid #e7ddda;
+  border-radius:12px;
+  background:rgba(255,255,255,.72);
+  color:#51474a;
+  font-size:14px;
+  line-height:1.65;
+}
+.date-page textarea{min-height:92px}
+.date-page textarea::placeholder,.date-page input[name=custom]::placeholder{color:#b1a4a5}
+.date-page button{
+  min-height:41px;
+  padding:9px 18px;
+  border-radius:12px;
+  background:#927780;
+  color:#fff;
+  font-size:13px;
+  font-weight:500;
+  letter-spacing:.035em;
+}
+.date-page .date-go{
+  margin-top:2px;
+  border:1px solid #927780;
+  border-radius:13px;
+  background:#927780;
+  box-shadow:0 3px 10px rgba(92,66,75,.08);
+}
+.date-page header{
+  margin:0 0 14px;
+  padding:10px 0 15px;
+  border:0;
+  border-bottom:1px solid #e9dfdc;
+  border-radius:0;
+  background:transparent;
+}
+.date-page header small{color:#8a777c}
+.date-page header img{width:25px;height:25px}
+.date-page header h3{margin:9px 0 0}
+.date-cast{gap:7px;margin-bottom:10px}
+.date-cast-item{
+  gap:5px;
+  padding:4px 8px 4px 4px;
+  border-color:#ebe1de;
+  background:rgba(255,255,255,.62);
+  color:#7c6970;
+  font-size:10.5px;
+}
+.date-cast-item img{width:22px;height:22px}
+.date-mode-tag{margin-bottom:7px;padding:4px 9px;background:#f0e7e9;color:#846b74;font-size:10px}
+.date-mode-tag.outing{background:#f1ece7;color:#83766f}
+.date-prose,.date-player{
+  overflow-wrap:anywhere;
+  margin:1.05em 0;
+  color:#51484b;
+  font:14px/1.9 "Songti TC","Noto Serif TC",serif;
+}
+.date-prose p{margin:.68em 0;white-space:pre-wrap}
+.date-prose .date-speech{color:#876d77}
+.date-player{
+  padding:8px 12px;
+  border-left:2px solid #c7aeb6;
+  border-radius:0 10px 10px 0;
+  background:#f4edef;
+  color:#806772;
+}
+#dateTurn{padding-top:14px;border-top:1px solid #e9dfdc}
+#dateTurn button{margin-top:9px}
+#dateTurn [role=status]{color:#8d7b80;font-size:12px}
+.date-archive-heading h3{margin:0 0 6px}
+.date-archive-intro{color:#8a777c;font-size:11px;line-height:1.8}
+.date-history-list{gap:9px;margin-top:19px}
+.date-history-card{
+  gap:11px;
+  padding:12px;
+  border-color:#ebe1de;
+  border-radius:13px;
+  background:rgba(255,255,255,.68);
+  box-shadow:none;
+}
+.date-history-mark{
+  flex-basis:36px;
+  width:36px;
+  height:42px;
+  border-radius:10px;
+  background:#f1e8e9;
+  color:#967a83;
+  font-size:20px;
+}
+.date-history-copy small{color:#9a858b;font-size:9px}
+.date-history-copy strong{color:#5d5054;font-size:14px}
+.date-history-copy p{color:#837579;font-size:10.5px;line-height:1.65}
+.date-history-card button{
+  min-height:30px!important;
+  padding:5px 9px!important;
+  border-color:#e6dad8!important;
+  background:transparent!important;
+  color:#826d74!important;
+  font-size:10px!important;
+}
+.date-history-empty{
+  padding:32px 16px;
+  border-color:#e6dad8;
+  border-radius:13px;
+  background:rgba(255,255,255,.45);
+  color:#8a777c;
+  font-size:11px;
+}
+.date-replay-head{padding:13px 0 12px;margin-bottom:13px;border-color:#e9dfdc}
+.date-replay-meta{color:#948287;font-size:10px}
+.date-page .date-replay-back{
+  margin-top:12px;
+  border:1px solid #e4d7d7!important;
+  background:#f1e8e9!important;
+  color:#76636a!important;
+}
+@media(max-width:380px){
+  .date-page{padding:18px 15px 30px}
+  .date-person span{min-height:78px;padding-inline:2px}
+  .date-ticket span{padding:9px 10px}
+  .date-prose,.date-player{font-size:13.5px}
+}
+
 
 .role-photo-tool{position:relative;display:grid;place-items:center;overflow:hidden;flex:none;padding:6px;color:#28734d;cursor:pointer}.role-photo-tool input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0}.role-message-photo{display:block;width:min(48vw,230px);max-width:100%;height:auto;border-radius:10px}
 .role-join-notice{align-self:center;width:fit-content;max-width:90%;margin:8px auto;padding:4px 12px;border-radius:16px;background:#ecf0f2;color:#4c5860;font-size:12px;text-align:center}
