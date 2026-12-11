@@ -1233,12 +1233,28 @@ async function requestPlayerCompletion(apiConfig, model, messages, options = {})
     "Authorization": "Bearer " + apiConfig.apiKey,
     "Content-Type": "application/json"
   };
-  return fetch(apiConfig.endpoint, {
+  const init = {
     method: "POST",
     headers,
-    body: JSON.stringify(payload),
-    signal: options.signal
-  });
+    body: JSON.stringify(payload)
+  };
+  let response = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    response = await fetch(apiConfig.endpoint, { ...init, signal: options.signal });
+    if (attempt === 1 || ![500, 502, 503, 504].includes(response.status)) return response;
+    const retryAfterValue = response.headers.get("Retry-After") || "";
+    const retryAfterSeconds = Number(retryAfterValue);
+    const retryAfterDate = Date.parse(retryAfterValue);
+    const delayMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+      ? Math.min(3000, Math.max(500, Math.ceil(retryAfterSeconds * 1000)))
+      : Number.isFinite(retryAfterDate)
+        ? Math.min(3000, Math.max(500, retryAfterDate - Date.now()))
+        : 900;
+    try { if (response.body) await response.body.cancel(); } catch (_) {}
+    console.warn("Player AI provider temporarily unavailable (HTTP " + response.status + "); retrying once after", delayMs, "ms");
+    await new Promise(resolve => setTimeout(resolve, delayMs));
+  }
+  return response;
 }
 
 function buildStorySettingsPrompt(settings, voiceReplyMode) {
@@ -4600,7 +4616,12 @@ async function roleFriendReplies(body,apiConfig){
   const model=image?(apiConfig.visionModel||apiConfig.model):apiConfig.model;
   const messages=[{role:"system",content:system},{role:"user",content}];
   const upstream=await requestPlayerCompletion(apiConfig,model,messages,{maxTokens:1800,signal:AbortSignal.timeout(60000)});
-  if(!upstream.ok)throw Error("角色回覆失敗（HTTP "+upstream.status+"）");
+  if(!upstream.ok){
+    const status=upstream.status;
+    throw Error([429,500,502,503,504].includes(status)
+      ?"角色服務暫時無法回覆（HTTP "+status+"），原訊息已保留，請稍後重試"
+      :"角色回覆失敗（HTTP "+status+"）");
+  }
   const result=await upstream.json(), raw=gameCatalogExtractText(result.choices?.[0]?.message?.content);
   const start=raw.indexOf("{"), end=raw.lastIndexOf("}");
   let data;
