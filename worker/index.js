@@ -5331,28 +5331,29 @@ export default {
       )
     ].filter(Boolean).join("\n\n");
 
-    if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > MAX_CHAT_HISTORY_MESSAGES) {
-      return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
+    const rawMessages = Array.isArray(body.messages)
+      ? body.messages.slice(-MAX_CHAT_HISTORY_MESSAGES)
+      : [];
+    if (!rawMessages.length) {
+      return reply({ error: "沒有收到可用的聊天訊息，請重新傳送。" }, 400, origin);
     }
 
     const messages = [];
     let imageCount = 0;
-    let expectedRole = "user";
     let totalChars = 0;
 
-    for (const item of body.messages) {
-      if (!item || item.role !== expectedRole) {
-        return reply({ error: "聊天記錄順序不正確，請重新開啟聊天。" }, 400, origin);
-      }
+    for (const item of rawMessages) {
+      if (!item || !["user", "assistant"].includes(item.role)) continue;
 
       let content;
       if (typeof item.content === "string") {
         content = item.content.trim();
-        if (!content || content.length > 8000) {
+        if (!content) continue;
+        if (content.length > 8000) {
           return reply({ error: "單則訊息請控制在 8000 字以內。" }, 400, origin);
         }
         totalChars += content.length;
-      } else if (Array.isArray(item.content) && item.role === "user" && item.content.length >= 2 && item.content.length <= 3) {
+      } else if (Array.isArray(item.content)) {
         const safeParts = [];
         let hasText = false;
         let hasImage = false;
@@ -5360,8 +5361,9 @@ export default {
         for (const part of item.content) {
           if (part && part.type === "text" && typeof part.text === "string") {
             const text = part.text.trim();
-            if (!text || text.length > 8000) {
-              return reply({ error: "圖片訊息文字請控制在 8000 字以內。" }, 400, origin);
+            if (!text) continue;
+            if (text.length > 8000) {
+              return reply({ error: "訊息文字請控制在 8000 字以內。" }, 400, origin);
             }
             totalChars += text.length;
             safeParts.push({ type: "text", text });
@@ -5369,7 +5371,7 @@ export default {
           } else if (part && part.type === "image_url" && part.image_url && typeof part.image_url.url === "string") {
             const imageUrl = part.image_url.url;
             const validDataUrl = /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(imageUrl);
-            if (hasImage || !validDataUrl || imageUrl.length > 1800000) {
+            if (item.role !== "user" || !validDataUrl || imageUrl.length > 1800000 || imageCount >= MAX_IMAGES_PER_CONTEXT) {
               return reply({ error: "圖片格式不支援，或圖片檔案太大。" }, 400, origin);
             }
             safeParts.push({ type: "image_url", image_url: { url: imageUrl, detail: "low" } });
@@ -5380,26 +5382,24 @@ export default {
           }
         }
 
-        if (!hasText || !hasImage) {
+        if (!safeParts.length) continue;
+        if (hasImage && !hasText) {
           return reply({ error: "圖片訊息需要包含文字和圖片。" }, 400, origin);
         }
-        content = safeParts;
+        content = hasImage ? safeParts : safeParts.map(part => part.text).join("\\n");
       } else {
-        return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
+        return reply({ error: "訊息內容格式不正確，請重新傳送。" }, 400, origin);
       }
 
       if (totalChars > MAX_CHAT_HISTORY_CHARS) {
         return reply({ error: "這段聊天記錄太長了。" }, 400, origin);
       }
       messages.push({ role: item.role, content });
-      expectedRole = expectedRole === "user" ? "assistant" : "user";
     }
 
-    if (messages[messages.length - 1].role !== "user") {
-      return reply({ error: "請先傳送一則訊息。" }, 400, origin);
-    }
-    if (imageCount > MAX_IMAGES_PER_CONTEXT) {
-      return reply({ error: "這次聊天的圖片數量已達上限。" }, 400, origin);
+    if (messages.length && messages[0].role !== "user") messages.shift();
+    if (!messages.length || messages[messages.length - 1].role !== "user") {
+      return reply({ error: "沒有收到有效的新訊息，請再傳一次。" }, 400, origin);
     }
 
     const hasImages = imageCount > 0;
