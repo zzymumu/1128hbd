@@ -1240,16 +1240,26 @@ async function requestPlayerCompletion(apiConfig, model, messages, options = {})
   };
   let response = null;
   for (let attempt = 0; attempt < 2; attempt++) {
-    response = await fetch(apiConfig.endpoint, { ...init, signal: options.signal });
-    if (attempt === 1 || ![500, 502, 503, 504].includes(response.status)) return response;
+    try {
+      response = await fetch(apiConfig.endpoint, { ...init, signal: options.signal });
+    } catch (error) {
+      if (attempt === 1 || options.signal?.aborted || error?.name === "AbortError") throw error;
+      const delayMs = 700;
+      console.warn("Player AI provider network request failed; retrying once after", delayMs, "ms", error?.name || "UnknownError");
+      await new Promise(resolve => setTimeout(resolve, delayMs));
+      continue;
+    }
+    const transientStatus = [408, 425, 429, 500, 502, 503, 504].includes(response.status);
+    if (attempt === 1 || !transientStatus) return response;
     const retryAfterValue = response.headers.get("Retry-After") || "";
     const retryAfterSeconds = Number(retryAfterValue);
     const retryAfterDate = Date.parse(retryAfterValue);
+    const fallbackDelay = response.status === 429 ? 1000 : 900;
     const delayMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
       ? Math.min(3000, Math.max(500, Math.ceil(retryAfterSeconds * 1000)))
       : Number.isFinite(retryAfterDate)
         ? Math.min(3000, Math.max(500, retryAfterDate - Date.now()))
-        : 900;
+        : fallbackDelay;
     try { if (response.body) await response.body.cancel(); } catch (_) {}
     console.warn("Player AI provider temporarily unavailable (HTTP " + response.status + "); retrying once after", delayMs, "ms");
     await new Promise(resolve => setTimeout(resolve, delayMs));
@@ -5662,6 +5672,19 @@ export default {
       }, 200, origin);
     } catch (error) {
       const timedOut = error && error.name === "AbortError";
+      const errorName = error && error.name ? String(error.name) : "UNKNOWN";
+      const errorMessage = String(error && error.message ? error.message : error || "unknown error")
+        .replace(/Bearer\s+[^\s]+/gi, "Bearer [hidden]")
+        .slice(0, 180);
+      console.error("1128 AI request failed", {
+        provider: apiConfig.provider,
+        model: selectedModel,
+        characterId: characterId,
+        groupMode: groupMode,
+        channelMode: body.channelMode || "line",
+        errorName: errorName,
+        message: errorMessage
+      });
       return reply({
         error: groupMode ? (timedOut ? "大家這次聊得有點久，妳可以再傳一次，不用一直等。" : "群組連線暫時不太穩定，請稍後再試。") : timedOut ? "怪獸這次想得有點久，妳可以再傳一次，不用一直等。" : "連線暫時不太穩定，請稍後再試。"
       }, timedOut ? 504 : 502, origin);
