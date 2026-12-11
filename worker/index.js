@@ -2582,7 +2582,14 @@ function dateManuscriptMessages(history) {
   return [{role:"user",content:context + "〔妳這一刻的輸入〕\n" + entry}];
 }
 
-function readDatePassage(raw, allowedSpeakerIds = []) {
+function maskDateNarrationPlayerName(text, playerName) {
+  const name = typeof playerName === "string" ? playerName.trim() : "";
+  if (!name || name === "妳" || name.length < 2) return String(text || "");
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\function readDatePassage(raw, allowedSpeakerIds = []) {");
+  return String(text || "").replace(new RegExp(escaped, "gi"), "妳");
+}
+
+function readDatePassage(raw, allowedSpeakerIds = [], playerName = "") {
   const source = String(raw || "").trim().replace(/^```(?:json)?\s*|\s*```$/gi, "");
   let scene;
   try {
@@ -2610,7 +2617,8 @@ function readDatePassage(raw, allowedSpeakerIds = []) {
       narration.push(text);
       proseLength += text.length;
       proseCount++;
-      lines.push(text);
+      // 只清理旁白中的玩家姓名；角色 dialogue 段落保留自然稱呼。
+      lines.push(maskDateNarrationPlayerName(text, playerName));
     } else if (part.kind === "dialogue") {
       const speakerId = typeof part.speaker === "string" ? part.speaker.trim() : "";
       let speakerPrefix = "";
@@ -5322,6 +5330,7 @@ export default {
     const datePrompt = body.channelMode === "date" && storyMode ? [
       "【當面約會・互動小說】目的地：" + String(body.datePlace || "").slice(0,80),
       "本輪同行角色：" + dateRoster + "。生效設定中的正式姓名以文件為準；角色路由 ID 只用於區分說話者，relationshipUpdates.characters 的 characterId 必須使用同行名單中的 ID。旁白以角色在生效設定中的姓名或自然省略主詞，不用角色第一人稱「我」敘事；提到玩家時用「妳」。玩家輸入的「我」代表妳，角色台詞裡的「我」才是角色本人。由妳決定妳接下來說什麼、做什麼。",
+      "【玩家稱呼鎖定｜旁白最高優先規則】所有 narration 段落（包含場景、動作、表情、心理以外的可見反應與敘述）提到玩家時，只能使用第二人稱「妳」，不可出現玩家設定姓名、全名、暱稱、角色扮演名字，也不可改用「她／女孩／女生／那個人」代稱。即使玩家姓名出現在設定、記憶或前文，也不可放進旁白。只有 dialogue 段落中，角色實際開口時，才可以依關係自然喊玩家名字或暱稱；不得把台詞稱呼帶進旁白。玩家輸入的第一人稱「我」在旁白中一律轉為「妳」，不得替玩家補寫台詞或動作。",
       dateParticipantIds.length > 1 ? "【多人約會路由優先】本輪不是單人私聊；不要只扮演第一位同行者。單一角色的基礎人設提示只用來保留該角色個性，不限制其他已選同行者出場。所有同行者都必須依各自人設自然參與。" : "",
       dateCharacterBehaviorPrompt,
       dateParticipantContextPrompt,
@@ -5525,7 +5534,7 @@ export default {
         return reply({ error: "這則訊息沒有成功送達，再試一次好不好？" }, 502, origin);
       }
       if (datePrompt) {
-        let passage = readDatePassage(text, dateParticipantIds);
+        let passage = readDatePassage(text, dateParticipantIds, storySettings.playerName);
         let relationshipUpdates = readDateRelationshipUpdates(text, dateParticipantIds);
         if (!passage && text?.trim()) {
           const revision = [
@@ -5538,7 +5547,7 @@ export default {
           if (revised.ok) {
             const value = (await revised.json()).choices?.[0]?.message?.content;
             const revisedText = Array.isArray(value) ? value.map(part=>part.text || "").join("") : value;
-            passage = readDatePassage(revisedText, dateParticipantIds);
+            passage = readDatePassage(revisedText, dateParticipantIds, storySettings.playerName);
             relationshipUpdates = readDateRelationshipUpdates(revisedText, dateParticipantIds);
           }
         }
