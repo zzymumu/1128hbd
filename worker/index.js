@@ -5386,7 +5386,7 @@ export default {
         if (hasImage && !hasText) {
           return reply({ error: "圖片訊息需要包含文字和圖片。" }, 400, origin);
         }
-        content = hasImage ? safeParts : safeParts.map(part => part.text).join("\\n");
+        content = hasImage ? safeParts : safeParts.map(part => part.text).join("\n");
       } else {
         return reply({ error: "訊息內容格式不正確，請重新傳送。" }, 400, origin);
       }
