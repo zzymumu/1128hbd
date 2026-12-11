@@ -2791,6 +2791,7 @@ function makeVoicePrompt(eligible, explicitlyRequested) {
       "- 玩家只說一句簡短的話，就自然簡短地回；不要為了語音效果擅自擴寫、補充長篇安慰、增加告白或額外情話，也不要把普通日常對話改成戀愛台詞。",
       "- 不要刻意添加「哈哈」「嗯哼」、語氣詞、感嘆號、拖長音或停頓提示來表演情緒；只有角色在這個情境下真的會這樣說，才自然使用。",
       "- 語音必須直接朗讀本輪已生成的 LINE 回覆，不另外創作一份語音台詞；語音內容與畫面上的文字保持一致，不增加、不刪減、不改寫。",
+      "- 語音訊息正文直接寫要說的話，不要加「（語音）」「(語音)」「語音：」等標籤；系統會自行顯示語音播放卡片。",
       "- 用自然口語、短句和合適標點呈現說話節奏；不要在文字裡加入括號動作、表情提示、舞台指示或「微笑著說」等不會真的念出來的說明。",
       "- 保留溫尚翊原本直率、嘴硬、愛吐槽又會照顧人的個性，不要為了溫柔而變成另一個人。"
     );
@@ -5635,8 +5636,10 @@ export default {
         finalText = characterId === "masa" ? "蛤，妳真的很會欸。" : "妳真的很會欸。";
       }
 
-      const traditionalReply = convertToTraditionalTaiwan(finalText);
       const shouldSendVoice = voiceReplyMode || explicitVoiceRequest || (proactiveVoiceEligible && proactiveVoiceRequested);
+      const stripVoiceTranscriptLabel = value => String(value || "").replace(/^\s*[（(]\s*(?:語音|语音)\s*[）)]\s*[:：]?\s*/u, "").trim();
+      let traditionalReply = convertToTraditionalTaiwan(finalText);
+      if (shouldSendVoice) traditionalReply = stripVoiceTranscriptLabel(traditionalReply);
       const voiceMessages = [];
       let voiceError = "";
       if (shouldSendVoice) {
