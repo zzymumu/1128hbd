@@ -5301,7 +5301,7 @@ function lineParseTransferAmount(value){
     const valid=(Array.isArray(sourceMessages)?sourceMessages:[]).filter(message=>
       message&&["user","assistant"].includes(message.role)&&message.deliveryStatus!=="failed"&&message.deliveryStatus!=="pending"&&message.deliveryStatus!=="sending"&&message.type!=="call"&&message.type!=="transfer"&&!isLineVoiceScaffoldMessage(message)&&!isLineInternalScaffoldMessage(message)
     );
-    const recallWindow=Number.isFinite(Number(recentWindow))?Math.max(0,Math.min(600,Math.floor(Number(recentWindow)))):600;
+    const recallWindow=Number.isFinite(Number(recentWindow))?Math.max(0,Math.min(1500,Math.floor(Number(recentWindow)))):600;
     const older=valid.slice(0,Math.max(0,valid.length-recallWindow));
     if(!older.length)return "";
     const messageText=message=>{
@@ -8959,7 +8959,7 @@ function linePageHtml(){
     if(activeApp==="line"&&lineView==="group-chat")renderLine();
     try{
       if(type==="text"||type==="commerce")advanceLineStoryYear(content);
-      const previous=lineGroupMessages.slice(0,-1).filter(message=>message.deliveryStatus!=="failed").slice(-600)
+      const previous=lineGroupMessages.slice(0,-1).filter(message=>message.deliveryStatus!=="failed").slice(-1500)
         .map(message=>(message.role==="user"?"妳":lineGroupMemberName(message.speakerId))+"："+lineGroupPromptMessageText(message).replace(/\s+/g," ").slice(0,240))
         .join("\n");
       const messagePrompt=type==="commerce"
@@ -8972,7 +8972,7 @@ function linePageHtml(){
       const mentionedMembers=LINE_GROUP_MEMBERS.filter(member=>[member.nickname,lineGroupMemberDisplayName(member.id)].some(name=>messagePrompt.includes("@"+name)));
       const mentionInstruction=mentionedMembers.length?"【玩家本輪艾特】玩家明確點名："+mentionedMembers.map(member=>member.nickname).join("、")+"。請讓至少一位被點名的成員優先回應；其他人可以自然插話，但不要忽略艾特。不要把 @ 符號照抄到回覆中。\n":"";
       const fixed="【群組】五月天（怪獸、阿信、瑪莎、石頭、冠佑）\n"+mentionInstruction+"【玩家最新訊息】\n"+messagePrompt+"\n\n請接續群聊自然回應。";
-      const historyLimit=Math.max(0,24000-fixed.length);
+      const historyLimit=Math.max(0,90000-fixed.length);
       const historySnippet=historyLimit>0?previous.slice(-historyLimit):"";
       const prompt=(historySnippet?"【近期群聊紀錄】\n"+historySnippet+"\n\n":"")+fixed;
       let apiContent=prompt;
@@ -8983,7 +8983,7 @@ function linePageHtml(){
       }
       const groupApiMessages=[{role:"user",content:apiContent}];
       const requestContext=await lineApiRequestContext();
-      const historyRecallContext=[buildLineHistoryRecallContext(lineGroupMessages,content,"五月天群聊","五月天團員"),buildLineCrossSurfaceMemoryContext("group",true,content)].filter(Boolean).join("\n\n").slice(-12000);
+      const historyRecallContext=[buildLineHistoryRecallContext(lineGroupMessages,content,"五月天群聊","五月天團員",1500),buildLineCrossSurfaceMemoryContext("group",true,content)].filter(Boolean).join("\n\n").slice(-12000);
       const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,characterId:"group",messages:groupApiMessages,currentTime:getLineDeviceDateTime(),memories:[],storySettings:lineStorySettingsForApi(),historyRecallContext:historyRecallContext,voomContext:await lineVoomContextForPrompt(),proactiveVoiceEligible:false})});
       let data={};try{data=await response.json()}catch(_){}
       if(!response.ok)throw new Error(data.error||"群組訊息暫時沒有送達，等一下再試試看喔");
