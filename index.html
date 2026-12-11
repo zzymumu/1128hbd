@@ -5325,6 +5325,7 @@ function lineParseTransferAmount(value){
       const content=messageText(message);
       if(!content)return;
       for(const rule of archiveRules){
+        if(rule.category.startsWith("玩家")&&message.role!=="user")continue;
         if(!rule.pattern.test(content))continue;
         const key=rule.category+"|"+content.toLocaleLowerCase().replace(/[\s，。！？!?、,.]/g,"").slice(0,100);
         if(archiveSeen.has(key))continue;
@@ -8750,7 +8751,7 @@ function linePageHtml(){
       }
       const requestContext=await lineApiRequestContext();
       const historyRecallContext=[
-        buildLineHistoryRecallContext(chatRef.messages,pending.content,"一對一私訊",lineDisplayNameFor(sendCharacterId),120),
+        buildLineHistoryRecallContext(chatRef.messages,pending.content,"一對一私訊",lineDisplayNameFor(sendCharacterId),600),
         buildLineHistoryRecallContext(lineGroupMessages,pending.content,"五月天群聊","五月天團員"),
         buildLineCrossSurfaceMemoryContext(sendCharacterId,false,pending.content)
       ].filter(Boolean).join("\n\n").slice(-12000);
