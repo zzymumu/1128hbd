@@ -5274,8 +5274,8 @@ function lineParseTransferAmount(value){
   function buildLineApiHistory(sourceMessages,maxMessages,maxChars){
     const grouped=[];
     const historyMessages=Array.isArray(sourceMessages)?sourceMessages:lineState.messages;
-    const messageLimit=Number.isFinite(Number(maxMessages))?Math.max(2,Math.min(120,Math.floor(Number(maxMessages)))):60;
-    const charLimit=Number.isFinite(Number(maxChars))?Math.max(1000,Math.min(28000,Math.floor(Number(maxChars)))):14000;
+    const messageLimit=Number.isFinite(Number(maxMessages))?Math.max(2,Math.min(600,Math.floor(Number(maxMessages)))):600;
+    const charLimit=Number.isFinite(Number(maxChars))?Math.max(1000,Math.min(90000,Math.floor(Number(maxChars)))):90000;
     historyMessages.filter(message=>message&&typeof message==="object"&&["user","assistant"].includes(message.role)&&message.type!=="call"&&message.type!=="transfer"&&!["failed","pending","sending"].includes(message.deliveryStatus)&&!isLineVoiceScaffoldMessage(message)&&!isLineInternalScaffoldMessage(message)).forEach(message=>{
       const content=lineApiContent(message);
       if(!content||(typeof content==="string"&&!content.trim()))return;
@@ -5301,7 +5301,7 @@ function lineParseTransferAmount(value){
     const valid=(Array.isArray(sourceMessages)?sourceMessages:[]).filter(message=>
       message&&["user","assistant"].includes(message.role)&&message.deliveryStatus!=="failed"&&message.deliveryStatus!=="pending"&&message.deliveryStatus!=="sending"&&message.type!=="call"&&message.type!=="transfer"&&!isLineVoiceScaffoldMessage(message)&&!isLineInternalScaffoldMessage(message)
     );
-    const recallWindow=Number.isFinite(Number(recentWindow))?Math.max(0,Math.min(120,Math.floor(Number(recentWindow)))):60;
+    const recallWindow=Number.isFinite(Number(recentWindow))?Math.max(0,Math.min(600,Math.floor(Number(recentWindow)))):600;
     const older=valid.slice(0,Math.max(0,valid.length-recallWindow));
     if(!older.length)return "";
     const messageText=message=>{
@@ -5311,6 +5311,36 @@ function lineParseTransferAmount(value){
       else if(message.type==="music")value=value||("分享歌曲："+String(message.title||"")+(message.artist?" — "+message.artist:""));
       return value.replace(/\s+/g," ").slice(0,420);
     };
+    const speakerFor=message=>message.role==="user"?"妳":(message.speakerId&&typeof lineGroupMemberDisplayName==="function"?lineGroupMemberDisplayName(message.speakerId):(fallbackSpeaker||"角色"));
+    const stampFor=message=>Number(message.time)>0?new Date(Number(message.time)).toLocaleString("zh-TW",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}):"";
+    const archiveRules=[
+      {category:"玩家偏好與界線",pattern:/(我喜歡|我不喜歡|我討厭|我偏好|我習慣|我不吃|我不喝|不要忘記|請記住|記住我|我希望|以後都|每次都|不要再)/},
+      {category:"玩家個人資訊",pattern:/(我叫|我的生日|生日是|我的名字|我住在|我就讀|我在.{0,8}(工作|讀書|上課))/},
+      {category:"承諾與安排",pattern:/(答應|約好|說好了|承諾|下次.{0,8}(一起|陪|帶|去)|記得.{0,8}(幫|陪|帶|去)|紀念日|旅行|見面)/},
+      {category:"重要共同事件",pattern:/(第一次|那天|那次|演唱會|旅行|搬家|吵架|道歉|和好|復合|生日|紀念日)/}
+    ];
+    const archiveCandidates=[];
+    const archiveSeen=new Set();
+    older.forEach((message,index)=>{
+      const content=messageText(message);
+      if(!content)return;
+      for(const rule of archiveRules){
+        if(!rule.pattern.test(content))continue;
+        const key=rule.category+"|"+content.toLocaleLowerCase().replace(/[\s，。！？!?、,.]/g,"").slice(0,100);
+        if(archiveSeen.has(key))continue;
+        archiveSeen.add(key);
+        archiveCandidates.push({index,message,content,category:rule.category});
+      }
+    });
+    const categoryOrder=["玩家偏好與界線","玩家個人資訊","承諾與安排","重要共同事件"];
+    const archiveSelected=[];
+    for(const category of categoryOrder){
+      archiveSelected.push(...archiveCandidates.filter(item=>item.category===category).slice(-4));
+    }
+    const archiveLines=archiveSelected.sort((a,b)=>a.index-b.index).slice(-16).map(item=>{
+      const stamp=stampFor(item.message);
+      return (stamp?"["+stamp+"] ":"")+speakerFor(item.message)+"｜"+item.category+"："+item.content.slice(0,280);
+    });
     const recentQuery=valid.slice(-20).filter(message=>message.role==="user").slice(-5).map(messageText).filter(Boolean).join(" ");
     const queryText=(String(query||"")+" "+recentQuery).toLocaleLowerCase();
     const stop=new Set("我們 你們 妳們 他們 這個 那個 可以 是不是 怎麼 為什麼 現在 今天 剛剛 真的 因為 所以 就是 如果 還是 沒有 有點 什麼 哪裡 哪個 哈哈 好像 這樣 那樣 對不 可以 想要 覺得 知道 一下 一些 事情 時候 然後 可能 應該 自己 對方 角色 故事 關係 訊息 聊天 回覆".split(/\s+/));
@@ -5342,22 +5372,23 @@ function lineParseTransferAmount(value){
       top=older.map((message,index)=>({message,index,content:messageText(message),score:1}))
         .filter(row=>row.content).slice(-3).reverse();
     }
-    if(!top.length)return "";
     const selected=new Set();
     for(const row of top)for(let i=Math.max(0,row.index-1);i<=Math.min(older.length-1,row.index+1);i++)selected.add(i);
-    const lines=[];
+    const recallLines=[];
     let used=0;
     for(const index of Array.from(selected).sort((a,b)=>a-b)){
       const message=older[index];
       const content=messageText(message);
       if(!content)continue;
-      const speaker=message.role==="user"?"妳":(message.speakerId&&typeof lineGroupMemberDisplayName==="function"?lineGroupMemberDisplayName(message.speakerId):(fallbackSpeaker||"角色"));
-      const stamp=Number(message.time)>0?new Date(Number(message.time)).toLocaleString("zh-TW",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}):"";
-      const line=(stamp?"["+stamp+"] ":"")+speaker+"："+content;
+      const stamp=stampFor(message);
+      const line=(stamp?"["+stamp+"] ":"")+speakerFor(message)+"："+content;
       if(used+line.length>4200)continue;
-      lines.push(line);used+=line.length+1;
+      recallLines.push(line);used+=line.length+1;
     }
-    return lines.length?"【"+String(scopeLabel||"歷史對話")+"｜回溯到的舊訊息】\n"+lines.join("\n"):"";
+    const sections=[];
+    if(archiveLines.length)sections.push("【長期記憶摘要｜從 300 輪以前的原始對話自動整理】\n以下是舊對話中明確提過的偏好、個人資訊、承諾與共同事件；只作為回憶線索，若內容有變化，以較新的明確訊息為準。\n"+archiveLines.join("\n"));
+    if(recallLines.length)sections.push("【舊訊息檢索｜依目前話題從更早對話找回】\n"+recallLines.join("\n"));
+    return sections.join("\n\n").slice(-9000);
   }
   function lineEscape(value){
     return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -8709,7 +8740,7 @@ function linePageHtml(){
       linePendingMessage=pending;lineStickerPanelOpen=false;linePhotoPickerOpen=false;lineForceScrollBottom=true;shouldRenderOnFinish=true;
       if(activeApp==="line")renderLine();
 
-      const messages=buildLineApiHistory(chatRef.messages,120,28000);
+      const messages=buildLineApiHistory(chatRef.messages,600,90000);
       const currentContent=lineApiContent(pending);
       if(messages.length&&messages[messages.length-1].role==="user"){
         const last=messages[messages.length-1];
@@ -8722,7 +8753,7 @@ function linePageHtml(){
         buildLineHistoryRecallContext(chatRef.messages,pending.content,"一對一私訊",lineDisplayNameFor(sendCharacterId),120),
         buildLineHistoryRecallContext(lineGroupMessages,pending.content,"五月天群聊","五月天團員"),
         buildLineCrossSurfaceMemoryContext(sendCharacterId,false,pending.content)
-      ].filter(Boolean).join("\n\n").slice(-7000);
+      ].filter(Boolean).join("\n\n").slice(-12000);
       const hasPendingLineTransfer=sendCharacterId==="monster"&&chatRef.messages.some(item=>item&&item.type==="transfer"&&item.transfer&&String(item.transfer.status||"pending")==="pending");
 
       chatRef.messages.push(pending);pendingInHistory=true;
@@ -8927,7 +8958,7 @@ function linePageHtml(){
     if(activeApp==="line"&&lineView==="group-chat")renderLine();
     try{
       if(type==="text"||type==="commerce")advanceLineStoryYear(content);
-      const previous=lineGroupMessages.slice(0,-1).filter(message=>message.deliveryStatus!=="failed").slice(-60)
+      const previous=lineGroupMessages.slice(0,-1).filter(message=>message.deliveryStatus!=="failed").slice(-600)
         .map(message=>(message.role==="user"?"妳":lineGroupMemberName(message.speakerId))+"："+lineGroupPromptMessageText(message).replace(/\s+/g," ").slice(0,240))
         .join("\n");
       const messagePrompt=type==="commerce"
@@ -8940,7 +8971,7 @@ function linePageHtml(){
       const mentionedMembers=LINE_GROUP_MEMBERS.filter(member=>[member.nickname,lineGroupMemberDisplayName(member.id)].some(name=>messagePrompt.includes("@"+name)));
       const mentionInstruction=mentionedMembers.length?"【玩家本輪艾特】玩家明確點名："+mentionedMembers.map(member=>member.nickname).join("、")+"。請讓至少一位被點名的成員優先回應；其他人可以自然插話，但不要忽略艾特。不要把 @ 符號照抄到回覆中。\n":"";
       const fixed="【群組】五月天（怪獸、阿信、瑪莎、石頭、冠佑）\n"+mentionInstruction+"【玩家最新訊息】\n"+messagePrompt+"\n\n請接續群聊自然回應。";
-      const historyLimit=Math.max(0,6200-fixed.length);
+      const historyLimit=Math.max(0,24000-fixed.length);
       const historySnippet=historyLimit>0?previous.slice(-historyLimit):"";
       const prompt=(historySnippet?"【近期群聊紀錄】\n"+historySnippet+"\n\n":"")+fixed;
       let apiContent=prompt;
@@ -8951,7 +8982,7 @@ function linePageHtml(){
       }
       const groupApiMessages=[{role:"user",content:apiContent}];
       const requestContext=await lineApiRequestContext();
-      const historyRecallContext=[buildLineHistoryRecallContext(lineGroupMessages,content,"五月天群聊","五月天團員"),buildLineCrossSurfaceMemoryContext("group",true,content)].filter(Boolean).join("\n\n").slice(-7000);
+      const historyRecallContext=[buildLineHistoryRecallContext(lineGroupMessages,content,"五月天群聊","五月天團員"),buildLineCrossSurfaceMemoryContext("group",true,content)].filter(Boolean).join("\n\n").slice(-12000);
       const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,characterId:"group",messages:groupApiMessages,currentTime:getLineDeviceDateTime(),memories:[],storySettings:lineStorySettingsForApi(),historyRecallContext:historyRecallContext,voomContext:await lineVoomContextForPrompt(),proactiveVoiceEligible:false})});
       let data={};try{data=await response.json()}catch(_){}
       if(!response.ok)throw new Error(data.error||"群組訊息暫時沒有送達，等一下再試試看喔");

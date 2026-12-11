@@ -1,6 +1,8 @@
 const ALLOWED_ORIGIN = "https://zzymumu.github.io";
 const MODEL = "deepseek-v4-pro";
 const MAX_IMAGES_PER_CONTEXT = 50;
+const MAX_CHAT_HISTORY_MESSAGES = 600;
+const MAX_CHAT_HISTORY_CHARS = 90_000;
 
 function cleanText(value, max = 4000) {
   return String(value ?? "")
@@ -2418,7 +2420,7 @@ function buildMemoryPrompt(memories) {
 
 function buildHistoryRecallPrompt(raw) {
   const context = typeof raw === "string"
-    ? raw.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000B\u000C\u000E-\u001F]/g, " ").trim().slice(-7000)
+    ? raw.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000B\u000C\u000E-\u001F]/g, " ").trim().slice(-12000)
     : "";
   if (!context) return "";
   return [
@@ -5308,7 +5310,7 @@ export default {
       )
     ].filter(Boolean).join("\n\n");
 
-    if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 180) {
+    if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > MAX_CHAT_HISTORY_MESSAGES) {
       return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
     }
 
@@ -5365,7 +5367,7 @@ export default {
         return reply({ error: "聊天記錄格式不正確。" }, 400, origin);
       }
 
-      if (totalChars > 40000) {
+      if (totalChars > MAX_CHAT_HISTORY_CHARS) {
         return reply({ error: "這段聊天記錄太長了。" }, 400, origin);
       }
       messages.push({ role: item.role, content });
