@@ -2586,7 +2586,6 @@ function maskDateNarrationPlayerName(text, playerName) {
   const name = typeof playerName === "string" ? playerName.trim() : "";
   if (!name || name === "妳" || name.length < 2) return String(text || "");
   return String(text || "").split(name).join("妳");
-  return String(text || "").replace(new RegExp(escaped, "gi"), "妳");
 }
 
 function readDatePassage(raw, allowedSpeakerIds = [], playerName = "") {
