@@ -2585,7 +2585,7 @@ function dateManuscriptMessages(history) {
 function maskDateNarrationPlayerName(text, playerName) {
   const name = typeof playerName === "string" ? playerName.trim() : "";
   if (!name || name === "妳" || name.length < 2) return String(text || "");
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\function readDatePassage(raw, allowedSpeakerIds = []) {");
+  return String(text || "").split(name).join("妳");
   return String(text || "").replace(new RegExp(escaped, "gi"), "妳");
 }
 
