@@ -1229,6 +1229,9 @@ async function requestPlayerCompletion(apiConfig, model, messages, options = {})
   } else {
     payload.max_tokens = maxTokens;
   }
+  if (options.jsonMode === true && (apiConfig.provider === "openai" || apiConfig.provider === "deepseek")) {
+    payload.response_format = { type: "json_object" };
+  }
   const headers = {
     "Authorization": "Bearer " + apiConfig.apiKey,
     "Content-Type": "application/json"
@@ -5475,9 +5478,10 @@ export default {
     const selectedModel = hasImages ? (apiConfig.visionModel || apiConfig.model) : apiConfig.model;
 
     const generationMessages = datePrompt ? dateManuscriptMessages(messages) : messages;
+    const providerRequestStartedAt = Date.now();
     try {
       const deepSeekController = new AbortController();
-      const deepSeekTimeoutMs = hasImages || datePrompt ? 45000 : 20000;
+      const deepSeekTimeoutMs = datePrompt ? 120000 : hasImages ? 45000 : 20000;
       const deepSeekTimeoutId = setTimeout(() => deepSeekController.abort(), deepSeekTimeoutMs);
       let upstream, result;
       try {
@@ -5491,9 +5495,14 @@ export default {
         upstream = await requestPlayerCompletion(apiConfig, selectedModel, [
           { role: "system", content: requestSystemPrompt },
           ...requestGenerationMessages
-        ], { maxTokens: datePrompt ? (dateParticipantIds.length > 1 ? 2500 : 1800) : gamePaymentTurn ? 220 : friendRequestMode ? 180 : groupMode ? 420 : voiceReplyMode ? 140 : characterId === "monster" ? 360 : 220, temperature: 0.9, signal: deepSeekController.signal });
+        ], { maxTokens: datePrompt ? (dateParticipantIds.length > 1 ? 2500 : 1800) : gamePaymentTurn ? 220 : friendRequestMode ? 180 : groupMode ? 420 : voiceReplyMode ? 140 : characterId === "monster" ? 360 : 220, temperature: 0.9, signal: deepSeekController.signal, jsonMode: Boolean(datePrompt) });
         if (!upstream.ok) {
-          return reply({ error: groupMode ? "群組現在好像沒看到訊息，等一下再試試看喔。" : characterDisplayName + "現在好像沒看到訊息，等一下再試試看喔。" }, 502, origin);
+          const retryableDateFailure = Boolean(datePrompt && [408, 425, 500, 502, 503, 504].includes(upstream.status));
+          return reply({
+            error: groupMode ? "群組現在好像沒看到訊息，等一下再試試看喔。" : characterDisplayName + "現在好像沒看到訊息，等一下再試試看喔。",
+            upstreamStatus: upstream.status,
+            ...(retryableDateFailure ? { retryable: true, retryAfterMs: 1200 } : {})
+          }, 502, origin);
         }
         result = await upstream.json();
         const usage = result && result.usage ? result.usage : {};
@@ -5513,6 +5522,7 @@ export default {
           characterId: characterId,
           groupMode: groupMode,
           channelMode: body.channelMode || "line",
+          durationMs: Date.now() - providerRequestStartedAt,
           cacheLayout: cacheFriendlyLayout ? "stable-system+history+turn-context" : "legacy",
           stablePromptCharacters: requestSystemPrompt.length,
           turnContextCharacters: cacheTurnContextPrompt.length,
@@ -5542,7 +5552,7 @@ export default {
             { role: "assistant", content: text.slice(0, 5000) },
             { role: "user", content: "重寫同一幕，保留人物、地點、前文連續性與妳剛才的行動。補足符合該角色人設的具體身體動作與可見神態，避開通用微笑、凝視、臉紅等套句；旁白不替妳反應，也不重播前文。" + dateFormat }
           ];
-          const revised = await requestPlayerCompletion(apiConfig, selectedModel, revision, {maxTokens:1400, signal:AbortSignal.timeout(45000)});
+          const revised = await requestPlayerCompletion(apiConfig, selectedModel, revision, {maxTokens:1400, jsonMode:true, signal:AbortSignal.timeout(90000)});
           if (revised.ok) {
             const value = (await revised.json()).choices?.[0]?.message?.content;
             const revisedText = Array.isArray(value) ? value.map(part=>part.text || "").join("") : value;
@@ -5550,7 +5560,7 @@ export default {
             relationshipUpdates = readDateRelationshipUpdates(revisedText, dateParticipantIds);
           }
         }
-        if (!passage) return reply({error:"這一段未能完成小說敘述，請再試一次"}, 502, origin);
+        if (!passage) return reply({error:"這一段未能完成小說敘述，請再試一次", errorCode:"DATE_FORMAT", retryable:false}, 502, origin);
         return reply({reply:convertToTraditionalTaiwan(passage), relationshipUpdates, storyMode:true}, 200, origin);
       }
       if (gamePaymentTurn) {
@@ -5682,7 +5692,7 @@ export default {
         ...(voiceError ? { voiceError } : {})
       }, 200, origin);
     } catch (error) {
-      const timedOut = error && error.name === "AbortError";
+      const timedOut = error && (error.name === "AbortError" || error.name === "TimeoutError");
       const errorName = error && error.name ? String(error.name) : "UNKNOWN";
       const errorMessage = String(error && error.message ? error.message : error || "unknown error")
         .replace(/Bearer\s+[^\s]+/gi, "Bearer [hidden]")
@@ -5693,11 +5703,13 @@ export default {
         characterId: characterId,
         groupMode: groupMode,
         channelMode: body.channelMode || "line",
+        durationMs: Date.now() - providerRequestStartedAt,
         errorName: errorName,
         message: errorMessage
       });
       return reply({
-        error: groupMode ? (timedOut ? "大家這次聊得有點久，妳可以再傳一次，不用一直等。" : "群組連線暫時不太穩定，請稍後再試。") : timedOut ? "怪獸這次想得有點久，妳可以再傳一次，不用一直等。" : "連線暫時不太穩定，請稍後再試。"
+        error: groupMode ? (timedOut ? "大家這次聊得有點久，妳可以再傳一次，不用一直等。" : "群組連線暫時不太穩定，請稍後再試。") : timedOut ? "怪獸這次想得有點久，妳可以再傳一次，不用一直等。" : "連線暫時不太穩定，請稍後再試。",
+        ...(datePrompt && errorName === "TypeError" ? { retryable: true, retryAfterMs: 1200 } : {})
       }, timedOut ? 504 : 502, origin);
     }
   }
