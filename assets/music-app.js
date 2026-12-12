@@ -85,10 +85,11 @@
     }catch(_){}
     return '';
   }
-  function guessTitle(url){
+  function guessTitle(url,provider){
+    if(['youtube','youtubemusic','spotify','netease','qqmusic'].includes(provider))return '';
     try{
       const u=new URL(url),part=decodeURIComponent(u.pathname.split('/').filter(Boolean).pop()||'');
-      if(!part||/^\d+$/.test(part))return '';
+      if(!part||/^\d+$/.test(part)||['watch','track','album','playlist','song','songDetail','index'].includes(part))return '';
       return part.replace(/\.(html?|aspx)$/i,'').replace(/[-_+]/g,' ').replace(/\s+/g,' ').trim().slice(0,80);
     }catch(_){return ''}
   }
@@ -236,7 +237,9 @@
     const newest=state.songs.slice().sort(function(a,b){return b.createdAt-a.createdAt});
     let html='';
     if(activeTab==='home'){
-      html='<section class="music-hero"><div class="music-hero-kicker">YOUR MUSIC SPACE</div><h3>把喜歡的歌，留在這裡</h3><p>貼上歌曲分享連結，試著自動辨識歌名、歌手與封面</p><form class="music-link-form" data-music-form="recognize"><input id="musicLinkInput" type="url" inputmode="url" autocomplete="url" placeholder="貼上 YouTube / Spotify / Apple Music 連結" required><button type="submit">辨識歌曲</button></form><div class="music-hint">免登入優先 · 支援试听或官方播放器 · 不可播放時保留原始連結</div></section>'+draftHtml();
+      html='<section class="music-hero"><div class="music-hero-kicker">YOUR MUSIC SPACE</div><h3>把喜歡的歌，留在這裡</h3><p>貼上歌曲分享連結，試著自動辨識歌名、歌手與封面</p><form class="music-link-form" data-music-form="recognize"><input id="musicLinkInput" type="url" inputmode="url" autocomplete="url" placeholder="貼上 YouTube / Spotify / Apple Music 連結" required><button type="submit">辨識歌曲</button></form><div class="music-hint">免登入優先 · 支援試聽或官方播放器 · 不可播放時保留原始連結</div></section>'+draftHtml();
+      const recentlyPlayed=state.recent.map(findSong).filter(Boolean);
+      html+=section('最近播放',songList(recentlyPlayed.slice(0,5)));
       html+=section('最近加入',songList(newest.slice(0,5)),state.songs.length?'<button class="music-text-button" data-music-action="tab" data-tab="library">查看全部</button>':'');
       html+=section('我的歌單',playlistGrid(),'<button class="music-text-button" data-music-action="tab" data-tab="playlists">管理</button>');
     }else if(activeTab==='library'){
@@ -285,6 +288,7 @@
   async function identifyLink(value){
     const link=safeUrl(value);if(!link)throw new Error('請貼上有效的 http 或 https 音樂連結');
     const provider=providerFor(link),meta={title:'',artist:'',albumName:'',artworkUrl:'',previewUrl:''};
+    let resolvedEmbedUrl=buildEmbedUrl(link,provider);
     if(provider==='youtube'||provider==='youtubemusic'||provider==='spotify'){
       const endpoint=provider==='spotify'?'https://open.spotify.com/oembed?url=':'https://www.youtube.com/oembed?url=';
       try{
@@ -294,6 +298,11 @@
           meta.title=String(data.title||'').slice(0,100);
           meta.artist=String(data.author_name||'').slice(0,100);
           meta.artworkUrl=safeUrl(data.thumbnail_url);
+          if(provider==='spotify'&&typeof data.html==='string'){
+            const src=(data.html.match(/src=[\"']([^\"']+)[\"']/i)||[])[1]||'';
+            const embedded=safeUrl(src);
+            if(embedded&&new URL(embedded).hostname==='open.spotify.com'&&new URL(embedded).pathname.includes('/embed/'))resolvedEmbedUrl=embedded;
+          }
         }
       }catch(_){}
     }
@@ -316,8 +325,8 @@
         }
       }catch(_){}
     }
-    const embedUrl=buildEmbedUrl(link,provider);
-    if(!meta.title)meta.title=guessTitle(link);
+    const embedUrl=resolvedEmbedUrl;
+    if(!meta.title)meta.title=guessTitle(link,provider);
     return {
       id:provider+':'+(extractId(link,provider)||link),
       title:meta.title||'未命名歌曲',artist:meta.artist||'',albumName:meta.albumName||'',
@@ -390,8 +399,8 @@
         if(Date.now()-lastSavedTime>5000){lastSavedTime=Date.now();persist()}
         try{if(navigator.mediaSession&&audio.duration)navigator.mediaSession.setPositionState({duration:audio.duration,playbackRate:audio.playbackRate,position:audio.currentTime})}catch(_){}
       });
-      audio.addEventListener('play',updateIsland);
-      audio.addEventListener('pause',function(){persist();updateIsland()});
+      audio.addEventListener('play',function(){updateIsland();try{if(navigator.mediaSession)navigator.mediaSession.playbackState='playing'}catch(_){}});
+      audio.addEventListener('pause',function(){persist();updateIsland();try{if(navigator.mediaSession)navigator.mediaSession.playbackState='paused'}catch(_){}});
       audio.addEventListener('ended',function(){
         state.currentTime=0;
         if(state.repeat==='one'){audio.currentTime=0;audio.play().catch(function(){})}
@@ -404,7 +413,6 @@
       iframe.referrerPolicy='strict-origin-when-cross-origin';iframe.allowFullscreen=true;
       media.appendChild(iframe);
     }
-    node.appendChild(head);node.appendChild(media);
     const controls=document.createElement('div');controls.className='music-player-controls';
     controls.innerHTML='<button type="button" data-music-action="previous" aria-label="上一首">Ⅱ◀</button><button type="button" data-music-action="shuffle" aria-label="隨機播放">⤨</button><button type="button" data-music-action="repeat" aria-label="循環播放">↻</button><button type="button" data-music-action="next" aria-label="下一首">▶Ⅱ</button><button type="button" data-music-action="stop-player" aria-label="停止播放">×</button>';
     node.appendChild(head);node.appendChild(media);node.appendChild(controls);
@@ -474,22 +482,25 @@
       if(!opened)toast('請允許開啟原平台頁面');
       return;
     }
+    const resumeTime=state.currentSongId===song.id?state.currentTime:0;
     if(audioElement){try{audioElement.pause()}catch(_){}}
     if(playerNode)playerNode.remove();
     audioElement=null;
-    state.currentSongId=song.id;state.currentTime=0;
+    state.currentSongId=song.id;state.currentTime=resumeTime;
     state.recent=[song.id].concat(state.recent.filter(function(id){return id!==song.id})).slice(0,50);
     persist();
     const kind=song.previewUrl?'audio':'embed';
     playerNode=buildPlayerCard(song,kind);playerSongId=song.id;
+    const inMusicApp=!!(appWindow&&appWindow.classList.contains('visible')&&appWindow.classList.contains('music-window'));
+    if(inMusicApp)attachPlayer();else detach();
     if(kind==='audio'){
       const playPromise=audioElement.play();
       if(playPromise&&typeof playPromise.catch==='function')playPromise.catch(function(){toast('請在播放器中按下播放')});
     }else{
       toast('已開啟官方播放器；如未自動播放，請點擊播放器內的播放鍵');
     }
-    if(appWindow&&appWindow.classList.contains('visible'))attachPlayer();else detach();
-    renderMain();renderPlayerSlot();updateIsland();
+    if(inMusicApp){renderMain();renderPlayerSlot()}
+    updateIsland();
   }
   function playAdjacent(direction){
     if(!state.songs.length)return;
