@@ -403,7 +403,7 @@
     const newest=state.songs.slice().sort(function(a,b){return b.createdAt-a.createdAt});
     let html='';
     if(activeTab==='home'){
-      html='<section class="music-hero"><div class="music-hero-kicker">YOUR MUSIC SPACE</div><h3>把喜歡的歌，留在這裡</h3><p>貼上歌曲分享連結，試著自動辨識歌名、歌手與封面</p><form class="music-link-form" data-music-form="recognize"><input id="musicLinkInput" type="url" inputmode="url" autocomplete="url" placeholder="貼上 YouTube / Spotify / Apple Music 連結" required><button type="submit">辨識歌曲</button></form><div class="music-hint">免登入優先 · 支援試聽或官方播放器 · 不可播放時保留原始連結</div></section>'+draftHtml()+neteaseAccountHtml();
+      html='<section class="music-hero"><div class="music-hero-kicker">YOUR MUSIC SPACE</div><h3>把喜歡的歌，留在這裡</h3><p>貼上歌曲分享連結，試著自動辨識歌名、歌手與封面</p><form class="music-link-form" data-music-form="recognize"><input id="musicLinkInput" type="url" inputmode="url" autocomplete="url" placeholder="貼上 YouTube / Spotify / Apple Music 連結" required><button type="submit">辨識歌曲</button></form><div class="music-hint">外部分享連結免登入 · 網易雲個人歌單需連接自己的帳號 · 播放權限依平台規則</div></section>'+draftHtml()+neteaseAccountHtml();
       if(state.neteaseAccount&&neteaseCookieMemory){html+=section('我的網易雲歌單',neteasePlaylistHtml());html+=neteaseSearchHtml()}
       const recentlyPlayed=state.recent.map(findSong).filter(Boolean);
       html+=section('最近播放',songList(recentlyPlayed.slice(0,5)));
