@@ -416,9 +416,9 @@
       audio.addEventListener('play',function(){updateIsland();try{if(navigator.mediaSession)navigator.mediaSession.playbackState='playing'}catch(_){}});
       audio.addEventListener('pause',function(){persist();updateIsland();try{if(navigator.mediaSession)navigator.mediaSession.playbackState='paused'}catch(_){}});
       audio.addEventListener('ended',function(){
-        state.currentTime=0;
+        state.currentTime=0;persist();
         if(state.repeat==='one'){audio.currentTime=0;audio.play().catch(function(){})}
-        else playAdjacent(1);
+        else{try{if(navigator.mediaSession)navigator.mediaSession.playbackState='paused'}catch(_){}updateIsland()}
       });
     }else{
       const iframe=document.createElement('iframe');
