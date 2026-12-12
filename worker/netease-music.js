@@ -68,27 +68,9 @@ function neteaseModPow(base, exponent, modulus) {
 function neteaseRsaEncrypt(text) {
   const parts = neteaseRsaParts();
   const message = new TextEncoder().encode(String(text));
-  const paddingLength = parts.byteLength - message.length - 3;
-  if (paddingLength < 8) throw new Error("登入加密初始化失敗");
-  const padding = new Uint8Array(paddingLength);
-  while (padding.some(value => value === 0)) {
-    crypto.getRandomValues(padding);
-  }
-  crypto.getRandomValues(padding);
-  for (let index = 0; index < padding.length; index += 1) {
-    while (padding[index] === 0) {
-      const next = new Uint8Array(1);
-      crypto.getRandomValues(next);
-      padding[index] = next[0];
-    }
-  }
-  const block = new Uint8Array(parts.byteLength);
-  block[0] = 0;
-  block[1] = 2;
-  block.set(padding, 2);
-  block[2 + padding.length] = 0;
-  block.set(message, 3 + padding.length);
-  const encrypted = neteaseModPow(BigInt("0x" + neteaseBytesToHex(block)), parts.exponent, parts.modulus);
+  if (message.length > parts.byteLength) throw new Error("登入加密初始化失敗");
+  const raw = message.length ? BigInt("0x" + neteaseBytesToHex(message)) : 0n;
+  const encrypted = neteaseModPow(raw, parts.exponent, parts.modulus);
   return encrypted.toString(16).padStart(parts.byteLength * 2, "0");
 }
 
