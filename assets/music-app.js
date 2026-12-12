@@ -666,23 +666,26 @@
     const controller=new AbortController();
     pendingAudio=controller;
     const current=()=>version===playVersion&&audio===audioElement;
-    // One attempt per distinct account-authorized URL. Do not send the
+    // One attempt per distinct source. Do not send the
     // NetEase login cookie to the CDN or persist signed links in the library.
     function tryDirect(){
       if(version!==playVersion||audio!==audioElement)return;
       clearTimeout(audio.streamTimer);
+      if(audio.publicPlaying)audio.publicFailure=audio.error?.code?'錯誤 '+audio.error.code:'未能載入';
       const src=audio.directQueue.shift();
       if(!src){
         const detail=audio.error?.code?'媒體錯誤 '+audio.error.code:'未能載入';
-        failed('手機直連'+audio.directCount+' 次（'+detail+'） · 後端取音'+audio.serverFailure);
+        const publicStatus=audio.publicFailure?' · 公開音源'+audio.publicFailure:'';
+        failed('手機直連 '+audio.directCount+' 次（'+detail+'）'+publicStatus+' · 後端取音 '+audio.serverFailure);
         return;
       }
       const count=++audio.directCount;
       const active=()=>version===playVersion&&audio===audioElement&&audio.directCount===count;
       audio.removeAttribute('crossorigin');
+      audio.publicPlaying=src===audio.publicSource;
       audio.src=src;
       audio.load();
-      note.textContent='正在嘗試第 '+count+' 個直連音源…';
+      note.textContent=audio.publicPlaying?'正在連接網易雲公開音源…':'正在嘗試第 '+count+' 個直連音源…';
       audio.streamTimer=setTimeout(()=>{
         if(active()&&audio.readyState<2){audio.pause();tryDirect()}
       },7000);
@@ -722,7 +725,15 @@
             if(u.protocol==='https:'&&!u.port&&/^(?:[a-z0-9-]+\.)*music\.(?:126\.net|163\.com)$/.test(u.hostname))
               distinct.add(candidate);
           }
-          audio.directQueue=[...distinct];
+          // Hand only the track ID to the public media endpoint. The browser
+          // follows NetEase's own response without a server-issued CDN link.
+          const track=String(extractId(song.link,'netease')||'');
+          const publicAllowed=/^\d{1,24}$/.test(track)&&info.error==='音源伺服器回傳 HTTP 403';
+          if(publicAllowed){
+            audio.publicSource='https://music.163.com/song/media/outer/url?id='+track+'.mp3';
+            distinct.delete(audio.publicSource);
+            audio.directQueue=[audio.publicSource,...Array.from(distinct).slice(0,1)];
+          }else audio.directQueue=[...distinct];
           audio.directCount=1;
           audio.serverFailure=(String(info.error).match(/HTTP \d{3}/)||[])[0]||'失敗';
           clearTimeout(timer);
@@ -833,7 +844,8 @@
         if(audio!==audioElement)return;
         clearTimeout(audio.streamTimer);
         delete audio.dataset.failed;
-        if(song.provider==='netease')note.textContent='點進度條查看歌詞';
+        if(song.provider==='netease')note.textContent=audio.publicPlaying?
+          '網易雲公開音源 · 可能僅供試聽 · 點進度條查看歌詞':'點進度條查看歌詞';
         playerIsPlaying=true;updateIsland();updateSongRowButtons();
         try{if(navigator.mediaSession)navigator.mediaSession.playbackState='playing'}catch(_){}
       });
