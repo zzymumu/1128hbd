@@ -303,14 +303,40 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
     if (action === "song-url") {
       const id = neteaseValidId(body.songId);
       if (!id) return reply({ error: "歌曲編號不正確" }, 400, origin);
-      const result = await neteaseApiRequest("song/enhance/player/url/v1", {
-        ids: JSON.stringify([id]),
-        level: "standard",
-        encodeType: "mp3"
-      }, cookie);
-      const item = Array.isArray(result.data) ? result.data[0] : null;
+      let item = null;
+      let playbackError = null;
+      try {
+        const modern = await neteaseApiRequest("song/url/v1", {
+          id: id,
+          level: "standard",
+          encodeType: "mp3"
+        }, cookie);
+        item = Array.isArray(modern.data) ? modern.data[0] : modern.data;
+      } catch (error) {
+        playbackError = error;
+        if (Number(error && error.upstreamCode) === 301) throw error;
+      }
       if (!item || !item.url) {
-        return reply({ ok: false, error: "這首歌目前沒有可供網頁播放的完整音源，可能受版權或帳號權限限制，請改在網易雲音樂 App 開啟" }, 200, origin);
+        try {
+          const legacy = await neteaseApiRequest("song/enhance/player/url/v1", {
+            ids: JSON.stringify([id]),
+            level: "standard",
+            encodeType: "mp3"
+          }, cookie);
+          const legacyItem = Array.isArray(legacy.data) ? legacy.data[0] : legacy.data;
+          if (legacyItem && legacyItem.url) item = legacyItem;
+        } catch (error) {
+          playbackError = error;
+          if (Number(error && error.upstreamCode) === 301) throw error;
+        }
+      }
+      if (!item || !item.url) {
+        return reply({
+          ok: false,
+          error: "網易雲沒有提供這首歌可播放的音源，可能受版權、地區或帳號權限限制。請換一首歌測試。",
+          upstreamCode: Number(item && item.code) || Number(playbackError && playbackError.upstreamCode) || 0,
+          fee: Number(item && item.fee) || 0
+        }, 200, origin);
       }
       let stream;
       try {
@@ -319,7 +345,7 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
         return reply({ ok: false, error: "網易雲沒有提供有效的播放連結" }, 502, origin);
       }
       const host = stream.hostname.toLowerCase();
-      if (stream.protocol !== "https:" || !(host.endsWith(".music.126.net") || host.endsWith(".music.163.com"))) {
+      if (stream.protocol !== "https:" || !(host === "music.126.net" || host.endsWith(".music.126.net") || host === "music.163.com" || host.endsWith(".music.163.com"))) {
         return reply({ ok: false, error: "網易雲回傳的播放來源不受支援" }, 502, origin);
       }
       return reply({
