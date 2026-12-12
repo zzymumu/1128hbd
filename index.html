@@ -10236,7 +10236,8 @@ function linePageHtml(){
     lineProactiveSending=true;lineProactiveSendingCharacterId=id;if(!isTest){settings.lockUntil=now+180000;lineStore.proactiveSettings=settings;saveLineMetadata()}
     try{
       if(queueOnly){
-        if(lineStore.storySettings===storySettingsAtStart&&lineProactiveLastActivityAt(id)===lastActivityAt&&await lineQueueCorpusProactiveMessage(id,storySettings,lastActivityAt,""))return;
+        if(lineStore.storySettings===storySettingsAtStart&&lineProactiveLastActivityAt(id)===lastActivityAt)await lineQueueCorpusProactiveMessage(id,storySettings,lastActivityAt,"");
+        return;
       }
       const requestContext=await lineApiRequestContext(),response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,characterId:id,messages:history,currentTime:getLineDeviceDateTime(),memories:id==="monster"?lineMonsterMemoriesForPrompt():[],groupContext,storySettings,proactiveVoiceEligible:false,requestSongRecommendation:false,hasPendingLineTransfer:true})});
       let data={};try{data=await response.json()}catch(_){}if(!response.ok)throw new Error(data.error||"主動訊息暫時沒有準備好");
