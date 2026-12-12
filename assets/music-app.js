@@ -272,11 +272,13 @@
     if(!playerSlot)return;
     playerSlot.classList.toggle('visible',!!playerNode||!!state.currentSongId);
     if(playerNode){
+      playerSlot.innerHTML='';
       playerSlot.appendChild(playerNode);
       updateIsland();
     }else if(state.currentSongId){
       const song=findSong(state.currentSongId);
-      playerSlot.innerHTML=song?'<div class="music-player-placeholder">'+coverHtml(song,42)+'<div class="music-song-info"><div class="music-song-title">'+esc(song.title)+'</div><div class="music-song-artist">上次播放 · 點一下繼續</div></div><button class="music-round-action play" data-music-action="play" data-song-id="'+esc(song.id)+'">▶</button></div>':'';
+      const resumeLabel=song&&(song.previewUrl||song.embedUrl)?'上次播放 · 點一下繼續':'來源連結 · 點一下開啟原平台';
+      playerSlot.innerHTML=song?'<div class="music-player-placeholder">'+coverHtml(song,42)+'<div class="music-song-info"><div class="music-song-title">'+esc(song.title)+'</div><div class="music-song-artist">'+resumeLabel+'</div></div><button class="music-round-action play" data-music-action="play" data-song-id="'+esc(song.id)+'">▶</button></div>':'';
     }else playerSlot.innerHTML='';
   }
   function renderTabs(){
@@ -460,6 +462,7 @@
   function attachPlayer(){
     ensureGlobalHost();
     if(!playerNode||!playerSlot)return;
+    playerSlot.innerHTML='';
     playerSlot.appendChild(playerNode);
     playerSlot.classList.add('visible');
     updateIsland();
