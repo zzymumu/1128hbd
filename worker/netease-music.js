@@ -267,12 +267,19 @@ function boundedMedia(body) {
   });
 }
 
-async function loadAuthorizedMedia(item, origin) {
+async function loadAuthorizedMedia(item, origin, range = "") {
   let url = authorizedStream(item.url);
   if (Number(item.size) > MUSIC_MAX_BYTES) return "音檔超過 32 MB";
   for (let hop = 0; hop <= 3; hop++) {
     // Resolve redirects one hop at a time. No user headers or cookies are sent.
-    const res = await fetch(url.href, {redirect:"manual", headers:{Accept:"audio/*, application/octet-stream",Referer:NETEASE_REFERER}});
+    const headers = {Accept:"audio/*, application/octet-stream", Referer:NETEASE_REFERER};
+    if (range) headers.Range = range;
+    const deadline = new AbortController();
+    const timer = setTimeout(()=>deadline.abort(), 5000);
+    let res;
+    try {
+      res = await fetch(url.href, {redirect:"manual", headers, signal:deadline.signal});
+    } finally { clearTimeout(timer); }
     if ([301,302,303,307,308].includes(res.status)) {
       await res.body?.cancel();
       const next = res.headers.get("location");
@@ -283,7 +290,12 @@ async function loadAuthorizedMedia(item, origin) {
     const size = res.headers.get("content-length");
     let type = (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
     let error = "";
-    if (res.status !== 200) error = "音源伺服器回傳 HTTP " + res.status;
+    const partial = res.status === 206 && !!range;
+    const contentRange = res.headers.get("content-range") || "";
+    const bounds = /^bytes (\d+)-(\d+)\/(\d+)$/i.exec(contentRange);
+    if (partial && (!bounds || +bounds[3] > MUSIC_MAX_BYTES || +bounds[2] >= +bounds[3] || +bounds[1] > +bounds[2]))
+      error = "音源分段資訊不完整";
+    else if (!partial && res.status !== 200) error = "音源伺服器回傳 HTTP " + res.status;
     else if (!res.body || size === "0") error = "音源內容為空";
     else if (Number(size) > MUSIC_MAX_BYTES) error = "音檔超過 32 MB";
     else if (!type || ["application/octet-stream","binary/octet-stream","application/mp3","audio/mp3","audio/x-mp3","video/mp4"].includes(type)) {
@@ -291,7 +303,9 @@ async function loadAuthorizedMedia(item, origin) {
       type = ({m4a:"audio/mp4",mp4:"audio/mp4",flac:"audio/flac",aac:"audio/aac",ogg:"audio/ogg"})[format] || (type==="video/mp4"?"audio/mp4":"audio/mpeg");
     } else if (!type.startsWith("audio/")) error = "音源回傳的內容不是音訊";
     if (error) { await res.body?.cancel(); return error; }
-    return new Response(boundedMedia(res.body),{headers:{
+    return new Response(size && !res.headers.has("content-encoding") ? res.body : boundedMedia(res.body),{status:res.status, headers:{
+      ...(partial ? {"Content-Range":contentRange,"Accept-Ranges":"bytes"} : {}),
+      ...(size && !res.headers.has("content-encoding") ? {"Content-Length":size} : {}),
       "Content-Type":type, "Access-Control-Allow-Origin":origin,
       "Cache-Control":"private, no-store", "X-Content-Type-Options":"nosniff"
     }});
@@ -299,7 +313,30 @@ async function loadAuthorizedMedia(item, origin) {
   return "音源轉址次數過多";
 }
 
-async function compatiblePlayback(id, cookie, origin, reply) {
+// Cache only the short-lived, account-authorized CDN reference, never the login
+// cookie or audio. A missing edge entry falls back to the authenticated POST.
+function ticketKey(url, token) {
+  return new Request(url.origin + "/__internal_music_ref/" + token);
+}
+async function issueTicket(url, item, origin) {
+  const token = crypto.randomUUID();
+  const ttl = Math.max(1, Math.min(900, Number(item.expi) || 600));
+  const ref = {url:authorizedStream(item.url).href, type:String(item.type||""), size:Number(item.size)||0, expires:Date.now()+ttl*1000};
+  await caches.default.put(ticketKey(url,token),new Response(JSON.stringify(ref),{headers:{"Cache-Control":"max-age="+ttl}}));
+  return Response.json({ticket:token},{headers:{"Access-Control-Allow-Origin":origin,"Cache-Control":"no-store"}});
+}
+async function playRange(request,url,origin,reply) {
+  const token = url.searchParams.get("ticket") || "";
+  const range = request.headers.get("range") || "";
+  if (!/^[a-f0-9-]{36}$/.test(token) || (range && !/^bytes=(?:\d{1,10}-\d{0,10}|-\d{1,10})$/.test(range)))
+    return reply({error:"無效的播放請求"},416,origin);
+  const cached = await caches.default.match(ticketKey(url,token));
+  const ref = cached && await cached.json();
+  if (!ref || ref.expires <= Date.now()) return reply({error:"播放連結已過期"},410,origin);
+  const media = await loadAuthorizedMedia(ref,origin,range);
+  return typeof media === "string" ? reply({error:media},502,origin) : media;
+}
+async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
   const ids = JSON.stringify([id]);
   const seen = new Set();
   let reason = "";
@@ -313,7 +350,12 @@ async function compatiblePlayback(id, cookie, origin, reply) {
       const item = Array.isArray(result.data) ? result.data[0] : result.data;
       if (!item?.url || (item.id && String(item.id)!==String(id)) || seen.has(item.url)) continue;
       seen.add(item.url);
-      const media = await loadAuthorizedMedia(item, origin);
+      const media = await loadAuthorizedMedia(item, origin, ticketUrl ? "bytes=0-1" : "");
+      if (ticketUrl && typeof media !== "string" && media.status === 206) {
+        await media.body.cancel();
+        try { return await issueTicket(ticketUrl,item,origin); }
+        catch (_) { return await compatiblePlayback(id,cookie,origin,reply,null); }
+      }
       if (typeof media !== "string") return media;
       reason = media;
     } catch (error) {
@@ -325,6 +367,10 @@ async function compatiblePlayback(id, cookie, origin, reply) {
 }
 
 export async function handleNeteaseMusicRequest(request, env, url, origin, reply) {
+  if (request.method === "GET" && url.pathname === "/music/netease/stream" && origin === "https://zzymumu.github.io") {
+    try { return await playRange(request,url,origin,reply); }
+    catch (_) { return reply({error:"串流連線失敗"},502,origin); }
+  }
   if (request.method !== "POST") return reply({ error: "Method not allowed" }, 405, origin);
   if (origin !== "https://zzymumu.github.io") return reply({ error: "Forbidden" }, 403, origin);
 
@@ -399,7 +445,7 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
     if (action === "song-url") {
       const id = neteaseValidId(body.songId);
       if (!id) return reply({ error: "歌曲編號不正確" }, 400, origin);
-      if (body.media === true) return await compatiblePlayback(id, cookie, origin, reply);
+      if (body.media === true) return await compatiblePlayback(id, cookie, origin, reply, body.stream === true ? url : null);
       let item = null;
       let playbackError = null;
       try {

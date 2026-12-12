@@ -254,6 +254,7 @@
     if(!apiBase)throw new Error('音樂服務尚未設定，請重新整理後再試');
     const response=await fetch(apiBase.replace(/\/+$/,'')+'/music/netease/'+encodeURIComponent(action),{
       method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'omit',
+      ...(action==='song-url'&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(12000)}:{}),
       body:JSON.stringify(Object.assign({},payload||{},{cookie:cookie}))
     });
     let result={};
@@ -560,6 +561,7 @@
   }
   let playVersion=0, pendingAudio=null, activeBlob='';
   function cancelLoad(){
+    clearTimeout(audioElement?.streamTimer);
     playVersion++;
     if(pendingAudio)pendingAudio.abort();
     pendingAudio=null;
@@ -650,40 +652,100 @@
     const failed=(reason)=>{
       const code=audio.error?.code;
       const message=reason||({2:'音源傳輸中斷',3:'裝置無法解碼這個音檔',4:'瀏覽器無法讀取此音源'})[code]||'播放失敗';
+      audio.dataset.failed='1';
       note.textContent=message+' · 按 ↻ 重試或 ↗ 到原平台收聽';
     };
-    if(song.provider!=='netease'||audio.dataset.retried){failed();return}
-    audio.dataset.retried='1';
-    note.textContent='正在重新取得相容音源…';
+    clearTimeout(audio.streamTimer);
+    if(song.provider!=='netease'||audio.dataset.retried==='file'){failed();return}
+    const stream=!audio.dataset.retried;
+    audio.dataset.retried=stream?'stream':'file';
+    note.textContent=stream?'正在連接串流…':'正在載入音檔…';
     const controller=new AbortController();
     pendingAudio=controller;
-    const timer=setTimeout(()=>controller.abort(),45000);
-    let reason='';
+    const current=()=>version===playVersion&&audio===audioElement;
+    let timer, reason='';
+    function arm(ms){
+      clearTimeout(timer);
+      timer=setTimeout(()=>{
+        controller.abort();
+        if(current())failed('音源載入逾時');
+      },ms);
+    }
+    arm(12000);
     try{
       const response=await fetch(apiBase+'/music/netease/song-url',{
         method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'omit',
-        signal:controller.signal,body:JSON.stringify({songId:extractId(song.link,'netease'),cookie:neteaseCookieMemory,media:true})
+        signal:controller.signal,body:JSON.stringify({songId:extractId(song.link,'netease'),cookie:neteaseCookieMemory,media:true,stream})
       });
+      if(!current()||controller.signal.aborted)return;
+      let src='';
       if(!response.ok||!/^audio\//i.test(response.headers.get('content-type')||'')){
         const info=await response.json().catch(()=>({}));
-        reason=response.status===401?'網易雲登入已失效，請重新連接':
-          String(info.error||('音樂服務回傳 HTTP '+response.status)).slice(0,80);
-        throw Error();
+        if(stream&&response.ok&&/^[a-f0-9-]{36}$/.test(info.ticket||'')){
+          src=apiBase+'/music/netease/stream?ticket='+info.ticket;
+        }else{
+          reason=response.status===401?'網易雲登入已失效，請重新連接':
+            String(info.error||('音樂服務回傳 HTTP '+response.status)).slice(0,80);
+          throw Error();
+        }
+      }else{
+        audio.dataset.retried='file';
+        const reader=response.body?.getReader?.();
+        let blob;
+        if(reader){
+          const parts=[];
+          let bytes=0,shown=-1;
+          const total=Number(response.headers.get('content-length'));
+          while(true){
+            const {done,value}=await reader.read();
+            if(!current()||controller.signal.aborted){await reader.cancel();return}
+            if(done)break;
+            arm(12000);
+            bytes+=value.byteLength;
+            if(bytes>33554432){await reader.cancel();reason='音檔超過 32 MB';throw Error()}
+            parts.push(value);
+            const progress=total?Math.min(100,Math.floor(bytes*100/total)):Math.floor(bytes/1024);
+            if(shown!==progress){
+              note.textContent='正在載入音檔 · '+progress+(total?'%':' KB');
+              shown=progress;
+            }
+          }
+          blob=new Blob(parts,{type:response.headers.get('content-type')});
+        }else blob=await response.blob();
+        if(!blob.size){reason='音源內容為空';throw Error()}
+        const start=await blob.slice(0,64).text();
+        if(/^\s*[<{]/.test(start)){reason='音源回傳的內容不是音訊';throw Error()}
+        if(!current()||controller.signal.aborted)return;
+        activeBlob=URL.createObjectURL(blob);
+        src=activeBlob;
       }
-      const blob=await response.blob();
-      if(!blob.size){reason='音源內容為空';throw Error()}
-      const start=await blob.slice(0,64).text();
-      if(/^\s*[<{]/.test(start)){reason='音源回傳的內容不是音訊';throw Error()}
-      if(version!==playVersion||audio!==audioElement)return;
-      activeBlob=URL.createObjectURL(blob);
-      audio.src=activeBlob;
+      if(!current()||controller.signal.aborted)return;
+      clearTimeout(timer);
+      pendingAudio=null;
+      if(audio.dataset.retried==='stream'){
+        audio.crossOrigin='anonymous';
+        audio.streamTimer=setTimeout(()=>{
+          if(current()&&audio.readyState<2&&audio.dataset.retried==='stream'){
+            audio.pause();
+            recoverAudio(audio,song,node);
+          }
+        },9000);
+      }else{
+        audio.removeAttribute?.('crossorigin');
+        audio.streamTimer=setTimeout(()=>{
+          if(current()&&audio.readyState<2){audio.pause();failed('音檔緩衝逾時')}
+        },9000);
+      }
+      delete audio.dataset.failed;
+      audio.src=src;
       audio.load();
-      note.textContent='點進度條查看歌詞';
+      note.textContent='正在緩衝…';
       await audio.play();
     }catch(e){
-      if(version===playVersion&&audio===audioElement){
+      if(current()&&(!pendingAudio||pendingAudio===controller)){
         if(e.name==='NotAllowedError'&&!audio.error)note.textContent='請按 ▶ 開始播放';
         else if(controller.signal.aborted)failed('音源載入逾時');
+        else if(e.name==='AbortError')return;
         else if(audio.error||e.name==='NotSupportedError')failed(reason||'裝置無法讀取音檔');
         else failed(reason||'音樂服務連線中斷');
       }
@@ -697,6 +759,14 @@
     if(kind==='audio'){
       const audio=document.createElement('audio');audio.controls=true;audio.preload='auto';audio.playsInline=true;audio.setAttribute('aria-label','播放 '+song.title);audio.src=audioSrc||song.previewUrl;
       media.appendChild(audio);audioElement=audio;addNowPlaying(node,head,media,audio,song);
+      if(song.provider==='netease'){
+        audio.streamTimer=setTimeout(()=>{
+          if(audio===audioElement&&!audio.dataset.retried&&audio.readyState<2&&!pendingAudio){
+            audio.pause();
+            recoverAudio(audio,song,node);
+          }
+        },8000);
+      }
       audio.addEventListener('loadedmetadata',function(){
         if(audio!==audioElement)return;
         if(state.currentSongId===song.id&&state.currentTime>0&&state.currentTime<audio.duration-1){try{audio.currentTime=state.currentTime}catch(_){}}
@@ -711,6 +781,8 @@
       });
       audio.addEventListener('playing',function(){
         if(audio!==audioElement)return;
+        clearTimeout(audio.streamTimer);
+        delete audio.dataset.failed;
         if(song.provider==='netease')note.textContent='點進度條查看歌詞';
         playerIsPlaying=true;updateIsland();updateSongRowButtons();
         try{if(navigator.mediaSession)navigator.mediaSession.playbackState='playing'}catch(_){}
@@ -729,7 +801,7 @@
       audio.addEventListener('error',function(){
         if(audio!==audioElement)return;
         playerIsPlaying=false;updateIsland();updateSongRowButtons();
-        recoverAudio(audio,song,node);
+        if(!pendingAudio)recoverAudio(audio,song,node);
       });
     }else{
       const iframe=document.createElement('iframe');
@@ -799,9 +871,12 @@
   }
   async function playSong(songId){
     const song=findSong(songId);if(!song)return;
+    if(pendingAudio&&playerSongId===song.id&&!pendingAudio.signal.aborted){
+      toast('音源載入中，無需重複點擊');return;
+    }
     cancelLoad();
     const version=playVersion;
-    if(playerNode&&playerSongId===song.id&&!audioElement?.error){
+    if(playerNode&&playerSongId===song.id&&!audioElement?.error&&!audioElement?.dataset?.failed){
       if(audioElement&&!audioElement.paused){audioElement.pause();return}
       if(audioElement&&audioElement.paused){
         try{
