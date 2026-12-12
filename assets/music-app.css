@@ -157,9 +157,4 @@
 .np-open input{display:block;min-width:0;flex:1;accent-color:white;height:42px}
 .np-open .music-player-controls button{background:#ffffff1f;color:white;width:44px;height:40px;font-size:16px}
 .music-global-stage .np-track{pointer-events:none}
-.np-official .music-player-media iframe{height:86px;flex:none;background:transparent;border-radius:8px}
-.np-official .np-bar{justify-content:space-between;font-size:12px}
-.np-official .np-bar a{color:inherit;text-decoration:none;padding:12px 0}
-.np-official .np-lines button{color:#fffd;cursor:default;pointer-events:none}
-.np-official .music-player-note{font-size:11px;color:#676873}
-.np-official.np-open .music-player-note{color:#fffd}
+.music-player-card .music-player-note{font-size:11px;overflow-wrap:anywhere}

@@ -339,6 +339,7 @@ async function playRange(request,url,origin,reply) {
 async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
   const ids = JSON.stringify([id]);
   const seen = new Set();
+  const directUrls = new Set();
   let reason = "";
   for (const [path, params] of [
     ["song/enhance/player/url", {ids, br:128000}],
@@ -350,6 +351,10 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
       const item = Array.isArray(result.data) ? result.data[0] : result.data;
       if (!item?.url || (item.id && String(item.id)!==String(id)) || seen.has(item.url)) continue;
       seen.add(item.url);
+      // The CDN status for a server fetch does not describe a browser fetch.
+      // Only offer exact-track, account-issued URLs from this request.
+      if (String(item.id) === String(id) && (!item.code || Number(item.code) === 200))
+        directUrls.add(authorizedStream(item.url).href);
       const media = await loadAuthorizedMedia(item, origin, ticketUrl ? "bytes=0-1" : "");
       if (ticketUrl && typeof media !== "string" && media.status === 206) {
         await media.body.cancel();
@@ -363,7 +368,10 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
       if (!reason) reason = "網易雲音源連線失敗";
     }
   }
-  return reply({error:reason || "網易雲未提供這個版本的可播放音源"},502,origin);
+  const failure = reply({error:reason || "網易雲未提供這個版本的可播放音源",
+    directUrls:[...directUrls], stage:"server-media"},502,origin);
+  failure.headers.set("Cache-Control","private, no-store");
+  return failure;
 }
 
 export async function handleNeteaseMusicRequest(request, env, url, origin, reply) {
@@ -481,6 +489,8 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
           fee: Number(item && item.fee) || 0
         }, 200, origin);
       }
+      if (item.id != null && String(item.id) !== String(id))
+        return reply({error:"網易雲回傳的歌曲編號不符"},502,origin);
       let stream;
       try { stream = authorizedStream(item.url); }
       catch (_) { return reply({error:"網易雲回傳的播放來源不受支援"},502,origin); }
