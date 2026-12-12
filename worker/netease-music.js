@@ -351,31 +351,37 @@ async function playRange(request,url,origin,reply) {
 }
 // A different quality is optional. Only accept an explicit success for the
 // requested recording. Never replace a working original with a trial clip.
-async function alternateQuality(id, cookie, level) {
+async function alternateQuality(id, cookie, level, timeout=3000) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3000);
+  const timer = setTimeout(() => controller.abort(), timeout);
   try {
     const result = await neteaseApiRequest("song/enhance/player/url/v1", {
       ids:JSON.stringify([id]), level, encodeType:"mp3"
     },cookie,controller.signal);
-    const item = Array.isArray(result.data) ? result.data[0] : result.data;
-    if (!item?.url || String(item.id)!==String(id) || Number(item.code)!==200 || isPreview(item)) return null;
+    const item = Array.isArray(result.data) ? result.data.find(row=>String(row?.id)===String(id)) : result.data;
+    if (!item || String(item.id)!==String(id)) return {status:"無相符曲目"};
+    if (Number(item.code)!==200 || !item.url) return {status:"無可用連結"};
+    if (isPreview(item)) return {status:"僅試聽"};
     authorizedStream(item.url);
-    return item;
+    return {item};
   } catch (error) {
-    if (Number(error?.upstreamCode)===301) throw error;
-    return null;
+    if (Number(error?.upstreamCode)===301) return {loginError:error};
+    return {status:controller.signal.aborted?"取址逾時":"取址失敗"};
   } finally { clearTimeout(timer); }
 }
 
 async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
   const ids = JSON.stringify([id]);
-  const seen = new Set();
+  const seen = new Map();
   const directUrls = new Set();
   const previews = new Set();
   const mediaResults=[];
   let denied=false;
   let reason = "";
+  // Start both lookups together. Keep the existing preference and stream
+  // immediately when the first candidate succeeds.
+  const alternatives = new Map(["exhigh","higher"].map(level=>
+    [level,alternateQuality(id,cookie,level,6500)]));
   for (const [path, params] of [
     ["exhigh", null],
     ["higher", null],
@@ -383,12 +389,22 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
     ["song/enhance/player/url/v1", {ids, level:"standard", encodeType:"mp3"}],
     ["song/url/v1", {id, level:"standard", encodeType:"mp3"}]
   ]) {
+    let quality = params===null ? path : "standard";
     try {
-      const result = params===null ? {data:await alternateQuality(id,cookie,path)} : await neteaseApiRequest(path, params, cookie);
-      const item = Array.isArray(result.data) ? result.data[0] : result.data;
-      if (!item?.url || (item.id && String(item.id)!==String(id)) || seen.has(item.url)) continue;
-      seen.add(item.url);
-      if (item.code && Number(item.code) !== 200) continue;
+      const choice = params===null ? await alternatives.get(path) : null;
+      if (choice?.loginError) throw choice.loginError;
+      if (choice?.status) { mediaResults.push(quality+" "+choice.status); continue; }
+      const result = choice ? {data:choice.item} : await neteaseApiRequest(path, params, cookie);
+      const item = Array.isArray(result.data) ? result.data.find(row=>String(row?.id)===String(id)) || result.data[0] : result.data;
+      if (!item?.url || (item.id && String(item.id)!==String(id)) || (item.code && Number(item.code)!==200)) continue;
+      const actual = streamQuality(item);
+      if (actual && actual!==quality) quality+="→"+actual;
+      const href = authorizedStream(item.url).href;
+      if (seen.has(href)) {
+        if (choice) mediaResults.push(quality+" 與 "+seen.get(href)+" 同址");
+        continue;
+      }
+      seen.set(href,quality);
       if (isPreview(item) && String(item.id) === String(id)) {
         previews.add(authorizedStream(item.url).href);
         continue;
@@ -404,12 +420,12 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
         catch (_) { return await compatiblePlayback(id,cookie,origin,reply,null); }
       }
       if (typeof media !== "string") return media;
-      const quality = streamQuality(item) || (params===null ? path : "standard");
       mediaResults.push(quality+" "+(media.match(/HTTP [0-9]{3}/)?.[0]||"未取得音訊"));
       if (media==="音源伺服器回傳 HTTP 403") denied=true;
       reason = media;
     } catch (error) {
       if (Number(error.upstreamCode) === 301) throw error;
+      if (params===null) mediaResults.push(quality+" 取音失敗");
       if (!reason) reason = "網易雲音源連線失敗";
     }
   }
@@ -581,7 +597,8 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
       }
       for (const level of ["exhigh","higher"]) {
         if (!item?.url || !isPreview(item)) break;
-        const better = await alternateQuality(id,cookie,level);
+        const {item:better,loginError} = await alternateQuality(id,cookie,level);
+        if (loginError) throw loginError;
         if (better && better.url !== item.url) item = better;
       }
       if (item?.url && isPreview(item)) {
@@ -635,3 +652,4 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
     return reply({ error: message.slice(0, 220) || "網易雲連線失敗，請稍後再試" }, status, origin);
   }
 }
+
