@@ -2753,7 +2753,7 @@ function makeVoicePrompt(eligible, explicitlyRequested) {
   ];
 
   if (eligible) {
-    lines.push("- 本次允許你考慮偶爾主動發一條語音。只有當此刻真的很適合用聲音表達（例如想逗她、分享一件小事、語氣比文字更有趣），才在整段回覆最後另起一行輸出精確標記 [[VOICE_MESSAGE]]。要非常偶爾，不要為了使用功能硬找理由；不適合就完全不要標記。");
+    lines.push("- 本輪已由系統以 40% 機率抽中主動語音事件。請將本輪自然回覆直接轉成一則 LINE 語音訊息；正常寫出要說的內容即可，不要輸出 [[VOICE_MESSAGE]] 標記，也不要為了語音刻意加長、改寫或添加額外內容。");
   } else if (explicitlyRequested) {
     lines.push("- 玩家這次明確要求語音，可以把本次自然回覆轉成語音；不要另外主動增加語音條數，也不要輸出技術說明。");
   } else {
@@ -2779,8 +2779,8 @@ function makeVoicePrompt(eligible, explicitlyRequested) {
   }
 
   lines.push(
-    "- [[VOICE_MESSAGE]] 是系統控制標記，絕不是要傳給玩家看的文字；只能放在最後一行，不能放進一般訊息句子。",
-    "- 平常仍以文字聊天為主，不要每次回覆都發語音。單次最多三條語音。"
+    "- 主動語音是否觸發由系統的 40% 隨機機率決定；未抽中時維持文字聊天，不要自行補發；玩家明確要求語音時則依明確要求處理。",
+    "- 語音必須忠實朗讀本輪回覆，不要為了語音改變內容。"
   );
   return lines.join("\n");
 }
@@ -6075,7 +6075,6 @@ export default {
       if (hasPendingLineTransfer && hasCompletedLineTransferClaim(finalText)) {
         finalText = "欸，上次那筆還在等妳決定啦，我先不重複轉，妳慢慢來。";
       }
-      const proactiveVoiceRequested = characterId === "monster" && finalText.includes("[[VOICE_MESSAGE]]");
       let topicFollowUpRequested = characterId === "monster" && finalText.includes("[[TOPIC_FOLLOWUP]]");
       finalText = finalText.replace(/\[\[VOICE_MESSAGE\]\]/g, "").replace(/\[\[TOPIC_FOLLOWUP\]\]/g, "").trim();
       const leakedTransferContext = /(?:【系統背景資料|【系统背景资料|你之前發出的 LINE 轉帳卡片金額|玩家已看得到對應卡片)/.test(finalText);
@@ -6114,7 +6113,7 @@ export default {
         finalText = characterId === "masa" ? "蛤，妳真的很會欸。" : "妳真的很會欸。";
       }
 
-      const shouldSendVoice = voiceReplyMode || explicitVoiceRequest || (proactiveVoiceEligible && proactiveVoiceRequested);
+      const shouldSendVoice = voiceReplyMode || explicitVoiceRequest || proactiveVoiceEligible;
       const stripVoiceTranscriptLabel = value => String(value || "").replace(/^\s*[（(]\s*(?:語音|语音)\s*[）)]\s*[:：]?\s*/u, "").trim();
       let traditionalReply = convertToTraditionalTaiwan(finalText);
       if (shouldSendVoice) traditionalReply = stripVoiceTranscriptLabel(traditionalReply);
