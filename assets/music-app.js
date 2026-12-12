@@ -22,6 +22,36 @@
   let playerNode=null,audioElement=null,playerSongId='',playerIsPlaying=false;
   let draftSong=null,pickerSongId='',activeTab='home',activePlaylistId='';
   let dbPromise=null,loaded=false,lastSavedTime=0;
+  // Two sanitized snapshots, in memory only. Never store a signed URL or session data.
+  let recentPlays=[];
+  function beginComparison(song,result){
+    const track=extractId(song.link,'netease');
+    const meta=result?.diagnostic||{};
+    const report={track,title:song.title,album:song.albumName,artist:song.artist,
+      host:meta.host,format:meta.format,fee:meta.fee,code:meta.code,quality:result?.level,
+      trial:result?.preview?'有':'未標示',catalog:song.durationMs,events:[]};
+    recentPlays=[report,...recentPlays.filter(row=>row.track!==track)].slice(0,2);
+    return report;
+  }
+  function comparisonRows(r){
+    const fmt=s=>Number.isFinite(s)&&s>0?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'—';
+    return [r.title,r.album||r.artist,r.track,r.route||'載入中',fmt(r.played)+' ／ '+fmt(Math.round(r.catalog/1000)),
+      r.trial,r.fee??'—',r.code??'—',r.host,r.format,r.quality,r.events.slice(-6).join('、'),r.server,r.options,r.probe];
+  }
+  function openComparison(){
+    const dialog=document.createElement('dialog');
+    dialog.className='np-compare';
+    const keys=['歌曲','專輯','曲目 ID','實際來源','播放／原曲','初始試聽標記','費率代碼','取址代碼','初始主機','格式','初始音質','手機結果','後端取音','其他音質','曲長檢查'];
+    const columns=recentPlays.map(comparisonRows);
+    dialog.innerHTML='<header><strong>播放對照</strong><button type="button">完成</button></header><p>'+
+      (columns.length<2?'再播另一首歌即可對照':'本次開啟期間最近兩首歌，左邊為目前歌曲')+
+      '</p><table><tbody>'+keys.map((k,i)=>'<tr><th>'+k+'</th>'+columns.map(c=>'<td>'+esc(c[i]??'—')+'</td>').join('')+'</tr>').join('')+
+      '</tbody></table><p>「未標示」不代表完整授權。代碼為平台原始值，空白表示沒有收到資料。</p>';
+    dialog.querySelector('button').onclick=()=>dialog.close();
+    dialog.onclose=()=>dialog.remove();
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  }
   function emptyState(){
     return {songs:[],playlists:[{id:'favorites',name:'最愛歌曲',songIds:[],createdAt:Date.now()}],recent:[],currentSongId:'',currentTime:0,shuffle:false,repeat:'off',neteaseAccount:null,neteasePlaylists:[],updatedAt:Date.now()};
   }
@@ -250,7 +280,7 @@
     return result;
   }
   async function clearNeteaseSession(){
-    accountCheck=null;
+    accountCheck=null;recentPlays=[];
     cancelLoad();if(findSong(playerSongId)?.provider==="netease")stopPlayer();
     neteaseCookieMemory='';
     try{await authStoreRequest('readwrite',function(store){return store.delete(AUTH_RECORD_KEY)})}catch(_){}
@@ -730,10 +760,12 @@
       });
       if(!current()||controller.signal.aborted)return;
       let src='';
+      if(audio.report)audio.report.server='HTTP '+response.status;
       if(!response.ok||!/^audio\//i.test(response.headers.get('content-type')||'')){
         const info=await response.json().catch(()=>({}));
         if(!current()||controller.signal.aborted)return;
         if(response.status===502&&info.stage==='server-media'&&Array.isArray(info.directUrls)){
+          if(audio.report)audio.report.server=info.mediaResults?.join('、')||info.error?.match(/HTTP [0-9]+/)?.[0]||'無音源';
           const distinct=new Set();
           audio.previewLinks=new Set(Array.isArray(info.previewUrls)?info.previewUrls.slice(0,3):[]);
           for(const raw of [...info.directUrls.slice(0,4),...audio.previewLinks]){
@@ -858,6 +890,11 @@
     async function findLonger(){
       const data=await neteaseRequest('track-options',{songId:id,playedMs});
       if(!valid()||data.songId!==id||!Number.isFinite(data.durationMs)||data.durationMs<=0||!Array.isArray(data.urls))return;
+      if(audio.report){
+        audio.report.catalog=data.durationMs;
+        audio.report.options=data.results?.join('、')||'—';
+        audio.report.probe=data.urls.length?'沒有新連結':'無可測連結';
+      }
       song.durationMs=data.durationMs;
       if(data.durationMs<=playedMs+Math.max(2500,data.durationMs*0.015))return;
       const fmt=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
@@ -873,6 +910,7 @@
         const probe=document.createElement('audio');
         const matches=await new Promise(resolve=>{
           const finish=ok=>{
+            if(audio.report)audio.report.probe=ok?'曲長相符':probe.error?'媒體錯誤 '+probe.error.code:Number.isFinite(probe.duration)?'長度 '+Math.round(probe.duration)+' 秒':'逾時';
             clearTimeout(timeout);
             probe.onloadedmetadata=probe.onerror=null;
             probe.removeAttribute('src');probe.load();
@@ -906,16 +944,23 @@
         return;
       }
     }
-    findLonger().catch(()=>{}); // Keep the playing clip if this optional check fails.
+    findLonger().catch(()=>{if(audio.report)audio.report.probe="查詢失敗"}); // Keep the playing clip if this optional check fails.
   }
 
-  function buildPlayerCard(song,kind,audioSrc,preview=false){
+  function buildPlayerCard(song,kind,audioSrc,preview=false,sourceInfo){
     const node=document.createElement('section');node.className='music-player-card';
     const head=document.createElement('div');head.className='music-player-head';
     head.innerHTML=coverHtml(song,40)+'<div class="music-song-info"><div class="music-song-title">'+esc(song.title)+'</div><div class="music-song-artist">'+esc(song.artist||PROVIDERS[song.provider]||'未知歌手')+'</div></div><button type="button" data-music-action="open-original" data-song-id="'+esc(song.id)+'" aria-label="開啟原平台">↗</button>';
     const media=document.createElement('div');media.className='music-player-media';
     if(kind==='audio'){
       const audio=document.createElement('audio');audio.controls=true;audio.preload='auto';audio.playsInline=true;audio.setAttribute('aria-label','播放 '+song.title);audio.src=audioSrc||song.previewUrl;
+      if(song.provider==='netease'){
+        audio.report=beginComparison(song,sourceInfo);
+        const compare=document.createElement('button');
+        compare.type='button';compare.className='np-check';compare.textContent='對照';
+        compare.onclick=openComparison;
+        head.insertBefore(compare,head.lastElementChild);
+      }
       audio.initialDirect=audio.src;
       audio.isPreview=preview;
       audio.route='帳號直連';
@@ -947,6 +992,11 @@
         delete audio.dataset.failed;
         if(song.provider==='netease'){
           const seconds=Math.round(audio.duration);
+          if(audio.report){
+            audio.report.played=seconds;audio.report.route=audio.route;
+            const event=audio.route+'可播';
+            if(audio.report.events.at(-1)!==event)audio.report.events.push(event);
+          }
           const duration=Number.isFinite(seconds)&&seconds>0?' · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'';
           const shortPublic=Number.isFinite(seconds)&&seconds>0&&seconds<=91;
           const label=audio.isPreview?' · 試聽':audio.publicPlaying?' · 可能僅供試聽':'';
@@ -982,6 +1032,7 @@
       audio.addEventListener('error',function(){
         if(audio!==audioElement)return;
         playerIsPlaying=false;updateIsland();updateSongRowButtons();
+        audio.report?.events.push(audio.route+'錯誤 '+(audio.error?.code||'?'));
         if(audio.restoreClip){audio.restoreClip();return}
         if(!pendingAudio)recoverAudio(audio,song,node);
       });
@@ -1068,7 +1119,7 @@
       }
       return;
     }
-    let kind='',audioSrc='',preview=false;
+    let kind='',audioSrc='',preview=false,sourceInfo;
     if(song.provider==='netease'){
       const cookie=await getNeteaseCookie();
       if(version!==playVersion)return;
@@ -1078,6 +1129,7 @@
         if(!neteaseId)throw new Error('找不到這首歌的網易雲編號');
         const result=await neteaseRequest('song-url',{songId:neteaseId},cookie);
         if(version!==playVersion)return;
+        sourceInfo=result;
         preview=result.preview===true;
         audioSrc=safeAudioUrl(result.url);
         if(!audioSrc)throw new Error(result.error||'網易雲沒有提供這首歌可播放的音源');
@@ -1106,7 +1158,7 @@
     state.currentSongId=song.id;state.currentTime=resumeTime;
     state.recent=[song.id].concat(state.recent.filter(function(id){return id!==song.id})).slice(0,50);
     persist();
-    playerNode=buildPlayerCard(song,kind,audioSrc,preview);playerSongId=song.id;
+    playerNode=buildPlayerCard(song,kind,audioSrc,preview,sourceInfo);playerSongId=song.id;
     const inMusicApp=!!(appWindow&&appWindow.classList.contains('visible')&&appWindow.classList.contains('music-window'));
     if(inMusicApp)attachPlayer();else detach();
     if(kind==='audio'){
@@ -1204,7 +1256,7 @@
         if(!account||!account.userId)throw new Error('無法讀取網易雲帳號資料');
         const previousUserId=state.neteaseAccount&&String(state.neteaseAccount.userId||'');
         if(previousUserId&&previousUserId!==String(account.userId))state.neteasePlaylists=[];
-        accountCheck=null;
+        accountCheck=null;recentPlays=[];
         const saved=await saveNeteaseSession(cookie,account);
         state.neteaseAccount={userId:String(account.userId),nickname:String(account.nickname||'網易雲使用者'),avatarUrl:safeUrl(account.avatarUrl||''),vipType:Number(account.vipType)||0};
         persist();neteaseSearchResults=[];

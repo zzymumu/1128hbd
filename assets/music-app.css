@@ -158,3 +158,13 @@
 .np-open .music-player-controls button{background:#ffffff1f;color:white;width:44px;height:40px;font-size:16px}
 .music-global-stage .np-track{pointer-events:none}
 .music-player-card .music-player-note{font-size:11px;overflow-wrap:anywhere}
+.music-player-head .np-check{width:auto;min-width:44px;padding:0 7px;border-radius:14px;font-size:12px;color:#ac3359}
+.np-compare{box-sizing:border-box;width:min(94vw,430px);max-height:85vh;max-height:85dvh;overflow:auto;padding:0 15px 12px;border:none;border-radius:20px;color:#25252c;background:#fff;font:13px -apple-system,BlinkMacSystemFont,sans-serif}
+.np-compare::backdrop{background:#11182766}
+.np-compare header{position:sticky;top:0;background:white;display:flex;align-items:center;justify-content:space-between;padding:12px 0;font-size:17px}
+.np-compare button{background:none;border:0;color:#ac3359;font-size:15px;padding:8px}
+.np-compare table{table-layout:fixed;width:100%;border-collapse:collapse}
+.np-compare th,.np-compare td{border-bottom:1px solid #eee;padding:7px 4px;overflow-wrap:anywhere;text-align:left;vertical-align:top}
+.np-compare th{width:23%;font-weight:500;color:#686873}
+.np-compare td:first-of-type{background:#fff6f8}
+.np-compare p{font-size:12px;color:#686873;margin:4px 0 10px}

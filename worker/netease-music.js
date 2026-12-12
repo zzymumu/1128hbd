@@ -369,6 +369,7 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
   const seen = new Set();
   const directUrls = new Set();
   const previews = new Set();
+  const mediaResults=[];
   let denied=false;
   let reason = "";
   for (const [path, params] of [
@@ -398,6 +399,7 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
         catch (_) { return await compatiblePlayback(id,cookie,origin,reply,null); }
       }
       if (typeof media !== "string") return media;
+      mediaResults.push(media.match(/HTTP [0-9]{3}/)?.[0]||"未取得音訊");
       if (media==="音源伺服器回傳 HTTP 403") denied=true;
       reason = media;
     } catch (error) {
@@ -406,7 +408,7 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
     }
   }
   const failure = reply({error:reason || "網易雲未提供這個版本的可播放音源",
-    denied, directUrls:[...directUrls], previewUrls:[...previews], stage:"server-media"},502,origin);
+    denied, mediaResults, directUrls:[...directUrls], previewUrls:[...previews], stage:"server-media"},502,origin);
   failure.headers.set("Cache-Control","private, no-store");
   return failure;
 }
@@ -423,22 +425,26 @@ async function longerRenditions(id, cookie, origin, playedMs) {
     const track = detail.songs?.find(song => String(song.id) === id);
     const duration = Number(track?.dt || track?.duration);
     const urls = new Set();
+    const results=[];
     if (Number.isFinite(duration) && duration > playedMs + Math.max(2500,duration*0.015)) {
       const choices = await Promise.allSettled(["higher","exhigh"].map(level =>
         neteaseApiRequest("song/enhance/player/url/v1",
           {ids:JSON.stringify([id]),level,encodeType:"mp3"}, cookie,controller.signal)));
-      for (const result of choices) {
+      for (const [index,result] of choices.entries()) {
+        const name=index===0?'higher':'exhigh';
         if (result.status !== "fulfilled") {
+          results.push(name+" 查詢失敗");
           if (Number(result.reason?.upstreamCode) === 301) throw result.reason;
           continue;
         }
         const data=result.value.data;
         const item=Array.isArray(data)?data.find(row=>String(row?.id)===id):data;
+        results.push(name+" "+(!item||String(item.id)!==id?"無相符資料":isPreview(item)?"試聽":!item.url||Number(item.code)!==200?"無可用連結":"有連結"));
         if (!item?.url || String(item.id)!==id || Number(item.code)!==200 || isPreview(item)) continue;
         try { urls.add(authorizedStream(item.url).href); } catch (_) {}
       }
     }
-    return Response.json({ok:true, songId:id, durationMs:duration||0, urls:[...urls]},{
+    return Response.json({ok:true, songId:id, durationMs:duration||0, results, urls:[...urls]},{
       headers:{"Access-Control-Allow-Origin":origin,"Cache-Control":"private, no-store"}
     });
   } finally { clearTimeout(timer); }
@@ -598,6 +604,12 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
         ok: true,
         url: stream.href,
         preview: isPreview(item),
+        diagnostic:{
+          host:stream.hostname,
+          format:/^[a-z0-9]{2,8}$/i.test(item.type||"")?item.type:"—",
+          code:item.code==null?null:Number(item.code),
+          fee:item.fee==null?null:Number(item.fee)
+        },
         level: String(item.level || "standard"),
         bitrate: Number(item.br) || 0,
         size: Number(item.size) || 0
