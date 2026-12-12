@@ -122,7 +122,7 @@
       return {
         id:id,title:String(item.title||'未命名歌曲').trim().slice(0,100),
         artist:String(item.artist||'').trim().slice(0,100),albumName:String(item.albumName||'').trim().slice(0,120),
-        link:link,provider:provider,artworkUrl:safeUrl(item.artworkUrl),previewUrl:safeAudioUrl(item.previewUrl),
+        durationMs:Number(item.durationMs)||0,link:link,provider:provider,artworkUrl:safeUrl(item.artworkUrl),previewUrl:safeAudioUrl(item.previewUrl),
         embedUrl:safeEmbedUrl(item.embedUrl)||buildEmbedUrl(link,provider),createdAt:Number(item.createdAt)||Date.now(),
         updatedAt:Number(item.updatedAt)||Date.now(),favorite:item.favorite===true
       };
@@ -307,7 +307,7 @@
     const song={
       id:'netease:'+id,title:String(item.title||'未命名歌曲').slice(0,100),artist:String(item.artist||'').slice(0,120),
       albumName:String(item.albumName||'').slice(0,120),link:link,provider:'netease',
-      artworkUrl:safeUrl(item.artworkUrl||''),previewUrl:'',embedUrl:buildEmbedUrl(link,'netease'),createdAt:existing?existing.createdAt:Date.now(),
+      durationMs:Number(item.durationMs)||existing?.durationMs||0,artworkUrl:safeUrl(item.artworkUrl||''),previewUrl:'',embedUrl:buildEmbedUrl(link,'netease'),createdAt:existing?existing.createdAt:Date.now(),
       updatedAt:Date.now(),favorite:existing?existing.favorite:false
     };
     if(existing){Object.assign(existing,song);return existing}
@@ -696,6 +696,7 @@
       const count=++audio.directCount;
       const active=()=>version===playVersion&&audio===audioElement&&audio.directCount===count;
       audio.removeAttribute('crossorigin');
+      audio.checkedClip=false;audio.clipSummary='';
       audio.publicPlaying=src===audio.publicSource;
       audio.isPreview=audio.previewLinks?.has(src)||false;
       audio.route=audio.publicPlaying?'公開音源':'帳號直連';
@@ -835,7 +836,11 @@
   }
   function verifyShortTrack(audio,song,note){
     if(audio!==audioElement||song.provider!=='netease'||audio.paused||
-        Math.abs(audio.duration-30)>1||!Number.isFinite(audio.duration)||audio.checkedClip)return;
+        !Number.isFinite(audio.duration)||audio.duration<=0||audio.checkedClip||audio.restoreClip)return;
+    const playedMs=Math.round(audio.duration*1000);
+    const catalog=Number(song.durationMs)||0;
+    if(catalog>0 && catalog<=playedMs+Math.max(2500,catalog*0.015))return;
+    if(!catalog&&!audio.publicPlaying&&!audio.isPreview&&audio.duration>91)return;
     const id=String(extractId(song.link,'netease'));
     if(!/^\d{1,24}$/.test(id))return;
     audio.checkedClip=true;
@@ -851,8 +856,13 @@
       audio.play().catch(()=>{if(audio===audioElement)note.textContent='請按 ▶ 繼續播放試聽'});
     };
     async function findLonger(){
-      const data=await neteaseRequest('track-options',{songId:id});
-      if(!valid()||data.songId!==id||!(data.durationMs>35000)||!Array.isArray(data.urls))return;
+      const data=await neteaseRequest('track-options',{songId:id,playedMs});
+      if(!valid()||data.songId!==id||!Number.isFinite(data.durationMs)||data.durationMs<=0||!Array.isArray(data.urls))return;
+      song.durationMs=data.durationMs;
+      if(data.durationMs<=playedMs+Math.max(2500,data.durationMs*0.015))return;
+      const fmt=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+      audio.clipSummary=oldRoute+' · 試聽 '+fmt(Math.round(playedMs/1000))+' ／ 原曲 '+fmt(Math.round(data.durationMs/1000));
+      note.textContent=audio.clipSummary+(audio.accountLabel?' · '+audio.accountLabel:'');
       const expected=data.durationMs/1000;
       for(const raw of data.urls.slice(0,2)){
         const src=safeAudioUrl(raw);
@@ -871,7 +881,7 @@
           const timeout=setTimeout(()=>finish(false),4000);
           probe.preload='metadata';
           probe.onerror=()=>finish(false);
-          probe.onloadedmetadata=()=>finish(Number.isFinite(probe.duration)&&probe.duration>34&&
+          probe.onloadedmetadata=()=>finish(Number.isFinite(probe.duration)&&probe.duration*1000>playedMs+1000&&
             Math.abs(probe.duration-expected)<=Math.max(2,expected*0.015));
           probe.src=src;
           probe.load();
@@ -879,6 +889,7 @@
         if(!valid())return;
         if(!matches)continue;
         audio.restoreClip=restore;
+        audio.clipSummary='';
         audio.publicPlaying=false;audio.isPreview=false;audio.route='帳號直連';
         audio.removeAttribute('crossorigin');
         audio.src=src;
@@ -937,14 +948,17 @@
         if(song.provider==='netease'){
           const seconds=Math.round(audio.duration);
           const duration=Number.isFinite(seconds)&&seconds>0?' · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'';
-          const shortPublic=seconds===30;
-          const label=audio.isPreview?' · 試聽':shortPublic?' · 30 秒片段':audio.publicPlaying?' · 可能僅供試聽':'';
+          const shortPublic=Number.isFinite(seconds)&&seconds>0&&seconds<=91;
+          const label=audio.isPreview?' · 試聽':audio.publicPlaying?' · 可能僅供試聽':'';
           const summary=audio.route+label+duration;
-          note.textContent=summary+' · 點進度條查看歌詞';
+          note.textContent=audio.clipSummary||summary+' · 點進度條查看歌詞';
           if(audio.isPreview||audio.publicPlaying||shortPublic){
             const currentSrc=audio.src;
             checkPlaybackAccount().then(status=>{
-              if(audio===audioElement&&audio.src===currentSrc&&!audio.error&&note.textContent.startsWith(summary))
+              if(audio!==audioElement||audio.src!==currentSrc||audio.error)return;
+              audio.accountLabel=status;
+              if(audio.clipSummary)note.textContent=audio.clipSummary+' · '+status;
+              else if(note.textContent.startsWith(summary))
                 note.textContent=summary+' · '+status;
             });
           }

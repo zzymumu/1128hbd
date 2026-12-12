@@ -188,6 +188,7 @@ function neteaseNormalizeSong(song) {
   return {
     id: String(song.id),
     title: String(song.name || song.title || "未命名歌曲").slice(0, 100),
+    durationMs: Number(song.dt || song.duration) || 0,
     artist: artists.map(item => item && item.name).filter(Boolean).join(" / ").slice(0, 120),
     albumName: String(album.name || "").slice(0, 120),
     artworkUrl: String(album.picUrl || album.blurPicUrl || song.picUrl || "").slice(0, 1000)
@@ -410,9 +411,9 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
   return failure;
 }
 
-// Called only when the device actually reports a 30-second file.
+// Use the actual media duration, including public excerpts of any length.
 // Match the catalog recording before considering any other account rendition.
-async function longerRenditions(id, cookie, origin) {
+async function longerRenditions(id, cookie, origin, playedMs) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 6500);
   try {
@@ -422,7 +423,7 @@ async function longerRenditions(id, cookie, origin) {
     const track = detail.songs?.find(song => String(song.id) === id);
     const duration = Number(track?.dt || track?.duration);
     const urls = new Set();
-    if (Number.isFinite(duration) && duration > 35000) {
+    if (Number.isFinite(duration) && duration > playedMs + Math.max(2500,duration*0.015)) {
       const choices = await Promise.allSettled(["higher","exhigh"].map(level =>
         neteaseApiRequest("song/enhance/player/url/v1",
           {ids:JSON.stringify([id]),level,encodeType:"mp3"}, cookie,controller.signal)));
@@ -522,7 +523,9 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
     if (action === "track-options") {
       const id=neteaseValidId(body.songId);
       if(!id || !Number.isSafeInteger(Number(id)))return reply({error:"歌曲編號不正確"},400,origin);
-      return await longerRenditions(id,cookie,origin);
+      const playedMs = Number(body.playedMs ?? 30000); // older clients only sent 30s clips
+      if (!Number.isSafeInteger(playedMs) || playedMs <= 0) return reply({error:"音檔長度不正確"},400,origin);
+      return await longerRenditions(id,cookie,origin,playedMs);
     }
     if (action === "song-url") {
       const id = neteaseValidId(body.songId);
