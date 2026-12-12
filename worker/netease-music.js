@@ -126,6 +126,10 @@ function neteaseParseCookie(rawValue) {
   raw = raw.replace(/^["']|["']$/g, "").replace(/[\r\n\u0000-\u001f\u007f]/g, "");
   if (!raw || raw.length > 8192) throw new Error("Cookie 內容無效或太長，請只貼 Cookie 那一行");
 
+  // The user may copy only the MUSIC_U row's Value from DevTools.
+  // Accept that bare value as well as a complete Cookie header.
+  if (!raw.includes("=") && !raw.includes(";")) raw = "MUSIC_U=" + raw;
+
   const values = new Map();
   for (const part of raw.split(";")) {
     const separator = part.indexOf("=");
