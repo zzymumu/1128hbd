@@ -234,6 +234,96 @@ async function neteasePlaylistSongs(playlistId, cookie) {
   };
 }
 
+const MUSIC_MAX_BYTES = 32 * 1024 * 1024;
+
+function authorizedStream(value, base) {
+  const u = new URL(value, base);
+  const host = u.hostname;
+  if (!(host === "music.126.net" || host.endsWith(".music.126.net") ||
+        host === "music.163.com" || host.endsWith(".music.163.com")) ||
+      !["http:", "https:"].includes(u.protocol) || u.port || u.username || u.password)
+    throw new Error("untrusted media");
+  u.protocol = "https:";
+  return u;
+}
+
+// A CDN can stream without Content-Length. Bound those responses as bytes arrive.
+function boundedMedia(body) {
+  const reader = body.getReader();
+  let bytes = 0;
+  return new ReadableStream({
+    async pull(controller) {
+      const {value, done} = await reader.read();
+      if (done) return controller.close();
+      bytes += value.byteLength;
+      if (bytes > MUSIC_MAX_BYTES) {
+        controller.error(new Error("media size limit"));
+        await reader.cancel();
+        return;
+      }
+      controller.enqueue(value);
+    },
+    cancel(reason) { return reader.cancel(reason); }
+  });
+}
+
+async function loadAuthorizedMedia(item, origin) {
+  let url = authorizedStream(item.url);
+  if (Number(item.size) > MUSIC_MAX_BYTES) return "音檔超過 32 MB";
+  for (let hop = 0; hop <= 3; hop++) {
+    // Resolve redirects one hop at a time. No user headers or cookies are sent.
+    const res = await fetch(url.href, {redirect:"manual", headers:{Accept:"audio/*, application/octet-stream",Referer:NETEASE_REFERER}});
+    if ([301,302,303,307,308].includes(res.status)) {
+      await res.body?.cancel();
+      const next = res.headers.get("location");
+      if (!next) return "音源轉址缺少目的地";
+      url = authorizedStream(next, url);
+      continue;
+    }
+    const size = res.headers.get("content-length");
+    let type = (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    let error = "";
+    if (res.status !== 200) error = "音源伺服器回傳 HTTP " + res.status;
+    else if (!res.body || size === "0") error = "音源內容為空";
+    else if (Number(size) > MUSIC_MAX_BYTES) error = "音檔超過 32 MB";
+    else if (!type || ["application/octet-stream","binary/octet-stream","application/mp3","audio/mp3","audio/x-mp3","video/mp4"].includes(type)) {
+      const format = String(item.type || url.pathname.split(".").pop()).toLowerCase();
+      type = ({m4a:"audio/mp4",mp4:"audio/mp4",flac:"audio/flac",aac:"audio/aac",ogg:"audio/ogg"})[format] || (type==="video/mp4"?"audio/mp4":"audio/mpeg");
+    } else if (!type.startsWith("audio/")) error = "音源回傳的內容不是音訊";
+    if (error) { await res.body?.cancel(); return error; }
+    return new Response(boundedMedia(res.body),{headers:{
+      "Content-Type":type, "Access-Control-Allow-Origin":origin,
+      "Cache-Control":"private, no-store", "X-Content-Type-Options":"nosniff"
+    }});
+  }
+  return "音源轉址次數過多";
+}
+
+async function compatiblePlayback(id, cookie, origin, reply) {
+  const ids = JSON.stringify([id]);
+  const seen = new Set();
+  let reason = "";
+  for (const [path, params] of [
+    ["song/enhance/player/url", {ids, br:128000}],
+    ["song/enhance/player/url/v1", {ids, level:"standard", encodeType:"mp3"}],
+    ["song/url/v1", {id, level:"standard", encodeType:"mp3"}]
+  ]) {
+    try {
+      const result = await neteaseApiRequest(path, params, cookie);
+      const item = Array.isArray(result.data) ? result.data[0] : result.data;
+      if (!item?.url || (item.id && String(item.id)!==String(id)) || seen.has(item.url)) continue;
+      seen.add(item.url);
+      const media = await loadAuthorizedMedia(item, origin);
+      if (typeof media !== "string") return media;
+      reason = media;
+    } catch (error) {
+      if (Number(error.upstreamCode) === 301) throw error;
+      if (!reason) reason = "網易雲音源連線失敗";
+    }
+  }
+  return reply({error:reason || "網易雲未提供這個版本的可播放音源"},502,origin);
+}
+
 export async function handleNeteaseMusicRequest(request, env, url, origin, reply) {
   if (request.method !== "POST") return reply({ error: "Method not allowed" }, 405, origin);
   if (origin !== "https://zzymumu.github.io") return reply({ error: "Forbidden" }, 403, origin);
@@ -309,6 +399,7 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
     if (action === "song-url") {
       const id = neteaseValidId(body.songId);
       if (!id) return reply({ error: "歌曲編號不正確" }, 400, origin);
+      if (body.media === true) return await compatiblePlayback(id, cookie, origin, reply);
       let item = null;
       let playbackError = null;
       try {
@@ -345,38 +436,8 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
         }, 200, origin);
       }
       let stream;
-      try {
-        stream = new URL(item.url);
-      } catch (_) {
-        return reply({ ok: false, error: "網易雲沒有提供有效的播放連結" }, 502, origin);
-      }
-      const host = stream.hostname.toLowerCase();
-      const trustedNeteaseHost =
-        host === "music.126.net" ||
-        host.endsWith(".music.126.net") ||
-        host === "music.163.com" ||
-        host.endsWith(".music.163.com");
-      if (!trustedNeteaseHost || (stream.protocol !== "https:" && stream.protocol !== "http:") || stream.username || stream.password) {
-        return reply({ ok: false, error: "網易雲回傳的播放來源不受支援" }, 502, origin);
-      }
-      // NetEase's song URL API may return its official music.126.net CDN over HTTP.
-      // Accept only the trusted NetEase CDN hosts above, then upgrade the URL to HTTPS.
-      if (stream.protocol === "http:") stream.protocol = "https:";
-      if (body.media === true) {
-        // Only use the fresh account-authorized URL. Never forward account cookies to the CDN.
-        if (stream.port || !host.endsWith(".music.126.net") || Number(item.size)>33554432)
-          return reply({error:"此音源無法使用相容播放"},422,origin);
-        const media = await fetch(stream.href, {redirect:"error",headers:{Accept:"audio/*",Referer:NETEASE_REFERER}});
-        const type = (media.headers.get("content-type")||"").split(";")[0].toLowerCase();
-        const size = Number(media.headers.get("content-length"));
-        if (!media.ok || !(size>0 && size<=33554432) || !(type.startsWith("audio/") || type==="application/octet-stream"))
-          return reply({error:"音源無法載入"},502,origin);
-        return new Response(media.body,{headers:{
-          "Content-Type":type==="application/octet-stream"?"audio/mpeg":type,
-          "Access-Control-Allow-Origin":origin, "Cache-Control":"private, no-store",
-          "X-Content-Type-Options":"nosniff"
-        }});
-      }
+      try { stream = authorizedStream(item.url); }
+      catch (_) { return reply({error:"網易雲回傳的播放來源不受支援"},502,origin); }
       return reply({
         ok: true,
         url: stream.href,

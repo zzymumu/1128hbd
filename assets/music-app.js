@@ -50,7 +50,7 @@
     const safe=safeUrl(value);if(!safe)return '';
     try{
       const host=new URL(safe).hostname.toLowerCase();
-      return host==='audio-ssl.itunes.apple.com'||host==='audio.itunes.apple.com'||host.endsWith('.mzstatic.com')||host==='music.163.com'||host.endsWith('.music.126.net')||host.endsWith('.music.163.com')?safe:'';
+      return host==='audio-ssl.itunes.apple.com'||host==='audio.itunes.apple.com'||host.endsWith('.mzstatic.com')||host==='music.163.com'||host==='music.126.net'||host.endsWith('.music.126.net')||host.endsWith('.music.163.com')?safe:'';
     }catch(_){return ''}
   }
   function providerFor(value){
@@ -77,7 +77,7 @@
       }
       if(provider==='spotify')return (u.pathname.match(/\/(track|album|playlist|artist|episode|show)\/([A-Za-z0-9]+)/)||[]).slice(1).join(':');
       if(provider==='applemusic')return u.searchParams.get('i')||((u.pathname.match(/\/(?:album|song)\/[^/]+\/(\d+)/)||[])[1]||'');
-      if(provider==='netease')return u.searchParams.get('id')||((u.pathname.match(/\/song\/(\d+)/)||[])[1]||'');
+      if(provider==='netease')return u.searchParams.get('id')||(u.hash.match(/[?&]id=(\d+)/)||[])[1]||((u.pathname.match(/\/song\/(\d+)/)||[])[1]||'');
       if(provider==='qqmusic')return u.searchParams.get('songmid')||((u.pathname.match(/\/songDetail\/([^/?]+)/)||[])[1]||'');
     }catch(_){}
     return '';
@@ -647,30 +647,45 @@
   async function recoverAudio(audio,song,node){
     const note=node.querySelector('.music-player-note');
     const version=playVersion;
-    const failed=()=>{note.textContent='此音源無法播放，請按 ↻ 重試或 ↗ 到原平台收聽'};
+    const failed=(reason)=>{
+      const code=audio.error?.code;
+      const message=reason||({2:'音源傳輸中斷',3:'裝置無法解碼這個音檔',4:'瀏覽器無法讀取此音源'})[code]||'播放失敗';
+      note.textContent=message+' · 按 ↻ 重試或 ↗ 到原平台收聽';
+    };
     if(song.provider!=='netease'||audio.dataset.retried){failed();return}
     audio.dataset.retried='1';
     note.textContent='正在重新取得相容音源…';
     const controller=new AbortController();
     pendingAudio=controller;
-    const timer=setTimeout(()=>controller.abort(),30000);
+    const timer=setTimeout(()=>controller.abort(),45000);
+    let reason='';
     try{
       const response=await fetch(apiBase+'/music/netease/song-url',{
         method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'omit',
         signal:controller.signal,body:JSON.stringify({songId:extractId(song.link,'netease'),cookie:neteaseCookieMemory,media:true})
       });
-      if(!response.ok||!/^audio\//i.test(response.headers.get('content-type')||''))throw Error();
+      if(!response.ok||!/^audio\//i.test(response.headers.get('content-type')||'')){
+        const info=await response.json().catch(()=>({}));
+        reason=response.status===401?'網易雲登入已失效，請重新連接':
+          String(info.error||('音樂服務回傳 HTTP '+response.status)).slice(0,80);
+        throw Error();
+      }
       const blob=await response.blob();
-      if(!blob.size)throw Error();
+      if(!blob.size){reason='音源內容為空';throw Error()}
+      const start=await blob.slice(0,64).text();
+      if(/^\s*[<{]/.test(start)){reason='音源回傳的內容不是音訊';throw Error()}
       if(version!==playVersion||audio!==audioElement)return;
       activeBlob=URL.createObjectURL(blob);
       audio.src=activeBlob;
+      audio.load();
       note.textContent='點進度條查看歌詞';
       await audio.play();
     }catch(e){
       if(version===playVersion&&audio===audioElement){
-        if(e.name==='NotAllowedError')note.textContent='請按 ▶ 開始播放';
-        else failed();
+        if(e.name==='NotAllowedError'&&!audio.error)note.textContent='請按 ▶ 開始播放';
+        else if(controller.signal.aborted)failed('音源載入逾時');
+        else if(audio.error||e.name==='NotSupportedError')failed(reason||'裝置無法讀取音檔');
+        else failed(reason||'音樂服務連線中斷');
       }
     }finally{clearTimeout(timer);if(pendingAudio===controller)pendingAudio=null}
   }
@@ -696,6 +711,7 @@
       });
       audio.addEventListener('playing',function(){
         if(audio!==audioElement)return;
+        if(song.provider==='netease')note.textContent='點進度條查看歌詞';
         playerIsPlaying=true;updateIsland();updateSongRowButtons();
         try{if(navigator.mediaSession)navigator.mediaSession.playbackState='playing'}catch(_){}
       });
