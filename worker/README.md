@@ -63,3 +63,13 @@ The chat endpoint used by the website is:
 The API connection test endpoint is:
 
 `https://1128hbd-line-ai.332128272.workers.dev/test-api`
+
+## Personal NetEase Cloud Music connection
+
+- The 1128 Music app can connect one player's own NetEase Cloud Music account using a logged-in browser Cookie containing MUSIC_U.
+- The Cookie is submitted over HTTPS only for the requested account check, playlist, search, or playback-URL request. The Worker does not persist it, add it to Worker secrets, write it to D1, or log request bodies.
+- In the browser, the Cookie is encrypted with a device-local, non-extractable AES-GCM key and stored in the simulator's IndexedDB. If that browser cannot persist a CryptoKey, the connection remains memory-only and must be re-entered after closing the page.
+- The Worker accepts these requests only from https://zzymumu.github.io and forwards a fixed set of NetEase API operations; it is not a general-purpose proxy.
+- Playlist metadata and imported song metadata are stored in the player's local Music library. The raw Cookie and playback URL are not included in the library snapshot.
+- Playback uses the URL returned for the connected account at standard quality. If NetEase returns no playable URL because of account rights, copyright, region, or availability, the app reports that result and does not bypass the restriction.
+- The current integration is limited to the 1128 project. 1206 has not been modified and will receive a separately isolated integration only after the 1128 test succeeds.
