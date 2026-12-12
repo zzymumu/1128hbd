@@ -689,38 +689,6 @@
     updateIsland();
   }
 
-    const song=findSong(songId);if(!song)return;
-    if(playerNode&&playerSongId===song.id){
-      if(audioElement&&audioElement.paused)audioElement.play().catch(function(){toast('請再點一次播放')});
-      return;
-    }
-    if(!song.previewUrl&&!song.embedUrl){
-      stopPlayer();
-      state.currentSongId=song.id;persist();
-        const opened=window.open(song.link,'_blank','noopener,noreferrer');
-      if(!opened)toast('請允許開啟原平台頁面');
-      return;
-    }
-    const resumeTime=state.currentSongId===song.id?state.currentTime:0;
-    if(audioElement){try{audioElement.pause()}catch(_){}}
-    if(playerNode)playerNode.remove();
-    audioElement=null;
-    state.currentSongId=song.id;state.currentTime=resumeTime;
-    state.recent=[song.id].concat(state.recent.filter(function(id){return id!==song.id})).slice(0,50);
-    persist();
-    const kind=song.previewUrl?'audio':'embed';
-    playerNode=buildPlayerCard(song,kind);playerSongId=song.id;
-    const inMusicApp=!!(appWindow&&appWindow.classList.contains('visible')&&appWindow.classList.contains('music-window'));
-    if(inMusicApp)attachPlayer();else detach();
-    if(kind==='audio'){
-      const playPromise=audioElement.play();
-      if(playPromise&&typeof playPromise.catch==='function')playPromise.catch(function(){toast('請在播放器中按下播放')});
-    }else{
-      toast('已開啟官方播放器；如未自動播放，請點擊播放器內的播放鍵');
-    }
-    if(inMusicApp){renderMain();renderPlayerSlot()}
-    updateIsland();
-  }
   function playAdjacent(direction){
     if(!state.songs.length)return;
     let songs=state.songs.slice().sort(function(a,b){return b.createdAt-a.createdAt});
