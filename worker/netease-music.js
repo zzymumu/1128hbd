@@ -1,0 +1,339 @@
+const NETEASE_BASE = "https://music.163.com";
+const NETEASE_REFERER = "https://music.163.com/";
+const NETEASE_USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Edg/124.0.0.0";
+const NETEASE_PRESET_KEY = "0CoJUm6Qyw8W8jud";
+const NETEASE_IV = new TextEncoder().encode("0102030405060708");
+const NETEASE_BASE62 = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+const NETEASE_PUBLIC_KEY = "-----BEGIN PUBLIC KEY-----\nMIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDgtQn2JZ34ZC28NWYpAUd98iZ37BUrX/aKzmFbt7clFSs6sXqHauqKWqdtLkF2KexO40H1YTX8z2lSgBBOAxLsvaklV8k4cBFK9snQXE9/DDaFt6Rr7iVZMldczhC0JNgTz+SHXT6CBHuX3e9SdB1Ua44oncaTWz7OBGLbCiK45wIDAQAB\n-----END PUBLIC KEY-----";
+
+function neteaseReadDer(bytes, offset) {
+  const tag = bytes[offset];
+  let length = bytes[offset + 1];
+  let cursor = offset + 2;
+  if (length & 0x80) {
+    const count = length & 0x7f;
+    length = 0;
+    for (let index = 0; index < count; index += 1) {
+      length = (length << 8) | bytes[cursor++];
+    }
+  }
+  return { tag, start: cursor, end: cursor + length, next: cursor + length };
+}
+
+function neteaseBytesToHex(bytes) {
+  return Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
+}
+
+function neteaseHexToBytes(hex) {
+  const value = String(hex || "").replace(/^0x/i, "");
+  const even = value.length % 2 ? "0" + value : value;
+  const output = new Uint8Array(even.length / 2);
+  for (let index = 0; index < output.length; index += 1) {
+    output[index] = parseInt(even.slice(index * 2, index * 2 + 2), 16);
+  }
+  return output;
+}
+
+function neteaseRsaParts() {
+  const encoded = NETEASE_PUBLIC_KEY.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+  const der = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
+  const outer = neteaseReadDer(der, 0);
+  const algorithm = neteaseReadDer(der, outer.start);
+  const bitString = neteaseReadDer(der, algorithm.next);
+  const rsaSequence = neteaseReadDer(der, bitString.start + 1);
+  const modulus = neteaseReadDer(der, rsaSequence.start);
+  const exponent = neteaseReadDer(der, modulus.next);
+  let modulusBytes = der.slice(modulus.start, modulus.end);
+  while (modulusBytes.length > 1 && modulusBytes[0] === 0) modulusBytes = modulusBytes.slice(1);
+  const exponentBytes = der.slice(exponent.start, exponent.end);
+  return {
+    modulus: BigInt("0x" + neteaseBytesToHex(modulusBytes)),
+    exponent: BigInt("0x" + neteaseBytesToHex(exponentBytes)),
+    byteLength: modulusBytes.length
+  };
+}
+
+function neteaseModPow(base, exponent, modulus) {
+  let result = 1n;
+  let factor = base % modulus;
+  let power = exponent;
+  while (power > 0n) {
+    if (power & 1n) result = (result * factor) % modulus;
+    factor = (factor * factor) % modulus;
+    power >>= 1n;
+  }
+  return result;
+}
+
+function neteaseRsaEncrypt(text) {
+  const parts = neteaseRsaParts();
+  const message = new TextEncoder().encode(String(text));
+  const paddingLength = parts.byteLength - message.length - 3;
+  if (paddingLength < 8) throw new Error("登入加密初始化失敗");
+  const padding = new Uint8Array(paddingLength);
+  while (padding.some(value => value === 0)) {
+    crypto.getRandomValues(padding);
+  }
+  crypto.getRandomValues(padding);
+  for (let index = 0; index < padding.length; index += 1) {
+    while (padding[index] === 0) {
+      const next = new Uint8Array(1);
+      crypto.getRandomValues(next);
+      padding[index] = next[0];
+    }
+  }
+  const block = new Uint8Array(parts.byteLength);
+  block[0] = 0;
+  block[1] = 2;
+  block.set(padding, 2);
+  block[2 + padding.length] = 0;
+  block.set(message, 3 + padding.length);
+  const encrypted = neteaseModPow(BigInt("0x" + neteaseBytesToHex(block)), parts.exponent, parts.modulus);
+  return encrypted.toString(16).padStart(parts.byteLength * 2, "0");
+}
+
+function neteaseBase64(bytes) {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)));
+  }
+  return btoa(binary);
+}
+
+async function neteaseAesCbcBase64(text, keyText) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(keyText),
+    { name: "AES-CBC" },
+    false,
+    ["encrypt"]
+  );
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-CBC", iv: NETEASE_IV },
+    key,
+    new TextEncoder().encode(String(text))
+  );
+  return neteaseBase64(new Uint8Array(encrypted));
+}
+
+async function neteaseWeapiEncrypt(data) {
+  const secretBytes = crypto.getRandomValues(new Uint8Array(16));
+  let secretKey = "";
+  for (const value of secretBytes) secretKey += NETEASE_BASE62[value % NETEASE_BASE62.length];
+  const first = await neteaseAesCbcBase64(JSON.stringify(data), NETEASE_PRESET_KEY);
+  const params = await neteaseAesCbcBase64(first, secretKey);
+  const encSecKey = neteaseRsaEncrypt(secretKey.split("").reverse().join(""));
+  return { params, encSecKey };
+}
+
+function neteaseParseCookie(rawValue) {
+  let raw = String(rawValue || "").trim().replace(/^cookie\s*:\s*/i, "");
+  raw = raw.replace(/[\r\n\u0000-\u001f\u007f]/g, "");
+  if (!raw || raw.length > 8192) throw new Error("請貼上有效的網易雲 Cookie");
+  const values = new Map();
+  for (const part of raw.split(";")) {
+    const separator = part.indexOf("=");
+    if (separator < 1) continue;
+    const name = part.slice(0, separator).trim();
+    const value = part.slice(separator + 1).trim();
+    if (!/^[A-Za-z0-9_]+$/.test(name) || !value || /[\r\n;]/.test(value)) continue;
+    values.set(name, value);
+  }
+  if (!values.has("MUSIC_U")) throw new Error("Cookie 裡沒有 MUSIC_U，請確認使用的是已登入帳號的網易雲 Cookie");
+  return {
+    header: Array.from(values, ([name, value]) => name + "=" + value).join("; "),
+    csrf: values.get("__csrf") || ""
+  };
+}
+
+async function neteaseApiRequest(path, payload, cookie) {
+  const data = { ...payload, csrf_token: cookie.csrf };
+  const encrypted = await neteaseWeapiEncrypt(data);
+  const response = await fetch(NETEASE_BASE + "/weapi/" + path.replace(/^\/+/, ""), {
+    method: "POST",
+    redirect: "follow",
+    headers: {
+      "Accept": "application/json, text/plain, */*",
+      "Content-Type": "application/x-www-form-urlencoded",
+      "Cookie": cookie.header,
+      "Referer": NETEASE_REFERER,
+      "User-Agent": NETEASE_USER_AGENT
+    },
+    body: new URLSearchParams(encrypted).toString()
+  });
+  const text = await response.text();
+  let result;
+  try {
+    result = JSON.parse(text);
+  } catch (_) {
+    throw new Error("網易雲回傳了非預期的內容（HTTP " + response.status + "）");
+  }
+  if (!response.ok) throw new Error("網易雲連線失敗（HTTP " + response.status + "）");
+  const code = Number(result && result.code);
+  if (code !== 200) {
+    const error = new Error(code === 301 ? "網易雲登入狀態已失效，請重新連接帳號" : "網易雲暫時無法完成這項請求（代碼 " + (code || "未知") + "）");
+    error.upstreamCode = code;
+    throw error;
+  }
+  return result;
+}
+
+function neteaseNormalizeSong(song) {
+  if (!song || !song.id) return null;
+  const artists = Array.isArray(song.ar) ? song.ar : Array.isArray(song.artists) ? song.artists : [];
+  const album = song.al || song.album || {};
+  return {
+    id: String(song.id),
+    title: String(song.name || song.title || "未命名歌曲").slice(0, 100),
+    artist: artists.map(item => item && item.name).filter(Boolean).join(" / ").slice(0, 120),
+    albumName: String(album.name || "").slice(0, 120),
+    artworkUrl: String(album.picUrl || album.blurPicUrl || song.picUrl || "").slice(0, 1000)
+  };
+}
+
+function neteaseNormalizePlaylist(playlist) {
+  return {
+    id: String(playlist.id),
+    name: String(playlist.name || "未命名歌單").slice(0, 100),
+    coverImgUrl: String(playlist.coverImgUrl || playlist.coverImgIdUrl || "").slice(0, 1000),
+    trackCount: Math.max(0, Number(playlist.trackCount) || 0),
+    playCount: Math.max(0, Number(playlist.playCount) || 0),
+    creatorName: String(playlist.creator && playlist.creator.nickname || "").slice(0, 80),
+    userId: String(playlist.userId || playlist.creator && playlist.creator.userId || "")
+  };
+}
+
+function neteaseValidId(value) {
+  const id = String(value || "").trim();
+  return /^\d{1,24}$/.test(id) ? id : "";
+}
+
+async function neteasePlaylistSongs(playlistId, cookie) {
+  const detail = await neteaseApiRequest("v6/playlist/detail", { id: playlistId, n: 1000, s: 8 }, cookie);
+  const playlist = detail.playlist;
+  if (!playlist) throw new Error("找不到這個網易雲歌單");
+  const trackIds = Array.isArray(playlist.trackIds)
+    ? playlist.trackIds.slice(0, 1000).map(item => String(item && item.id || "")).filter(id => /^\d+$/.test(id))
+    : [];
+  let tracks = Array.isArray(playlist.tracks) ? playlist.tracks.slice(0, 1000) : [];
+  if (trackIds.length && tracks.length < trackIds.length) {
+    const collected = [];
+    for (let offset = 0; offset < trackIds.length; offset += 100) {
+      const ids = trackIds.slice(offset, offset + 100);
+      const query = { c: JSON.stringify(ids.map(id => ({ id: Number(id) }))) };
+      const result = await neteaseApiRequest("v3/song/detail", query, cookie);
+      if (Array.isArray(result.songs)) collected.push(...result.songs);
+    }
+    if (collected.length) tracks = collected;
+  }
+  return {
+    playlist: neteaseNormalizePlaylist(playlist),
+    songs: tracks.map(neteaseNormalizeSong).filter(Boolean)
+  };
+}
+
+export async function handleNeteaseMusicRequest(request, env, url, origin, reply) {
+  if (request.method !== "POST") return reply({ error: "Method not allowed" }, 405, origin);
+  if (origin !== "https://zzymumu.github.io") return reply({ error: "Forbidden" }, 403, origin);
+
+  let body;
+  try {
+    const raw = await request.text();
+    if (raw.length > 16000) return reply({ error: "音樂請求資料太長了" }, 413, origin);
+    body = JSON.parse(raw);
+  } catch (_) {
+    return reply({ error: "音樂請求格式不正確" }, 400, origin);
+  }
+
+  let cookie;
+  try {
+    cookie = neteaseParseCookie(body && body.cookie);
+  } catch (error) {
+    return reply({ error: error.message || "請重新連接網易雲帳號" }, 401, origin);
+  }
+
+  try {
+    const action = url.pathname.replace(/^\/music\/netease\/?/, "");
+    if (action === "status") {
+      const result = await neteaseApiRequest("w/nuser/account/get", {}, cookie);
+      const account = result.account || {};
+      const profile = result.profile || {};
+      const userId = String(profile.userId || account.id || "");
+      if (!userId) return reply({ error: "這份 Cookie 沒有登入中的網易雲帳號，請重新確認" }, 401, origin);
+      return reply({
+        ok: true,
+        account: {
+          userId,
+          nickname: String(profile.nickname || "網易雲使用者").slice(0, 80),
+          avatarUrl: String(profile.avatarUrl || "").slice(0, 1000),
+          vipType: Number(profile.vipType) || 0
+        }
+      }, 200, origin);
+    }
+
+    if (action === "playlists") {
+      const uid = neteaseValidId(body.userId);
+      if (!uid) return reply({ error: "網易雲帳號識別資料不正確" }, 400, origin);
+      const limit = Math.min(100, Math.max(1, Number(body.limit) || 100));
+      const offset = Math.max(0, Math.min(10000, Number(body.offset) || 0));
+      const result = await neteaseApiRequest("user/playlist", { uid, limit, offset, includeVideo: true }, cookie);
+      const playlists = Array.isArray(result.playlist) ? result.playlist.map(neteaseNormalizePlaylist) : [];
+      return reply({ ok: true, playlists, more: playlists.length === limit }, 200, origin);
+    }
+
+    if (action === "playlist") {
+      const id = neteaseValidId(body.playlistId);
+      if (!id) return reply({ error: "歌單編號不正確" }, 400, origin);
+      const result = await neteasePlaylistSongs(id, cookie);
+      return reply({ ok: true, playlist: result.playlist, songs: result.songs }, 200, origin);
+    }
+
+    if (action === "search") {
+      const keywords = String(body.keywords || "").trim().slice(0, 100);
+      if (!keywords) return reply({ error: "請先輸入歌名或歌手" }, 400, origin);
+      const limit = Math.min(30, Math.max(1, Number(body.limit) || 20));
+      const offset = Math.max(0, Math.min(500, Number(body.offset) || 0));
+      const result = await neteaseApiRequest("search/get", { s: keywords, type: 1, limit, offset }, cookie);
+      const songs = result.result && Array.isArray(result.result.songs) ? result.result.songs.map(neteaseNormalizeSong).filter(Boolean) : [];
+      return reply({ ok: true, songs }, 200, origin);
+    }
+
+    if (action === "song-url") {
+      const id = neteaseValidId(body.songId);
+      if (!id) return reply({ error: "歌曲編號不正確" }, 400, origin);
+      const result = await neteaseApiRequest("song/enhance/player/url/v1", {
+        ids: JSON.stringify([id]),
+        level: "standard",
+        encodeType: "mp3"
+      }, cookie);
+      const item = Array.isArray(result.data) ? result.data[0] : null;
+      if (!item || !item.url) {
+        return reply({ ok: false, error: "這首歌目前沒有可供網頁播放的完整音源，可能受版權或帳號權限限制，請改在網易雲音樂 App 開啟" }, 200, origin);
+      }
+      let stream;
+      try {
+        stream = new URL(item.url);
+      } catch (_) {
+        return reply({ ok: false, error: "網易雲沒有提供有效的播放連結" }, 502, origin);
+      }
+      const host = stream.hostname.toLowerCase();
+      if (stream.protocol !== "https:" || !(host.endsWith(".music.126.net") || host.endsWith(".music.163.com"))) {
+        return reply({ ok: false, error: "網易雲回傳的播放來源不受支援" }, 502, origin);
+      }
+      return reply({
+        ok: true,
+        url: stream.href,
+        level: String(item.level || "standard"),
+        bitrate: Number(item.br) || 0,
+        size: Number(item.size) || 0
+      }, 200, origin);
+    }
+
+    return reply({ error: "Unknown music action" }, 404, origin);
+  } catch (error) {
+    const message = String(error && error.message || "");
+    const status = Number(error && error.upstreamCode) === 301 ? 401 : 502;
+    return reply({ error: message.slice(0, 220) || "網易雲連線失敗，請稍後再試" }, status, origin);
+  }
+}
