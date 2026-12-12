@@ -28,6 +28,17 @@
       return u.href;
     }catch(_){return '';}
   }
+  function safeEmbedUrl(value){
+    const safe=safeUrl(value);if(!safe)return '';
+    try{
+      const u=new URL(safe),host=u.hostname.toLowerCase();
+      if(host==='www.youtube-nocookie.com'&&u.pathname.startsWith('/embed/'))return safe;
+      if(host==='open.spotify.com'&&u.pathname.startsWith('/embed/'))return safe;
+      if(host==='embed.music.apple.com')return safe;
+      if(host==='music.163.com'&&u.pathname==='/outchain/player')return safe;
+    }catch(_){}
+    return '';
+  }
   function safeAudioUrl(value){
     const safe=safeUrl(value);if(!safe)return '';
     try{
@@ -105,7 +116,7 @@
         id:id,title:String(item.title||'未命名歌曲').trim().slice(0,100),
         artist:String(item.artist||'').trim().slice(0,100),albumName:String(item.albumName||'').trim().slice(0,120),
         link:link,provider:provider,artworkUrl:safeUrl(item.artworkUrl),previewUrl:safeAudioUrl(item.previewUrl),
-        embedUrl:buildEmbedUrl(link,provider),createdAt:Number(item.createdAt)||Date.now(),
+        embedUrl:safeEmbedUrl(item.embedUrl)||buildEmbedUrl(link,provider),createdAt:Number(item.createdAt)||Date.now(),
         updatedAt:Number(item.updatedAt)||Date.now(),favorite:item.favorite===true
       };
     }).filter(Boolean):[];
@@ -202,7 +213,7 @@
     const song=findSong(state.currentSongId);
     const title=islandButton.querySelector('.music-island-title');
     if(title)title.textContent=song?song.title:'正在播放';
-    globalHost.classList.toggle('visible',!!playerNode&&playerNode.parentElement===globalStage);
+    globalHost.classList.toggle('visible',!!playerNode);
   }
   function coverHtml(song,size){
     const style='width:'+size+'px;height:'+size+'px';
@@ -262,7 +273,7 @@
     playerSlot.classList.toggle('visible',!!playerNode||!!state.currentSongId);
     if(playerNode){
       playerSlot.appendChild(playerNode);
-      if(globalHost)globalHost.classList.remove('visible');
+      updateIsland();
     }else if(state.currentSongId){
       const song=findSong(state.currentSongId);
       playerSlot.innerHTML=song?'<div class="music-player-placeholder">'+coverHtml(song,42)+'<div class="music-song-info"><div class="music-song-title">'+esc(song.title)+'</div><div class="music-song-artist">上次播放 · 點一下繼續</div></div><button class="music-round-action play" data-music-action="play" data-song-id="'+esc(song.id)+'">▶</button></div>':'';
@@ -451,7 +462,7 @@
     if(!playerNode||!playerSlot)return;
     playerSlot.appendChild(playerNode);
     playerSlot.classList.add('visible');
-    if(globalHost)globalHost.classList.remove('visible');
+    updateIsland();
   }
   function detach(){
     ensureGlobalHost();
