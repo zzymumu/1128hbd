@@ -291,7 +291,7 @@
     const song={
       id:'netease:'+id,title:String(item.title||'未命名歌曲').slice(0,100),artist:String(item.artist||'').slice(0,120),
       albumName:String(item.albumName||'').slice(0,120),link:link,provider:'netease',
-      artworkUrl:safeUrl(item.artworkUrl||''),previewUrl:'',embedUrl:'',createdAt:existing?existing.createdAt:Date.now(),
+      artworkUrl:safeUrl(item.artworkUrl||''),previewUrl:'',embedUrl:buildEmbedUrl(link,'netease'),createdAt:existing?existing.createdAt:Date.now(),
       updatedAt:Date.now(),favorite:existing?existing.favorite:false
     };
     if(existing){Object.assign(existing,song);return existing}
@@ -648,16 +648,24 @@
     }
     let kind='',audioSrc='';
     if(song.provider==='netease'){
-      try{
-        const cookie=await getNeteaseCookie();
-        if(!cookie){toast('請先連接你的網易雲音樂帳號');return}
-        const neteaseId=extractId(song.link,'netease');
-        if(!neteaseId){toast('找不到這首歌的網易雲編號');return}
-        const result=await neteaseRequest('song-url',{songId:neteaseId},cookie);
-        audioSrc=safeAudioUrl(result.url);
-        if(!audioSrc){toast(result.error||'這首歌目前無法在網頁播放，請到網易雲音樂 App 開啟');return}
-        kind='audio';
-      }catch(error){toast(error.message||'網易雲播放連線失敗');return}
+      const cookie=await getNeteaseCookie();
+      if(cookie){
+        try{
+          const neteaseId=extractId(song.link,'netease');
+          if(!neteaseId)throw new Error('找不到這首歌的網易雲編號');
+          const result=await neteaseRequest('song-url',{songId:neteaseId},cookie);
+          audioSrc=safeAudioUrl(result.url);
+          if(!audioSrc)throw new Error(result.error||'網易雲目前沒有提供可播放的完整音源');
+          kind='audio';
+        }catch(error){
+          if(song.embedUrl){kind='embed';toast((error.message||'網易雲播放連線失敗')+'，先改用官方播放器')}
+          else{toast(error.message||'網易雲播放連線失敗');return}
+        }
+      }else if(song.embedUrl){
+        kind='embed';
+      }else{
+        toast('請先連接你的網易雲音樂帳號');return;
+      }
     }else if(song.previewUrl){
       kind='audio';audioSrc=song.previewUrl;
     }else if(song.embedUrl){
