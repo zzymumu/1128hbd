@@ -15425,7 +15425,7 @@ function weatherDescription(code,isDay){
     }
     if(id==="music"){
       if(window.MusicApp&&typeof window.MusicApp.render==="function"){
-        window.MusicApp.render(appWindow,{apiBase:LINE_API_URL.replace(/\\/chat$/,"")});
+        window.MusicApp.render(appWindow,{apiBase:LINE_API_URL.replace(/\/chat$/,"")});
       }else{
         appWindow.innerHTML=appShell("音樂",'<div class="line-empty"><div class="line-empty-icon">♫</div><strong>音樂載入中</strong><p>請稍後再開啟</p></div>');
       }
