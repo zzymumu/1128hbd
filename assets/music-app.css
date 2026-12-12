@@ -65,7 +65,7 @@
 .music-player-head button{border:0;background:#f1f2f5;border-radius:50%;width:28px;height:28px;color:#626873}
 .music-player-media{padding:0 9px 9px}
 .music-player-media iframe{display:block;width:100%;height:200px;border:0;border-radius:11px;background:#111}
-.music-player-media audio{display:block;width:100%;height:42px}
+.music-player-media audio{display:block;width:100%;height:54px;min-height:54px}
 .music-player-note{font-size:9px;color:#9a9ea7;padding:0 11px 9px;line-height:1.45}
 .music-tabbar{height:52px;flex:0 0 52px;display:flex;align-items:stretch;justify-content:space-around;border-top:1px solid #e7e9ee;background:#fff;padding-bottom:env(safe-area-inset-bottom,0)}
 .music-tab{flex:1;border:0;background:transparent;color:#9a9ea7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:9px}
