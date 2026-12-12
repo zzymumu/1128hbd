@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "worker/index.js"
+      - "worker/netease-music.js"
       - "migrations/**"
       - ".github/workflows/cloudflare-worker.yml"
   workflow_dispatch:
