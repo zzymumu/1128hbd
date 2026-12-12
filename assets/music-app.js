@@ -368,6 +368,7 @@
   function addSongToPlaylist(songId,playlistId){
     const playlist=getPlaylist(playlistId),song=findSong(songId);if(!playlist||!song)return;
     if(!playlist.songIds.includes(songId))playlist.songIds.push(songId);
+    if(playlistId==='favorites')song.favorite=true;
     persist();pickerSongId='';renderMain();toast('已加入「'+playlist.name+'」');
   }
   function toggleFavorite(songId){
@@ -545,6 +546,7 @@
     if(action==='open-playlist'){activePlaylistId=button.dataset.playlistId||'';activeTab='playlist';renderMain();renderTabs();return}
     if(action==='remove-from-playlist'){
       const p=getPlaylist(activePlaylistId);if(p)p.songIds=p.songIds.filter(function(songId){return songId!==id});
+      if(activePlaylistId==='favorites'){const song=findSong(id);if(song)song.favorite=false}
       persist();renderMain();return;
     }
     if(action==='delete-song'){deleteSong(id);return}
