@@ -237,6 +237,7 @@
     }
   }
   async function clearNeteaseSession(){
+    cancelLoad();if(findSong(playerSongId)?.provider==="netease")stopPlayer();
     neteaseCookieMemory='';
     try{await authStoreRequest('readwrite',function(store){return store.delete(AUTH_RECORD_KEY)})}catch(_){}
     state.neteaseAccount=null;state.neteasePlaylists=[];neteaseSearchResults=[];
@@ -368,7 +369,7 @@
     const song=findSong(state.currentSongId);
     const title=islandButton.querySelector('.music-island-title');
     if(title)title.textContent=song?song.title:'正在播放';
-    globalHost.classList.toggle('visible',!!playerNode);
+    globalHost.classList.toggle('visible',!!playerNode&&(!audioElement||playerIsPlaying||playerNode.parentElement===globalStage));
   }
   function updateSongRowButtons(){
     if(!appWindow)return;
@@ -557,6 +558,122 @@
     if(state.currentSongId===songId)stopPlayer();
     persist();renderMain();
   }
+  let playVersion=0, pendingAudio=null, activeBlob='';
+  function cancelLoad(){
+    playVersion++;
+    if(pendingAudio)pendingAudio.abort();
+    pendingAudio=null;
+  }
+  function releaseBlob(){
+    if(activeBlob)URL.revokeObjectURL(activeBlob);
+    activeBlob='';
+  }
+  function parseLyrics(raw){
+    const rows=[], offset=Number((raw.match(/\[offset:([+-]?\d+)\]/i)||[])[1]||0);
+    for(const line of raw.split(/\r?\n/)){
+      const stamp=/\[(\d+):(\d{1,2})(?:[.:](\d+))?\]/g;
+      const label=line.replace(stamp,'').trim();
+      if(!label)continue;
+      for(const m of line.matchAll(stamp)){
+        rows.push({time:+m[1]*60 + +m[2] + Number('0.'+(m[3]||0))-offset/1000,label});
+      }
+    }
+    return rows.sort((a,b)=>a.time-b.time);
+  }
+  function addNowPlaying(node,head,media,audio,song){
+    audio.controls=false;
+    audio.hidden=true;
+    const panel=document.createElement('div');
+    panel.className='np-lines';
+    const bar=document.createElement('div');
+    bar.className='np-bar';
+    bar.innerHTML='<button type="button" class="np-toggle" aria-label="播放">▶</button><button type="button" class="np-track" aria-label="展開歌詞"><span></span></button><input type="range" min="0" step="0.1" value="0" aria-label="播放進度"><small>0:00</small><button type="button" class="np-expand">歌詞</button>';
+    media.append(panel,bar);
+    const toggle=bar.firstChild,track=bar.children[1],seek=bar.children[2],clock=bar.children[3],expand=bar.lastChild;
+    let rows=[],selected=-1,requested=false,manualUntil=0;
+    function sync(){
+      const t=audio.currentTime||0,d=Number.isFinite(audio.duration)?audio.duration:0;
+      seek.disabled=!d;
+      seek.max=d||1;seek.value=t;
+      track.firstChild.style.width=(d?100*t/d:0)+'%';
+      clock.textContent=Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+      toggle.textContent=audio.error?'↻':audio.paused?'▶':'Ⅱ';
+      toggle.setAttribute('aria-label',audio.error?'重試':audio.paused?'播放':'暫停');
+      if(!node.classList.contains('np-open')||!rows.length)return;
+      let i=rows.findIndex(r=>r.time>t);
+      i=(i<0?rows.length:i)-1;
+      if(i===selected)return;
+      panel.children[selected]?.classList.remove('current');
+      selected=i;
+      const line=panel.children[i];
+      if(line)line.classList.add('current');
+      if(Date.now()>manualUntil)panel.scrollTo({top:line?line.offsetTop-(panel.clientHeight-line.offsetHeight)/2:0,behavior:'smooth'});
+    }
+    async function lyrics(){
+      requested=true;
+      if(song.provider!=='netease'){panel.textContent='此試聽片段沒有同步歌詞';return}
+      panel.textContent='正在載入歌詞…';
+      try{
+        const result=await neteaseRequest('lyrics',{songId:extractId(song.link,'netease')});
+        const raw=result.lyric||'';
+        rows=parseLyrics(raw);
+        panel.textContent=rows.length?'':raw||(result.instrumental?'純音樂':'這個版本暫無歌詞');
+        for(const row of rows){
+          const line=document.createElement('button');
+          line.type='button';line.textContent=row.label;
+          line.onclick=()=>{if(!seek.disabled){manualUntil=0;audio.currentTime=Math.max(0,row.time);sync()}};
+          panel.append(line);
+        }
+        sync();
+      }catch(_){requested=false;panel.textContent='歌詞載入失敗，收起再展開即可重試'}
+    }
+    function flip(){
+      const open=node.classList.toggle('np-open');
+      expand.textContent=open?'收起':'歌詞';
+      expand.setAttribute('aria-expanded',String(open));
+      selected=-1;
+      panel.querySelector('.current')?.classList.remove('current');
+      manualUntil=0;sync();
+      if(open&&!requested)lyrics();
+    }
+    panel.ontouchstart=panel.onwheel=()=>{manualUntil=Date.now()+4000};
+    head.onclick=e=>{if(node.parentElement===playerSlot&&!e.target.closest('button'))flip()};
+    expand.onclick=track.onclick=flip;
+    toggle.onclick=()=>playSong(song.id);
+    seek.oninput=()=>{manualUntil=0;audio.currentTime=+seek.value;sync()};
+    for(const event of ['timeupdate','durationchange','play','pause','error','seeking','emptied'])audio.addEventListener(event,sync);
+    sync();
+  }
+  async function recoverAudio(audio,song,node){
+    const note=node.querySelector('.music-player-note');
+    const version=playVersion;
+    const failed=()=>{note.textContent='此音源無法播放，請按 ↻ 重試或 ↗ 到原平台收聽'};
+    if(song.provider!=='netease'||audio.dataset.retried){failed();return}
+    audio.dataset.retried='1';
+    note.textContent='正在重新取得相容音源…';
+    const controller=new AbortController();
+    pendingAudio=controller;
+    const timer=setTimeout(()=>controller.abort(),30000);
+    try{
+      const response=await fetch(apiBase+'/music/netease/song-url',{
+        method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'omit',
+        signal:controller.signal,body:JSON.stringify({songId:extractId(song.link,'netease'),cookie:neteaseCookieMemory,media:true})
+      });
+      if(!response.ok||!/^audio\//i.test(response.headers.get('content-type')||''))throw Error();
+      const blob=await response.blob();
+      if(!blob.size)throw Error();
+      if(version!==playVersion||audio!==audioElement)return;
+      activeBlob=URL.createObjectURL(blob);
+      audio.src=activeBlob;
+      note.textContent='點進度條查看歌詞';
+      await audio.play();
+    }catch(e){
+      if(version===playVersion&&audio===audioElement){
+        if(e.name==='NotAllowedError')note.textContent='請按 ▶ 開始播放';
+        else failed();
+      }
+    }finally{clearTimeout(timer);if(pendingAudio===controller)pendingAudio=null}
+  }
   function buildPlayerCard(song,kind,audioSrc){
     const node=document.createElement('section');node.className='music-player-card';
     const head=document.createElement('div');head.className='music-player-head';
@@ -564,35 +681,39 @@
     const media=document.createElement('div');media.className='music-player-media';
     if(kind==='audio'){
       const audio=document.createElement('audio');audio.controls=true;audio.preload='auto';audio.playsInline=true;audio.setAttribute('aria-label','播放 '+song.title);audio.src=audioSrc||song.previewUrl;
-      media.appendChild(audio);audioElement=audio;
+      media.appendChild(audio);audioElement=audio;addNowPlaying(node,head,media,audio,song);
       audio.addEventListener('loadedmetadata',function(){
+        if(audio!==audioElement)return;
         if(state.currentSongId===song.id&&state.currentTime>0&&state.currentTime<audio.duration-1){try{audio.currentTime=state.currentTime}catch(_){}}
         updateMediaSession(song,audio);
       });
       audio.addEventListener('timeupdate',function(){
+        if(audio!==audioElement)return;
         if(state.currentSongId!==song.id)return;
         state.currentTime=audio.currentTime||0;
         if(Date.now()-lastSavedTime>5000){lastSavedTime=Date.now();persist()}
         try{if(navigator.mediaSession&&audio.duration)navigator.mediaSession.setPositionState({duration:audio.duration,playbackRate:audio.playbackRate,position:audio.currentTime})}catch(_){}
       });
       audio.addEventListener('playing',function(){
+        if(audio!==audioElement)return;
         playerIsPlaying=true;updateIsland();updateSongRowButtons();
         try{if(navigator.mediaSession)navigator.mediaSession.playbackState='playing'}catch(_){}
       });
       audio.addEventListener('pause',function(){
+        if(audio!==audioElement)return;
         playerIsPlaying=false;persist();updateIsland();updateSongRowButtons();
         try{if(navigator.mediaSession)navigator.mediaSession.playbackState='paused'}catch(_){}
       });
       audio.addEventListener('ended',function(){
+        if(audio!==audioElement)return;
         playerIsPlaying=false;state.currentTime=0;persist();updateSongRowButtons();
         if(state.repeat==='one'){audio.currentTime=0;audio.play().catch(function(){})}
         else{try{if(navigator.mediaSession)navigator.mediaSession.playbackState='paused'}catch(_){}updateIsland()}
       });
       audio.addEventListener('error',function(){
+        if(audio!==audioElement)return;
         playerIsPlaying=false;updateIsland();updateSongRowButtons();
-        const code=audio.error?audio.error.code:0;
-        const message=code===2?'音源連線中斷，請重新點擊播放':code===3?'音源格式無法解碼，這個版本可能不受 Safari 支援':code===4?'這個音源格式或網址不受瀏覽器支援':'音源載入失敗，請稍後再試';
-        toast(message,5000);
+        recoverAudio(audio,song,node);
       });
     }else{
       const iframe=document.createElement('iframe');
@@ -605,7 +726,7 @@
     controls.innerHTML='<button type="button" data-music-action="previous" aria-label="上一首">Ⅱ◀</button><button type="button" data-music-action="shuffle" aria-label="隨機播放">⤨</button><button type="button" data-music-action="repeat" aria-label="循環播放">↻</button><button type="button" data-music-action="next" aria-label="下一首">▶Ⅱ</button><button type="button" data-music-action="stop-player" aria-label="停止播放">×</button>';
     node.appendChild(head);node.appendChild(media);node.appendChild(controls);
     const note=document.createElement('div');note.className='music-player-note';
-    note.textContent=song.provider==='netease'?'已透過你的網易雲帳號取得音源；若未自動播放，請按播放器內的播放鍵':kind==='audio'?'官方提供的免費試聽片段；完整歌曲可能需要原平台授權或訂閱':'使用原平台官方嵌入播放器；播放與帳號限制依平台規則而定';
+    note.textContent=song.provider==='netease'?'點進度條查看歌詞':kind==='audio'?'官方提供的免費試聽片段；完整歌曲可能需要原平台授權或訂閱':'使用原平台官方嵌入播放器；播放與帳號限制依平台規則而定';
     node.appendChild(note);
     return node;
   }
@@ -645,12 +766,14 @@
   function detach(){
     ensureGlobalHost();
     if(playerNode&&globalStage){
+      if(playerNode.classList.contains('np-open'))playerNode.querySelector('.np-expand').click();
       globalStage.appendChild(playerNode);
       globalHost.classList.add('visible');
       updateIsland();
     }else if(globalHost)globalHost.classList.remove('visible');
   }
   function stopPlayer(){
+    cancelLoad();releaseBlob();
     if(audioElement){try{audioElement.pause();audioElement.removeAttribute('src');audioElement.load()}catch(_){}}
     if(playerNode)playerNode.remove();
     playerNode=null;audioElement=null;playerSongId='';playerIsPlaying=false;
@@ -660,7 +783,10 @@
   }
   async function playSong(songId){
     const song=findSong(songId);if(!song)return;
-    if(playerNode&&playerSongId===song.id){
+    cancelLoad();
+    const version=playVersion;
+    if(playerNode&&playerSongId===song.id&&!audioElement?.error){
+      if(audioElement&&!audioElement.paused){audioElement.pause();return}
       if(audioElement&&audioElement.paused){
         try{
           const retry=audioElement.play();
@@ -672,15 +798,18 @@
     let kind='',audioSrc='';
     if(song.provider==='netease'){
       const cookie=await getNeteaseCookie();
+      if(version!==playVersion)return;
       if(!cookie){toast('請先連接你的網易雲音樂帳號',3500);return}
       try{
         const neteaseId=extractId(song.link,'netease');
         if(!neteaseId)throw new Error('找不到這首歌的網易雲編號');
         const result=await neteaseRequest('song-url',{songId:neteaseId},cookie);
+        if(version!==playVersion)return;
         audioSrc=safeAudioUrl(result.url);
         if(!audioSrc)throw new Error(result.error||'網易雲沒有提供這首歌可播放的音源');
         kind='audio';
       }catch(error){
+        if(version!==playVersion)return;
         toast(error.message||'網易雲播放連線失敗，請稍後再試',5000);
         return;
       }
@@ -695,6 +824,7 @@
       if(!opened)toast('請允許開啟原平台頁面');
       return;
     }
+    releaseBlob();
     const resumeTime=state.currentSongId===song.id?state.currentTime:0;
     if(audioElement){try{audioElement.pause()}catch(_){}}
     if(playerNode)playerNode.remove();
@@ -708,8 +838,10 @@
     if(kind==='audio'){
       try{
         audioElement.load();
-        const playPromise=audioElement.play();
+        const started=audioElement;
+        const playPromise=started.play();
         if(playPromise&&typeof playPromise.catch==='function')playPromise.catch(function(error){
+          if(started!==audioElement||started.error||error.name==='AbortError')return;
           playerIsPlaying=false;updateSongRowButtons();updateIsland();
           const message=error&&error.name==='NotAllowedError'?'音源已取得，但 Safari 需要你再按一次歌曲旁或播放器內的播放鍵':'音源已取得，但瀏覽器未能開始播放，請按播放器內的播放鍵';
           toast(message,5000);
@@ -721,7 +853,7 @@
     }else{
       toast('已開啟官方播放器；如未自動播放，請點擊播放器內的播放鍵');
     }
-    if(inMusicApp){renderMain();renderPlayerSlot()}
+    if(inMusicApp)renderMain();
     updateIsland();updateSongRowButtons();
   }
 

@@ -135,3 +135,25 @@
 .music-netease-result-info small{overflow:hidden;color:#9296a0;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
 .music-netease-result button{width:27px;height:27px;flex:0 0 27px;border:0;border-radius:50%;background:#f1eff4;color:#65616b;font-size:11px}
 .music-netease-result button:first-of-type{background:#292d37;color:#fff}
+
+.music-app-root{position:relative}
+.music-player-media audio[hidden],.np-lines,.np-bar input,.music-global-stage .np-expand{display:none}
+.np-bar{display:flex;gap:8px;align-items:center}
+.np-bar button,.np-lines button{border:none;background:none;color:inherit;font:inherit;cursor:pointer}
+.np-bar .np-toggle{font-size:19px;width:40px;height:42px}
+.np-bar .np-expand{color:#b5355d;font-size:13px;height:42px;min-width:44px}
+.np-bar small{font-size:11px;font-variant-numeric:tabular-nums}
+.np-bar .np-track{flex:1;position:relative;height:42px;padding:0}
+.np-track:before,.np-track span{position:absolute;left:0;top:19px;height:4px;border-radius:4px;background:#e6e6ea;width:100%;content:""}
+.np-track span{background:#d44873;width:0}
+.music-player-slot .np-open{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;color:white;background:radial-gradient(ellipse at top left,#874865,transparent 73%),linear-gradient(150deg,#433749,#191a28);padding:12px 9px 24px;border:none;border-radius:0}
+.np-open .music-song-title,.np-open .np-expand{color:white}
+.np-open .music-song-artist,.np-open .music-player-note{color:#ffffffba}
+.np-open .music-player-media{display:flex;flex-direction:column;min-height:0;flex:1}
+.np-open .np-lines{display:block;position:relative;overflow:auto;overscroll-behavior:contain;flex:1;padding:10vh 6px;color:#ffffffa8;white-space:pre-line;mask-image:linear-gradient(transparent,black 12%,black 88%,transparent)}
+.np-lines button{display:block;width:100%;padding:10px 0;text-align:left;font-size:23px;line-height:1.42;font-weight:700;color:#ffffff80;transition:color .25s}
+.np-lines .current{color:white}
+.np-open .np-track{display:none}
+.np-open input{display:block;min-width:0;flex:1;accent-color:white;height:42px}
+.np-open .music-player-controls button{background:#ffffff1f;color:white;width:44px;height:40px;font-size:16px}
+.music-global-stage .np-track{pointer-events:none}

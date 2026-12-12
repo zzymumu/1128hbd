@@ -300,6 +300,12 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
       return reply({ ok: true, songs }, 200, origin);
     }
 
+    if (action === "lyrics") {
+      const id = neteaseValidId(body.songId);
+      if (!id) return reply({error:"歌曲編號不正確"},400,origin);
+      const data = await neteaseApiRequest("song/lyric", {id, lv:-1, kv:-1, tv:-1}, cookie);
+      return reply({ok:true, lyric:String(data.lrc?.lyric || "").slice(0,64000), instrumental:!!data.nolyric},200,origin);
+    }
     if (action === "song-url") {
       const id = neteaseValidId(body.songId);
       if (!id) return reply({ error: "歌曲編號不正確" }, 400, origin);
@@ -356,6 +362,21 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
       // NetEase's song URL API may return its official music.126.net CDN over HTTP.
       // Accept only the trusted NetEase CDN hosts above, then upgrade the URL to HTTPS.
       if (stream.protocol === "http:") stream.protocol = "https:";
+      if (body.media === true) {
+        // Only use the fresh account-authorized URL. Never forward account cookies to the CDN.
+        if (stream.port || !host.endsWith(".music.126.net") || Number(item.size)>33554432)
+          return reply({error:"此音源無法使用相容播放"},422,origin);
+        const media = await fetch(stream.href, {redirect:"error",headers:{Accept:"audio/*",Referer:NETEASE_REFERER}});
+        const type = (media.headers.get("content-type")||"").split(";")[0].toLowerCase();
+        const size = Number(media.headers.get("content-length"));
+        if (!media.ok || !(size>0 && size<=33554432) || !(type.startsWith("audio/") || type==="application/octet-stream"))
+          return reply({error:"音源無法載入"},502,origin);
+        return new Response(media.body,{headers:{
+          "Content-Type":type==="application/octet-stream"?"audio/mpeg":type,
+          "Access-Control-Allow-Origin":origin, "Cache-Control":"private, no-store",
+          "X-Content-Type-Options":"nosniff"
+        }});
+      }
       return reply({
         ok: true,
         url: stream.href,
