@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-24 -24 418 368" role="img"><defs>
+  <g id="hamster-base" stroke="#21170f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="119" cy="101" r="27" fill="#8b5a3c"/>
+    <circle cx="251" cy="101" r="27" fill="#8b5a3c"/>
+    <circle cx="119" cy="101" r="12" fill="#c98d68" stroke="none"/>
+    <circle cx="251" cy="101" r="12" fill="#c98d68" stroke="none"/>
+    <path d="M65 184 C65 119 111 77 185 77 C259 77 305 119 305 184 C305 250 263 289 185 289 C107 289 65 250 65 184Z" fill="#fff9ef"/>
+    <path d="M69 164 C66 116 112 80 185 80 C258 80 304 116 301 164 C268 148 228 143 185 147 C142 143 102 148 69 164Z" fill="#8b5a3c" stroke="none"/>
+    <path d="M69 164 C102 148 142 143 185 147 C228 143 268 148 301 164" fill="none" stroke="#21170f" stroke-width="6"/>
+    <ellipse cx="126" cy="216" rx="18" ry="11" fill="#f6a9ad" stroke="none"/>
+    <ellipse cx="244" cy="216" rx="18" ry="11" fill="#f6a9ad" stroke="none"/>
+  </g>
+</defs><g>
+  <use href="#hamster-base" xlink:href="#hamster-base"/>
+  <path d="M133 180l30 11 M237 180l-30 11" stroke="#21170f" stroke-width="9" stroke-linecap="round"/>
+  <path d="M140 198q10-7 19 0 M211 198q10-7 19 0" fill="none" stroke="#21170f" stroke-width="6" stroke-linecap="round"/>
+  <path d="M172 224 Q185 210 198 224 L194 238 Q185 246 176 238Z" fill="#9b6658" stroke="#21170f" stroke-width="5"/>
+  <path d="M270 92l9-17 9 17 18 4-14 12 3 18-16-9-16 9 3-18-14-12Z" fill="#f49aa2" stroke="#21170f" stroke-width="4"/>
+  <path d="M45 227q-18-12 0-23 M51 250q-20-8-5-22 M321 228q18-12 0-23" fill="none" stroke="#21170f" stroke-width="6" stroke-linecap="round"/>
+  <path d="M126 254q-8 18 8 24 M244 254q8 18-8 24" fill="none" stroke="#21170f" stroke-width="10" stroke-linecap="round"/>
+</g></svg>
