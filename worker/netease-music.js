@@ -410,6 +410,39 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
   return failure;
 }
 
+// Called only when the device actually reports a 30-second file.
+// Match the catalog recording before considering any other account rendition.
+async function longerRenditions(id, cookie, origin) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6500);
+  try {
+    const detail = await neteaseApiRequest("v3/song/detail", {
+      c:JSON.stringify([{id:Number(id)}])
+    }, cookie, controller.signal);
+    const track = detail.songs?.find(song => String(song.id) === id);
+    const duration = Number(track?.dt || track?.duration);
+    const urls = new Set();
+    if (Number.isFinite(duration) && duration > 35000) {
+      const choices = await Promise.allSettled(["higher","exhigh"].map(level =>
+        neteaseApiRequest("song/enhance/player/url/v1",
+          {ids:JSON.stringify([id]),level,encodeType:"mp3"}, cookie,controller.signal)));
+      for (const result of choices) {
+        if (result.status !== "fulfilled") {
+          if (Number(result.reason?.upstreamCode) === 301) throw result.reason;
+          continue;
+        }
+        const data=result.value.data;
+        const item=Array.isArray(data)?data.find(row=>String(row?.id)===id):data;
+        if (!item?.url || String(item.id)!==id || Number(item.code)!==200 || isPreview(item)) continue;
+        try { urls.add(authorizedStream(item.url).href); } catch (_) {}
+      }
+    }
+    return Response.json({ok:true, songId:id, durationMs:duration||0, urls:[...urls]},{
+      headers:{"Access-Control-Allow-Origin":origin,"Cache-Control":"private, no-store"}
+    });
+  } finally { clearTimeout(timer); }
+}
+
 export async function handleNeteaseMusicRequest(request, env, url, origin, reply) {
   if (request.method === "GET" && url.pathname === "/music/netease/stream" && origin === "https://zzymumu.github.io") {
     try { return await playRange(request,url,origin,reply); }
@@ -485,6 +518,11 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
       if (!id) return reply({error:"歌曲編號不正確"},400,origin);
       const data = await neteaseApiRequest("song/lyric", {id, lv:-1, kv:-1, tv:-1}, cookie);
       return reply({ok:true, lyric:String(data.lrc?.lyric || "").slice(0,64000), instrumental:!!data.nolyric},200,origin);
+    }
+    if (action === "track-options") {
+      const id=neteaseValidId(body.songId);
+      if(!id || !Number.isSafeInteger(Number(id)))return reply({error:"歌曲編號不正確"},400,origin);
+      return await longerRenditions(id,cookie,origin);
     }
     if (action === "song-url") {
       const id = neteaseValidId(body.songId);

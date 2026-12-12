@@ -833,6 +833,71 @@
       }
     }finally{clearTimeout(timer);if(pendingAudio===controller)pendingAudio=null}
   }
+  function verifyShortTrack(audio,song,note){
+    if(audio!==audioElement||song.provider!=='netease'||audio.paused||
+        Math.abs(audio.duration-30)>1||!Number.isFinite(audio.duration)||audio.checkedClip)return;
+    const id=String(extractId(song.link,'netease'));
+    if(!/^\d{1,24}$/.test(id))return;
+    audio.checkedClip=true;
+    const oldSrc=audio.src, oldRoute=audio.route, oldPreview=audio.isPreview, oldPublic=audio.publicPlaying;
+    const valid=()=>audio===audioElement&&audio.src===oldSrc&&!audio.paused&&!audio.ended;
+    const restore=()=>{
+      if(audio!==audioElement||!audio.restoreClip)return;
+      audio.restoreClip=null;
+      clearTimeout(audio.streamTimer);
+      audio.route=oldRoute;audio.isPreview=oldPreview;audio.publicPlaying=oldPublic;
+      audio.src=oldSrc;
+      audio.load();
+      audio.play().catch(()=>{if(audio===audioElement)note.textContent='請按 ▶ 繼續播放試聽'});
+    };
+    async function findLonger(){
+      const data=await neteaseRequest('track-options',{songId:id});
+      if(!valid()||data.songId!==id||!(data.durationMs>35000)||!Array.isArray(data.urls))return;
+      const expected=data.durationMs/1000;
+      for(const raw of data.urls.slice(0,2)){
+        const src=safeAudioUrl(raw);
+        if(!src||src===oldSrc||src===audio.initialDirect)continue;
+        const u=new URL(src);
+        if(u.protocol!=='https:'||u.port||!/(^|\.)music\.(126\.net|163\.com)$/.test(u.hostname))continue;
+        if(!valid())return;
+        const probe=document.createElement('audio');
+        const matches=await new Promise(resolve=>{
+          const finish=ok=>{
+            clearTimeout(timeout);
+            probe.onloadedmetadata=probe.onerror=null;
+            probe.removeAttribute('src');probe.load();
+            resolve(ok);
+          };
+          const timeout=setTimeout(()=>finish(false),4000);
+          probe.preload='metadata';
+          probe.onerror=()=>finish(false);
+          probe.onloadedmetadata=()=>finish(Number.isFinite(probe.duration)&&probe.duration>34&&
+            Math.abs(probe.duration-expected)<=Math.max(2,expected*0.015));
+          probe.src=src;
+          probe.load();
+        });
+        if(!valid())return;
+        if(!matches)continue;
+        audio.restoreClip=restore;
+        audio.publicPlaying=false;audio.isPreview=false;audio.route='帳號直連';
+        audio.removeAttribute('crossorigin');
+        audio.src=src;
+        audio.load();
+        note.textContent='已找到相符曲長，正在切換…';
+        audio.streamTimer=setTimeout(restore,6500);
+        audio.play().catch(error=>{
+          if(!audio.restoreClip||audio!==audioElement)return;
+          if(error.name==='NotAllowedError'){
+            clearTimeout(audio.streamTimer);
+            note.textContent='請按 ▶ 播放帳號音源';
+          }else if(error.name!=='AbortError')restore();
+        });
+        return;
+      }
+    }
+    findLonger().catch(()=>{}); // Keep the playing clip if this optional check fails.
+  }
+
   function buildPlayerCard(song,kind,audioSrc,preview=false){
     const node=document.createElement('section');node.className='music-player-card';
     const head=document.createElement('div');head.className='music-player-head';
@@ -852,9 +917,10 @@
           }
         },8000);
       }
+      audio.addEventListener('durationchange',()=>{if(audio.readyState>=2)verifyShortTrack(audio,song,note)});
       audio.addEventListener('loadedmetadata',function(){
         if(audio!==audioElement)return;
-        if(state.currentSongId===song.id&&state.currentTime>0&&state.currentTime<audio.duration-1){try{audio.currentTime=state.currentTime}catch(_){}}
+        if(!audio.restoreClip&&state.currentSongId===song.id&&state.currentTime>0&&state.currentTime<audio.duration-1){try{audio.currentTime=state.currentTime}catch(_){}}
         updateMediaSession(song,audio);
       });
       audio.addEventListener('timeupdate',function(){
@@ -871,11 +937,11 @@
         if(song.provider==='netease'){
           const seconds=Math.round(audio.duration);
           const duration=Number.isFinite(seconds)&&seconds>0?' · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'';
-          const shortPublic=audio.publicPlaying&&seconds===30;
+          const shortPublic=seconds===30;
           const label=audio.isPreview?' · 試聽':shortPublic?' · 30 秒片段':audio.publicPlaying?' · 可能僅供試聽':'';
           const summary=audio.route+label+duration;
           note.textContent=summary+' · 點進度條查看歌詞';
-          if(audio.isPreview||audio.publicPlaying){
+          if(audio.isPreview||audio.publicPlaying||shortPublic){
             const currentSrc=audio.src;
             checkPlaybackAccount().then(status=>{
               if(audio===audioElement&&audio.src===currentSrc&&!audio.error&&note.textContent.startsWith(summary))
@@ -883,6 +949,8 @@
             });
           }
         }
+        audio.restoreClip=null;
+        verifyShortTrack(audio,song,note);
         playerIsPlaying=true;updateIsland();updateSongRowButtons();
         try{if(navigator.mediaSession)navigator.mediaSession.playbackState='playing'}catch(_){}
       });
@@ -900,6 +968,7 @@
       audio.addEventListener('error',function(){
         if(audio!==audioElement)return;
         playerIsPlaying=false;updateIsland();updateSongRowButtons();
+        if(audio.restoreClip){audio.restoreClip();return}
         if(!pendingAudio)recoverAudio(audio,song,node);
       });
     }else{
