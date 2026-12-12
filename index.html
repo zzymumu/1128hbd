@@ -5688,7 +5688,7 @@ function lineParseTransferAmount(value){
     const messageText=message=>{
       let value=String(message.content||"").trim();
       if(message.type==="image")value="分享了一張照片"+(value?"，補充說："+value:"");
-      else if(message.type==="sticker")value=value||("傳送了一張貼圖："+String(message.stickerLabel||message.stickerEmoji||"貼圖"));
+      else if(message.type==="sticker")value="貼圖「"+String(message.stickerLabel||message.stickerEmoji||"貼圖")+"」";
       else if(message.type==="music")value=value||("分享歌曲："+String(message.title||"")+(message.artist?" — "+message.artist:""));
       return value.replace(/\s+/g," ").slice(0,420);
     };
@@ -9316,8 +9316,7 @@ function linePageHtml(){
     if(message.type==="commerce_payment")return lineCommercePaymentPromptText(message);
     if(message.type==="commerce_search")return lineCommerceSearchPromptText(message);
     if(message.type==="image")return "分享了一張照片"+(message.content?"，補充說："+message.content:"");
-    if(message.type==="sticker"&&message.stickerImageData)return "傳了一張自訂貼圖（"+String(message.stickerLabel||"貼圖")+"）";
-    if(message.type==="sticker")return message.content||("傳了一張貼圖："+String(message.stickerLabel||"貼圖")+" "+String(message.stickerEmoji||""));
+    if(message.type==="sticker")return String(message.stickerLabel||message.stickerEmoji||"貼圖");
     return String(message.content||"");
   }
   function buildLineGroupSharedContext(){
@@ -9364,9 +9363,9 @@ function linePageHtml(){
         ? lineGroupPromptMessageText(pending)
         : type==="image"
         ? "妳在五月天群組分享了一張照片。請仔細觀察圖片中實際可見的內容，再讓團員自然接話，不要猜測畫面以外的資訊。"+(content?"\n妳補充說："+content:"")
-        : type==="sticker"&&payload.stickerImageData
-          ? "妳在五月天群組傳了一張自訂 LINE 貼圖（名稱："+String(payload.stickerLabel||"自訂貼圖")+"）。請辨認貼圖畫面、文字和表情真正傳達的意思，再自然接話，不要把它當成生活照片。"+(content?"\n妳補充說："+content:"")
-          : (content||"妳傳了一張貼圖："+String(payload.stickerLabel||"貼圖")+" "+String(payload.stickerEmoji||""));
+        : type==="sticker"
+          ? String(payload.stickerLabel||payload.stickerEmoji||"貼圖")
+          : content;
       const mentionedMembers=LINE_GROUP_MEMBERS.filter(member=>[member.nickname,lineGroupMemberDisplayName(member.id)].some(name=>messagePrompt.includes("@"+name)));
       const mentionInstruction=mentionedMembers.length?"【玩家本輪艾特】玩家明確點名："+mentionedMembers.map(member=>member.nickname).join("、")+"。請讓至少一位被點名的成員優先回應；其他人可以自然插話，但不要忽略艾特。不要把 @ 符號照抄到回覆中。\n":"";
       const fixed="【群組】五月天（怪獸、阿信、瑪莎、石頭、冠佑）\n"+mentionInstruction+"【玩家最新訊息】\n"+messagePrompt+"\n\n請接續群聊自然回應。";
@@ -9426,7 +9425,7 @@ function linePageHtml(){
   async function sendLineGroupSticker(sticker){
     if(!sticker)return;
     lineStickerPanelOpen=false;
-    await sendLineGroupPayload({type:"sticker",content:"妳傳了一張貼圖："+sticker.label,stickerId:sticker.id,stickerEmoji:sticker.emoji,stickerLabel:sticker.label});
+    await sendLineGroupPayload({type:"sticker",content:"",stickerId:sticker.id,stickerEmoji:sticker.emoji,stickerLabel:sticker.label});
   }
   async function clearLineGroupChatHistory(){
     if(lineGroupSending){showToast("大家正在回覆，等一下再清除喔");return}
@@ -10579,7 +10578,7 @@ function linePageHtml(){
   async function sendLineSticker(sticker){
     if(!sticker)return;
     if(lineView==="group-chat"){await sendLineGroupSticker(sticker);return}
-    await sendLinePayload({type:"sticker",content:"（妳傳了一張貼圖："+sticker.label+"）",stickerId:sticker.id,stickerEmoji:sticker.emoji,stickerLabel:sticker.label});
+    await sendLinePayload({type:"sticker",content:"",stickerId:sticker.id,stickerEmoji:sticker.emoji,stickerLabel:sticker.label});
   }
   function lineVoiceAudioMime(){
     const candidates=["audio/mp4","audio/webm;codecs=opus","audio/webm","audio/ogg;codecs=opus"];
@@ -12221,13 +12220,17 @@ function linePageHtml(){
       ];
     }
     if(message.type==="sticker"&&message.stickerImageData){
-      const label=String(message.stickerLabel||"自訂貼圖").slice(0,80);
+      const label=String(message.stickerLabel||message.stickerEmoji||"貼圖").slice(0,80);
+      const text=message.role==="assistant"?"（你先前傳送的貼圖："+label+"）":label;
       return [
-        {type:"text",text:"她傳了一張自訂 LINE 貼圖（名稱："+label+"）。請辨認貼圖畫面、文字和表情真正傳達的情緒或意思，再用你們平常聊天的方式接話；不要把它當成一般生活照片，也不要只說「收到貼圖」。"+(message.content?"她補充說："+message.content:"")+suffix},
+        {type:"text",text:text+suffix},
         {type:"image_url",image_url:{url:message.stickerImageData,detail:"low"}}
       ];
     }
-    if(message.type==="sticker")return (message.content||("她傳了一張貼圖："+(message.stickerLabel||"貼圖")))+suffix;
+    if(message.type==="sticker"){
+      const label=String(message.stickerLabel||message.stickerEmoji||"貼圖").trim().slice(0,80);
+      return (message.role==="assistant"?"（你先前傳送的貼圖："+label+"）":label)+suffix;
+    }
     if(message.type==="commerce")return lineCommercePromptText(message)+suffix;
     if(message.type==="commerce_payment")return lineCommercePaymentPromptText(message)+suffix;
     if(message.type==="commerce_search")return lineCommerceSearchPromptText(message)+suffix;
