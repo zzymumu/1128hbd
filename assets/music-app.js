@@ -307,7 +307,7 @@
         if(response.ok){
           const data=await response.json();
           meta.title=String(data.title||'').slice(0,100);
-          meta.artist=String(data.author_name||'').slice(0,100);
+          meta.artist=String(data.author_name||'').trim().toLowerCase()==='spotify'?'':String(data.author_name||'').slice(0,100);
           meta.artworkUrl=safeUrl(data.thumbnail_url);
           if(provider==='spotify'&&typeof data.html==='string'){
             const src=(data.html.match(/src=[\"']([^\"']+)[\"']/i)||[])[1]||'';
