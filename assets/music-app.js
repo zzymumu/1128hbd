@@ -184,6 +184,16 @@
     globalStage=globalHost.querySelector('.music-global-stage');
     islandButton=globalHost.querySelector('.music-island');
     islandButton.addEventListener('click',function(){if(typeof window.__phoneLaunchMusic==='function')window.__phoneLaunchMusic()});
+    globalHost.addEventListener('click',function(event){
+      const button=event.target.closest('[data-music-action]');if(!button)return;
+      const action=button.dataset.musicAction,id=button.dataset.songId||'';
+      if(action==='open-original'){const song=findSong(id);if(song)window.open(song.link,'_blank','noopener,noreferrer')}
+      else if(action==='stop-player')stopPlayer();
+      else if(action==='next')playAdjacent(1);
+      else if(action==='previous')playAdjacent(-1);
+      else if(action==='shuffle'){state.shuffle=!state.shuffle;persist()}
+      else if(action==='repeat'){state.repeat=state.repeat==='off'?'all':state.repeat==='all'?'one':'off';persist()}
+    });
   }
   function updateIsland(){
     ensureGlobalHost();
@@ -199,7 +209,7 @@
   }
   function songRow(song,context){
     const active=state.currentSongId===song.id;
-    return '<article class="music-song-row">'+coverHtml(song,52)+'<div class="music-song-info"><div class="music-song-title">'+esc(song.title)+'</div><div class="music-song-artist">'+esc(song.artist||'未知歌手')+'</div><div class="music-song-provider">'+esc(PROVIDERS[song.provider]||PROVIDERS.other)+'</div></div><div class="music-song-actions"><button class="music-round-action play" data-music-action="play" data-song-id="'+esc(song.id)+'" aria-label="播放">'+(active?'Ⅱ':'▶')+'</button><button class="music-round-action favorite '+(song.favorite?'active':'')+'" data-music-action="favorite" data-song-id="'+esc(song.id)+'" aria-label="收藏">'+(song.favorite?'♥':'♡')+'</button><button class="music-round-action" data-music-action="pick-playlist" data-song-id="'+esc(song.id)+'" aria-label="加入歌單">＋</button></div></article>';
+    return '<article class="music-song-row">'+coverHtml(song,52)+'<div class="music-song-info"><div class="music-song-title">'+esc(song.title)+'</div><div class="music-song-artist">'+esc(song.artist||'未知歌手')+'</div><div class="music-song-provider">'+esc(PROVIDERS[song.provider]||PROVIDERS.other)+'</div></div><div class="music-song-actions"><button class="music-round-action play" data-music-action="play" data-song-id="'+esc(song.id)+'" aria-label="播放">'+(active?'Ⅱ':'▶')+'</button><button class="music-round-action favorite '+(song.favorite?'active':'')+'" data-music-action="favorite" data-song-id="'+esc(song.id)+'" aria-label="收藏">'+(song.favorite?'♥':'♡')+'</button><button class="music-round-action" data-music-action="pick-playlist" data-song-id="'+esc(song.id)+'" aria-label="加入歌單">＋</button>'+(context==='playlist'?'<button class="music-round-action" data-music-action="remove-from-playlist" data-song-id="'+esc(song.id)+'" aria-label="從歌單移除">−</button>':'')+'</div></article>;
   }
   function playlistCard(playlist){
     const first=findSong(playlist.songIds[0]),art=first&&first.artworkUrl?'<img src="'+esc(first.artworkUrl)+'" alt="">':'♫';
@@ -211,8 +221,8 @@
   function emptyStateHtml(title,detail){
     return '<div class="music-empty"><div class="music-empty-icon">♫</div><b>'+esc(title)+'</b><br>'+esc(detail)+'</div>';
   }
-  function songList(songs){
-    return songs.length?'<div class="music-song-list">'+songs.map(function(song){return songRow(song)}).join('')+'</div>':emptyStateHtml('這裡還沒有歌曲','貼上音樂連結，就能開始建立自己的收藏');
+  function songList(songs,context){
+    return songs.length?'<div class="music-song-list">'+songs.map(function(song){return songRow(song,context)}).join('')+'</div>':emptyStateHtml('這裡還沒有歌曲','貼上音樂連結，就能開始建立自己的收藏');
   }
   function draftHtml(){
     if(!draftSong)return '';
@@ -237,20 +247,19 @@
       const playlist=getPlaylist(activePlaylistId);
       if(!playlist){activeTab='playlists';renderMain();return}
       const songs=playlist.songIds.map(findSong).filter(Boolean);
-      html='<div class="music-section-head"><button class="music-text-button" data-music-action="tab" data-tab="playlists">‹ 歌單</button><h3>'+esc(playlist.name)+'</h3><span style="font-size:10px;color:#999">'+songs.length+' 首</span></div>'+songList(songs.map(function(song){return Object.assign({},song,{_inPlaylist:true})}));
+      html='<div class="music-section-head"><button class="music-text-button" data-music-action="tab" data-tab="playlists">‹ 歌單</button><h3>'+esc(playlist.name)+'</h3><span style="font-size:10px;color:#999">'+songs.length+' 首</span></div>'+songList(songs,'playlist');
     }
     if(pickerSongId){
       html+='<div class="music-overlay"><div class="music-sheet"><h3>加入歌單</h3>'+state.playlists.map(function(p){return '<div class="music-sheet-row"><span>'+esc(p.name)+'</span><button data-music-action="choose-playlist" data-playlist-id="'+esc(p.id)+'">加入</button></div>'}).join('')+'<button class="music-sheet-close" data-music-action="close-picker">取消</button></div></div>';
     }
     mainEl.innerHTML=html;
-    const recognize=mainEl.querySelector('[data-music-form="recognize"]');
-    if(recognize)recognize.addEventListener('submit',function(){const button=recognize.querySelector('button');if(button){button.disabled=true;button.textContent='辨識中…'}});
   }
   function renderPlayerSlot(){
     if(!playerSlot)return;
     playerSlot.classList.toggle('visible',!!playerNode||!!state.currentSongId);
     if(playerNode){
       playerSlot.appendChild(playerNode);
+      if(globalHost)globalHost.classList.remove('visible');
     }else if(state.currentSongId){
       const song=findSong(state.currentSongId);
       playerSlot.innerHTML=song?'<div class="music-player-placeholder">'+coverHtml(song,42)+'<div class="music-song-info"><div class="music-song-title">'+esc(song.title)+'</div><div class="music-song-artist">上次播放 · 點一下繼續</div></div><button class="music-round-action play" data-music-action="play" data-song-id="'+esc(song.id)+'">▶</button></div>':'';
@@ -260,7 +269,7 @@
     const tabs=appWindow.querySelectorAll('[data-music-action="tab"]');
     tabs.forEach(function(tab){tab.classList.toggle('active',tab.dataset.tab===activeTab)});
   }
-  function render(){
+  function renderUI(){
     if(!appWindow)return;
     appWindow.classList.add('music-window');
     appWindow.innerHTML='<div class="app-status-spacer"></div><div class="music-app-root"><header class="music-nav"><div><div class="music-nav-title">音樂</div><div class="music-nav-subtitle">你的私人音樂收藏</div></div><div class="music-nav-actions"><button class="music-icon-button" data-music-action="tab" data-tab="playlists" aria-label="歌單">♫</button></div></header><main class="music-scroll" id="musicMain"></main><div class="music-player-slot" id="musicPlayerSlot"></div><nav class="music-tabbar"><button class="music-tab" data-music-action="tab" data-tab="home"><span>⌂</span>首頁</button><button class="music-tab" data-music-action="tab" data-tab="library"><span>▤</span>歌曲</button><button class="music-tab" data-music-action="tab" data-tab="playlists"><span>▧</span>歌單</button></nav></div><div class="app-homebar"></div>';
@@ -396,8 +405,11 @@
       media.appendChild(iframe);
     }
     node.appendChild(head);node.appendChild(media);
+    const controls=document.createElement('div');controls.className='music-player-controls';
+    controls.innerHTML='<button type="button" data-music-action="previous" aria-label="上一首">Ⅱ◀</button><button type="button" data-music-action="shuffle" aria-label="隨機播放">⤨</button><button type="button" data-music-action="repeat" aria-label="循環播放">↻</button><button type="button" data-music-action="next" aria-label="下一首">▶Ⅱ</button><button type="button" data-music-action="stop-player" aria-label="停止播放">×</button>';
+    node.appendChild(head);node.appendChild(media);node.appendChild(controls);
     const note=document.createElement('div');note.className='music-player-note';
-    note.textContent=kind==='audio'?'官方提供的免費试听片段；完整歌曲可能需要原平台授權或訂閱':'使用原平台官方嵌入播放器；播放與帳號限制依平台規則而定';
+    note.textContent=kind==='audio'?'官方提供的免費試聽片段；完整歌曲可能需要原平台授權或訂閱':'使用原平台官方嵌入播放器；播放與帳號限制依平台規則而定';
     node.appendChild(note);
     return node;
   }
@@ -456,8 +468,9 @@
       return;
     }
     if(!song.previewUrl&&!song.embedUrl){
+      stopPlayer();
       state.currentSongId=song.id;persist();
-      const opened=window.open(song.link,'_blank','noopener,noreferrer');
+        const opened=window.open(song.link,'_blank','noopener,noreferrer');
       if(!opened)toast('請允許開啟原平台頁面');
       return;
     }
@@ -524,25 +537,28 @@
     event.preventDefault();
     if(form.dataset.musicForm==='recognize'){
       const input=form.querySelector('input'),url=input&&input.value.trim();if(!url)return;
+      const button=form.querySelector('button');if(button){button.disabled=true;button.textContent='辨識中…'}
       identifyLink(url).then(function(song){
         if(!appWindow||!appWindow.isConnected)return;
         showDraft(song);
-      }).catch(function(error){toast(error.message||'無法辨識這個連結')});
+      }).catch(function(error){toast(error.message||'無法辨識這個連結')}).finally(function(){if(button&&button.isConnected){button.disabled=false;button.textContent='辨識歌曲'}});
       return;
     }
     if(form.dataset.musicForm==='create-playlist'){
       createPlaylist(form.querySelector('input')?.value||'');return;
     }
   }
-  async function render(target){
+  async function renderApp(target){
     appWindow=target;
+    appWindow.classList.add('music-window');
+    const targetRef=target;
     if(!loaded){
       appWindow.innerHTML='<div class="app-status-spacer"></div><div class="music-app-root" style="display:grid;place-items:center;color:#9297a0;font-size:13px">正在載入音樂資料庫⋯</div><div class="app-homebar"></div>';
       await loadState();
     }
-    if(!appWindow||!appWindow.isConnected)return;
+    if(!appWindow||appWindow!==targetRef||!targetRef.isConnected||!targetRef.classList.contains('music-window'))return;
     if(playerNode&&playerNode.parentElement===appWindow)detach();
-    render();
+    renderUI();
   }
   function init(){
     ensureGlobalHost();
@@ -550,5 +566,5 @@
     window.addEventListener('pagehide',persist);
   }
   init();
-  window.MusicApp={render:render,detach:detach,stop:stopPlayer};
+  window.MusicApp={render:renderApp,detach:detach,stop:stopPlayer};
 })();
