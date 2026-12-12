@@ -62,6 +62,9 @@ jobs:
           binding = "DB"
           database_name = "${DB_NAME}"
           database_id = "${DB_ID}"
+
+          [triggers]
+          crons = ["*/1 * * * *"]
           EOF
           echo "Provisioned D1 binding for ${DB_NAME}"
 
