@@ -168,3 +168,9 @@
 .np-compare th{width:23%;font-weight:500;color:#686873}
 .np-compare td:first-of-type{background:#fff6f8}
 .np-compare p{font-size:12px;color:#686873;margin:4px 0 10px}
+.np-files{display:flex;justify-content:space-between;align-items:center;padding:0 12px 7px;gap:6px}
+.np-files button{background:#f9edf1;color:#a62c57;font:600 12px -apple-system,sans-serif;border:0;border-radius:12px;min-height:34px;padding:0 13px}
+.np-files span{font-size:11px;color:#777d88}
+.np-open .np-files span{color:#ffffffbd}
+.np-open .np-files button{background:#ffffff24;color:white}
+.music-global-stage .np-files{display:none}

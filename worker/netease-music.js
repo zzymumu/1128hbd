@@ -426,7 +426,12 @@ async function longerRenditions(id, cookie, origin, playedMs) {
     const duration = Number(track?.dt || track?.duration);
     const urls = new Set();
     const results=[];
+    let deviceForm;
     if (Number.isFinite(duration) && duration > playedMs + Math.max(2500,duration*0.015)) {
+      // A track-only form for a same-device request. No Cookie or CSRF token.
+      deviceForm = await neteaseWeapiEncrypt({
+        ids:JSON.stringify([id]),level:"standard",encodeType:"mp3",csrf_token:""
+      }).catch(()=>undefined);
       const choices = await Promise.allSettled(["higher","exhigh"].map(level =>
         neteaseApiRequest("song/enhance/player/url/v1",
           {ids:JSON.stringify([id]),level,encodeType:"mp3"}, cookie,controller.signal)));
@@ -444,7 +449,7 @@ async function longerRenditions(id, cookie, origin, playedMs) {
         try { urls.add(authorizedStream(item.url).href); } catch (_) {}
       }
     }
-    return Response.json({ok:true, songId:id, durationMs:duration||0, results, urls:[...urls]},{
+    return Response.json({ok:true, songId:id, durationMs:duration||0, deviceForm, results, urls:[...urls]},{
       headers:{"Access-Control-Allow-Origin":origin,"Cache-Control":"private, no-store"}
     });
   } finally { clearTimeout(timer); }
