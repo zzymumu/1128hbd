@@ -1,3 +1,4 @@
+import { handleNeteaseMusicRequest } from "./netease-music.js";
 const ALLOWED_ORIGIN = "https://zzymumu.github.io";
 const MODEL = "deepseek-v4-pro";
 const MAX_IMAGES_PER_CONTEXT = 50;
@@ -5242,6 +5243,10 @@ export default {
 
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: makeHeaders(origin) });
+    }
+
+    if (url.pathname.startsWith("/music/netease/")) {
+      return await handleNeteaseMusicRequest(request, env, url, origin, reply);
     }
 
     if (url.pathname.startsWith("/social/")) {
