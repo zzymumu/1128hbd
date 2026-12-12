@@ -760,6 +760,8 @@
         const result=await neteaseRequest('status',{},cookie);
         const account=result.account;
         if(!account||!account.userId)throw new Error('無法讀取網易雲帳號資料');
+        const previousUserId=state.neteaseAccount&&String(state.neteaseAccount.userId||'');
+        if(previousUserId&&previousUserId!==String(account.userId))state.neteasePlaylists=[];
         const saved=await saveNeteaseSession(cookie,account);
         state.neteaseAccount={userId:String(account.userId),nickname:String(account.nickname||'網易雲使用者'),avatarUrl:safeUrl(account.avatarUrl||''),vipType:Number(account.vipType)||0};
         persist();neteaseSearchResults=[];
