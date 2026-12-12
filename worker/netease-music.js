@@ -148,11 +148,12 @@ function neteaseParseCookie(rawValue) {
   };
 }
 
-async function neteaseApiRequest(path, payload, cookie) {
+async function neteaseApiRequest(path, payload, cookie, signal) {
   const data = { ...payload, csrf_token: cookie.csrf };
   const encrypted = await neteaseWeapiEncrypt(data);
   const response = await fetch(NETEASE_BASE + "/weapi/" + path.replace(/^\/+/, ""), {
     method: "POST",
+    signal,
     redirect: "follow",
     headers: {
       "Accept": "application/json, text/plain, */*",
@@ -343,19 +344,40 @@ async function playRange(request,url,origin,reply) {
   const media = await loadAuthorizedMedia(ref,origin,range);
   return typeof media === "string" ? reply({error:media},502,origin) : media;
 }
+// A different quality is optional. Only accept an explicit success for the
+// requested recording. Never replace a working original with a trial clip.
+async function alternateQuality(id, cookie) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3000);
+  try {
+    const result = await neteaseApiRequest("song/enhance/player/url/v1", {
+      ids:JSON.stringify([id]), level:"exhigh", encodeType:"mp3"
+    },cookie,controller.signal);
+    const item = Array.isArray(result.data) ? result.data[0] : result.data;
+    if (!item?.url || String(item.id)!==String(id) || Number(item.code)!==200 || isPreview(item)) return null;
+    authorizedStream(item.url);
+    return item;
+  } catch (error) {
+    if (Number(error?.upstreamCode)===301) throw error;
+    return null;
+  } finally { clearTimeout(timer); }
+}
+
 async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
   const ids = JSON.stringify([id]);
   const seen = new Set();
   const directUrls = new Set();
   const previews = new Set();
+  let denied=false;
   let reason = "";
   for (const [path, params] of [
+    ["alternate", null],
     ["song/enhance/player/url", {ids, br:128000}],
     ["song/enhance/player/url/v1", {ids, level:"standard", encodeType:"mp3"}],
     ["song/url/v1", {id, level:"standard", encodeType:"mp3"}]
   ]) {
     try {
-      const result = await neteaseApiRequest(path, params, cookie);
+      const result = path==="alternate" ? {data:await alternateQuality(id,cookie)} : await neteaseApiRequest(path, params, cookie);
       const item = Array.isArray(result.data) ? result.data[0] : result.data;
       if (!item?.url || (item.id && String(item.id)!==String(id)) || seen.has(item.url)) continue;
       seen.add(item.url);
@@ -375,6 +397,7 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
         catch (_) { return await compatiblePlayback(id,cookie,origin,reply,null); }
       }
       if (typeof media !== "string") return media;
+      if (media==="音源伺服器回傳 HTTP 403") denied=true;
       reason = media;
     } catch (error) {
       if (Number(error.upstreamCode) === 301) throw error;
@@ -382,7 +405,7 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
     }
   }
   const failure = reply({error:reason || "網易雲未提供這個版本的可播放音源",
-    directUrls:[...directUrls], previewUrls:[...previews], stage:"server-media"},502,origin);
+    denied, directUrls:[...directUrls], previewUrls:[...previews], stage:"server-media"},502,origin);
   failure.headers.set("Cache-Control","private, no-store");
   return failure;
 }
@@ -497,6 +520,10 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
           playbackError = error;
           if (Number(error && error.upstreamCode) === 301) throw error;
         }
+      }
+      if (item?.url && isPreview(item)) {
+        const better = await alternateQuality(id,cookie);
+        if (better && better.url !== item.url) item = better;
       }
       if (item?.url && isPreview(item)) {
         try {

@@ -236,7 +236,21 @@
       return false;
     }
   }
+  let accountCheck=null;
+  async function checkPlaybackAccount(){
+    const id=state.neteaseAccount?.userId;
+    if(!id||!neteaseCookieMemory)return '登入狀態未確認';
+    if(accountCheck?.id===id&&accountCheck.until>Date.now())return accountCheck.result;
+    const result=neteaseRequest('status',{}).then(({account})=>{
+      if(!account?.userId)return '登入狀態未確認';
+      if(String(account.userId)!==String(id))return '帳號不符，請重新連接';
+      return Number(account.vipType)>0?'帳號相符，有會員標記':'帳號相符，未取得會員標記';
+    }).catch(error=>/失效|沒有登入/.test(error.message)?'登入失效，請重新連接':'登入狀態未確認');
+    accountCheck={id,until:Date.now()+300000,result};
+    return result;
+  }
   async function clearNeteaseSession(){
+    accountCheck=null;
     cancelLoad();if(findSong(playerSongId)?.provider==="netease")stopPlayer();
     neteaseCookieMemory='';
     try{await authStoreRequest('readwrite',function(store){return store.delete(AUTH_RECORD_KEY)})}catch(_){}
@@ -254,7 +268,7 @@
     if(!apiBase)throw new Error('音樂服務尚未設定，請重新整理後再試');
     const response=await fetch(apiBase.replace(/\/+$/,'')+'/music/netease/'+encodeURIComponent(action),{
       method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'omit',
-      ...(action==='song-url'&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(12000)}:{}),
+      ...(['song-url','status'].includes(action)&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(action==='status'?6000:12000)}:{}),
       body:JSON.stringify(Object.assign({},payload||{},{cookie:cookie}))
     });
     let result={};
@@ -721,7 +735,7 @@
         if(response.status===502&&info.stage==='server-media'&&Array.isArray(info.directUrls)){
           const distinct=new Set();
           audio.previewLinks=new Set(Array.isArray(info.previewUrls)?info.previewUrls.slice(0,3):[]);
-          for(const raw of [...info.directUrls.slice(0,3),...audio.previewLinks]){
+          for(const raw of [...info.directUrls.slice(0,4),...audio.previewLinks]){
             const candidate=safeAudioUrl(raw);
             if(!candidate||candidate===audio.initialDirect||candidate===audio.src)continue;
             const u=new URL(candidate);
@@ -731,7 +745,7 @@
           // Hand only the track ID to the public media endpoint. The browser
           // follows NetEase's own response without a server-issued CDN link.
           const track=String(extractId(song.link,'netease')||'');
-          const publicAllowed=/^\d{1,24}$/.test(track)&&info.error==='音源伺服器回傳 HTTP 403';
+          const publicAllowed=/^\d{1,24}$/.test(track)&&(info.denied===true||info.error==='音源伺服器回傳 HTTP 403');
           if(publicAllowed){
             audio.publicSource='https://music.163.com/song/media/outer/url?id='+track+'.mp3';
             distinct.delete(audio.publicSource);
@@ -857,8 +871,17 @@
         if(song.provider==='netease'){
           const seconds=Math.round(audio.duration);
           const duration=Number.isFinite(seconds)&&seconds>0?' · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'';
-          const label=audio.isPreview?' · 試聽':audio.publicPlaying?' · 可能僅供試聽':'';
-          note.textContent=audio.route+label+duration+' · 點進度條查看歌詞';
+          const shortPublic=audio.publicPlaying&&seconds===30;
+          const label=audio.isPreview?' · 試聽':shortPublic?' · 30 秒片段':audio.publicPlaying?' · 可能僅供試聽':'';
+          const summary=audio.route+label+duration;
+          note.textContent=summary+' · 點進度條查看歌詞';
+          if(audio.isPreview||audio.publicPlaying){
+            const currentSrc=audio.src;
+            checkPlaybackAccount().then(status=>{
+              if(audio===audioElement&&audio.src===currentSrc&&!audio.error&&note.textContent.startsWith(summary))
+                note.textContent=summary+' · '+status;
+            });
+          }
         }
         playerIsPlaying=true;updateIsland();updateSongRowButtons();
         try{if(navigator.mediaSession)navigator.mediaSession.playbackState='playing'}catch(_){}
@@ -1098,6 +1121,7 @@
         if(!account||!account.userId)throw new Error('無法讀取網易雲帳號資料');
         const previousUserId=state.neteaseAccount&&String(state.neteaseAccount.userId||'');
         if(previousUserId&&previousUserId!==String(account.userId))state.neteasePlaylists=[];
+        accountCheck=null;
         const saved=await saveNeteaseSession(cookie,account);
         state.neteaseAccount={userId:String(account.userId),nickname:String(account.nickname||'網易雲使用者'),avatarUrl:safeUrl(account.avatarUrl||''),vipType:Number(account.vipType)||0};
         persist();neteaseSearchResults=[];
