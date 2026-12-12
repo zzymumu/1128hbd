@@ -267,6 +267,11 @@ function boundedMedia(body) {
   });
 }
 
+function isPreview(item) {
+  const trial = item?.freeTrialInfo;
+  return !!trial && Number(trial.end) > Number(trial.start ?? 0);
+}
+
 async function loadAuthorizedMedia(item, origin, range = "") {
   let url = authorizedStream(item.url);
   if (Number(item.size) > MUSIC_MAX_BYTES) return "音檔超過 32 MB";
@@ -307,6 +312,8 @@ async function loadAuthorizedMedia(item, origin, range = "") {
       ...(partial ? {"Content-Range":contentRange,"Accept-Ranges":"bytes"} : {}),
       ...(size && !res.headers.has("content-encoding") ? {"Content-Length":size} : {}),
       "Content-Type":type, "Access-Control-Allow-Origin":origin,
+      "Access-Control-Expose-Headers":"X-Music-Preview",
+      "X-Music-Preview":isPreview(item)?"yes":"unknown",
       "Cache-Control":"private, no-store", "X-Content-Type-Options":"nosniff"
     }});
   }
@@ -323,7 +330,7 @@ async function issueTicket(url, item, origin) {
   const ttl = Math.max(1, Math.min(900, Number(item.expi) || 600));
   const ref = {url:authorizedStream(item.url).href, type:String(item.type||""), size:Number(item.size)||0, expires:Date.now()+ttl*1000};
   await caches.default.put(ticketKey(url,token),new Response(JSON.stringify(ref),{headers:{"Cache-Control":"max-age="+ttl}}));
-  return Response.json({ticket:token},{headers:{"Access-Control-Allow-Origin":origin,"Cache-Control":"no-store"}});
+  return Response.json({ticket:token,preview:isPreview(item)},{headers:{"Access-Control-Allow-Origin":origin,"Cache-Control":"no-store"}});
 }
 async function playRange(request,url,origin,reply) {
   const token = url.searchParams.get("ticket") || "";
@@ -340,6 +347,7 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
   const ids = JSON.stringify([id]);
   const seen = new Set();
   const directUrls = new Set();
+  const previews = new Set();
   let reason = "";
   for (const [path, params] of [
     ["song/enhance/player/url", {ids, br:128000}],
@@ -351,6 +359,11 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
       const item = Array.isArray(result.data) ? result.data[0] : result.data;
       if (!item?.url || (item.id && String(item.id)!==String(id)) || seen.has(item.url)) continue;
       seen.add(item.url);
+      if (item.code && Number(item.code) !== 200) continue;
+      if (isPreview(item) && String(item.id) === String(id)) {
+        previews.add(authorizedStream(item.url).href);
+        continue;
+      }
       // The CDN status for a server fetch does not describe a browser fetch.
       // Only offer exact-track, account-issued URLs from this request.
       if (String(item.id) === String(id) && (!item.code || Number(item.code) === 200))
@@ -369,7 +382,7 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
     }
   }
   const failure = reply({error:reason || "網易雲未提供這個版本的可播放音源",
-    directUrls:[...directUrls], stage:"server-media"},502,origin);
+    directUrls:[...directUrls], previewUrls:[...previews], stage:"server-media"},502,origin);
   failure.headers.set("Cache-Control","private, no-store");
   return failure;
 }
@@ -467,7 +480,7 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
         playbackError = error;
         if (Number(error && error.upstreamCode) === 301) throw error;
       }
-      if (!item || !item.url) {
+      if (!item?.url || isPreview(item)) {
         try {
           const legacy = await neteaseApiRequest("song/enhance/player/url/v1", {
             ids: JSON.stringify([id]),
@@ -475,10 +488,29 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
             encodeType: "mp3"
           }, cookie);
           const legacyItem = Array.isArray(legacy.data) ? legacy.data[0] : legacy.data;
-          if (legacyItem && legacyItem.url) item = legacyItem;
+          if (legacyItem?.url && (!legacyItem.id || String(legacyItem.id)===String(id)) &&
+              (!legacyItem.code || Number(legacyItem.code)===200) && (!item?.url || (legacyItem.url !== item.url && !isPreview(legacyItem)))) {
+            authorizedStream(legacyItem.url);
+            item = legacyItem;
+          }
         } catch (error) {
           playbackError = error;
           if (Number(error && error.upstreamCode) === 301) throw error;
+        }
+      }
+      if (item?.url && isPreview(item)) {
+        try {
+          const standard = await neteaseApiRequest("song/enhance/player/url", {
+            ids: JSON.stringify([id]), br:128000
+          }, cookie);
+          const candidate = Array.isArray(standard.data) ? standard.data[0] : standard.data;
+          if (candidate?.url && String(candidate.id) === String(id) &&
+              candidate.url !== item.url && Number(candidate.code) === 200 && !isPreview(candidate)) {
+            authorizedStream(candidate.url);
+            item = candidate;
+          }
+        } catch (error) {
+          if (Number(error?.upstreamCode) === 301) throw error;
         }
       }
       if (!item || !item.url) {
@@ -497,6 +529,7 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
       return reply({
         ok: true,
         url: stream.href,
+        preview: isPreview(item),
         level: String(item.level || "standard"),
         bitrate: Number(item.br) || 0,
         size: Number(item.size) || 0
