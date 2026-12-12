@@ -2995,6 +2995,8 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
 
 </style>
   <link rel="stylesheet" href="assets/voice-memos.css?v=14">
+  <link rel="stylesheet" href="assets/music-app.css?v=1">
+  <script defer src="assets/music-app.js?v=1"></script>
 </head>
 <body>
 <div class="stage">
@@ -15422,8 +15424,12 @@ function weatherDescription(code,isDay){
       appWindow.innerHTML=appShell("App Store",body);return;
     }
     if(id==="music"){
-      const body='<div style="padding:30px 22px;text-align:center"><div style="width:170px;height:170px;margin:35px auto 22px;border-radius:15px;background:linear-gradient(145deg,#ff7a8e,#aa276e);display:grid;place-items:center;color:#fff;font-size:68px">♫</div><strong>尚未播放</strong><p style="color:#969ba2;font-size:13px">選擇歌曲開始播放</p></div>';
-      appWindow.innerHTML=appShell("音樂",body);return;
+      if(window.MusicApp&&typeof window.MusicApp.render==="function"){
+        window.MusicApp.render(appWindow,{apiBase:LINE_API_URL.replace(/\\/chat$/,"")});
+      }else{
+        appWindow.innerHTML=appShell("音樂",'<div class="line-empty"><div class="line-empty-icon">♫</div><strong>音樂載入中</strong><p>請稍後再開啟</p></div>');
+      }
+      return;
     }
   } 
   function goHome(){
@@ -15439,6 +15445,7 @@ function weatherDescription(code,isDay){
     }
     if(lineCallActive){showToast("LINE 通話中，請先掛斷");return;}
     if(phoneCallMode==="incoming"||phoneCallMode==="active"||phoneCallMode==="outgoing"){showToast("電話中，請先結束通話");return;}
+    if(activeApp==="music"){try{window.MusicApp?.detach()}catch(error){console.warn("Music player detach skipped:",error)}}
     releasePhoneCamera?.();
     if(activeApp==="instagram")appWindow.replaceChildren();
     appWindow.classList.remove("visible");
