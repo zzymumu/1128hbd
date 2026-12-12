@@ -36,6 +36,7 @@ jobs:
           PY
           node --check /tmp/phone-app.js
           node --check assets/voice-memos.js
+          node --check assets/music-app.js
           cp worker/index.js /tmp/worker.mjs
           node --check /tmp/worker.mjs
       - name: Configure GitHub Pages
