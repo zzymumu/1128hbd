@@ -345,9 +345,17 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
         return reply({ ok: false, error: "網易雲沒有提供有效的播放連結" }, 502, origin);
       }
       const host = stream.hostname.toLowerCase();
-      if (stream.protocol !== "https:" || !(host === "music.126.net" || host.endsWith(".music.126.net") || host === "music.163.com" || host.endsWith(".music.163.com"))) {
+      const trustedNeteaseHost =
+        host === "music.126.net" ||
+        host.endsWith(".music.126.net") ||
+        host === "music.163.com" ||
+        host.endsWith(".music.163.com");
+      if (!trustedNeteaseHost || (stream.protocol !== "https:" && stream.protocol !== "http:") || stream.username || stream.password) {
         return reply({ ok: false, error: "網易雲回傳的播放來源不受支援" }, 502, origin);
       }
+      // NetEase's song URL API may return its official music.126.net CDN over HTTP.
+      // Accept only the trusted NetEase CDN hosts above, then upgrade the URL to HTTPS.
+      if (stream.protocol === "http:") stream.protocol = "https:";
       return reply({
         ok: true,
         url: stream.href,
