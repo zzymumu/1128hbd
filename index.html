@@ -3895,7 +3895,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
         }:null;
         return {...message,reactions,replyTo};
       })
-      .flatMap(message=>message.role==="assistant"&&!message.storyMode&&message.type!=="voice"&&message.type!=="music"&&message.type!=="transfer"&&message.type!=="commerce_payment"&&message.type!=="commerce_search"?splitAssistantReply(message.content).map(content=>({...message,content})): [{...message}]);
+      .flatMap(message=>message.role==="assistant"&&!message.storyMode&&message.type!=="sticker"&&message.type!=="voice"&&message.type!=="music"&&message.type!=="transfer"&&message.type!=="commerce_payment"&&message.type!=="commerce_search"?splitAssistantReply(message.content).map(content=>({...message,content})): [{...message}]);
   }
 
   function normalizeLineGroupMessages(raw){
