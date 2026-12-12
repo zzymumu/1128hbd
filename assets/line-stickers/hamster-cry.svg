@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-24 -24 418 368" role="img"><defs>
+  <g id="hamster-base" stroke="#21170f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="119" cy="101" r="27" fill="#8b5a3c"/>
+    <circle cx="251" cy="101" r="27" fill="#8b5a3c"/>
+    <circle cx="119" cy="101" r="12" fill="#c98d68" stroke="none"/>
+    <circle cx="251" cy="101" r="12" fill="#c98d68" stroke="none"/>
+    <path d="M65 184 C65 119 111 77 185 77 C259 77 305 119 305 184 C305 250 263 289 185 289 C107 289 65 250 65 184Z" fill="#fff9ef"/>
+    <path d="M69 164 C66 116 112 80 185 80 C258 80 304 116 301 164 C268 148 228 143 185 147 C142 143 102 148 69 164Z" fill="#8b5a3c" stroke="none"/>
+    <path d="M69 164 C102 148 142 143 185 147 C228 143 268 148 301 164" fill="none" stroke="#21170f" stroke-width="6"/>
+    <ellipse cx="126" cy="216" rx="18" ry="11" fill="#f6a9ad" stroke="none"/>
+    <ellipse cx="244" cy="216" rx="18" ry="11" fill="#f6a9ad" stroke="none"/>
+  </g>
+</defs><g>
+  <use href="#hamster-base" xlink:href="#hamster-base"/>
+  <path d="M136 184 Q150 172 164 184 M206 184 Q220 172 234 184" fill="none" stroke="#21170f" stroke-width="7" stroke-linecap="round"/>
+  <path d="M174 218 Q185 205 196 218 Q193 242 185 242 Q177 242 174 218Z" fill="#e88991" stroke="#21170f" stroke-width="5"/>
+  <path d="M133 197 C116 216 121 242 135 254 C145 265 138 279 127 286 M237 197 C254 216 249 242 235 254 C225 265 232 279 243 286" fill="none" stroke="#82c8e1" stroke-width="11" stroke-linecap="round"/>
+  <path d="M126 276q-9 8 0 13q10 1 10-9 M244 276q-9 8 0 13q10 1 10-9" fill="#82c8e1"/>
+  <path d="M120 172l-13 10 M250 172l13 10" stroke="#21170f" stroke-width="6" stroke-linecap="round"/>
+</g></svg>
