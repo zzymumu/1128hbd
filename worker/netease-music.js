@@ -314,7 +314,8 @@ async function loadAuthorizedMedia(item, origin, range = "") {
       ...(partial ? {"Content-Range":contentRange,"Accept-Ranges":"bytes"} : {}),
       ...(size && !res.headers.has("content-encoding") ? {"Content-Length":size} : {}),
       "Content-Type":type, "Access-Control-Allow-Origin":origin,
-      "Access-Control-Expose-Headers":"X-Music-Preview",
+      "Access-Control-Expose-Headers":"X-Music-Preview, X-Music-Quality",
+      "X-Music-Quality":streamQuality(item),
       "X-Music-Preview":isPreview(item)?"yes":"unknown",
       "Cache-Control":"private, no-store", "X-Content-Type-Options":"nosniff"
     }});
@@ -327,12 +328,15 @@ async function loadAuthorizedMedia(item, origin, range = "") {
 function ticketKey(url, token) {
   return new Request(url.origin + "/__internal_music_ref/" + token);
 }
+function streamQuality(item) {
+  return ["standard","higher","exhigh"].includes(item.level) ? item.level : "";
+}
 async function issueTicket(url, item, origin) {
   const token = crypto.randomUUID();
   const ttl = Math.max(1, Math.min(900, Number(item.expi) || 600));
   const ref = {url:authorizedStream(item.url).href, type:String(item.type||""), size:Number(item.size)||0, expires:Date.now()+ttl*1000};
   await caches.default.put(ticketKey(url,token),new Response(JSON.stringify(ref),{headers:{"Cache-Control":"max-age="+ttl}}));
-  return Response.json({ticket:token,preview:isPreview(item)},{headers:{"Access-Control-Allow-Origin":origin,"Cache-Control":"no-store"}});
+  return Response.json({ticket:token,quality:streamQuality(item),preview:isPreview(item)},{headers:{"Access-Control-Allow-Origin":origin,"Cache-Control":"no-store"}});
 }
 async function playRange(request,url,origin,reply) {
   const token = url.searchParams.get("ticket") || "";
@@ -347,12 +351,12 @@ async function playRange(request,url,origin,reply) {
 }
 // A different quality is optional. Only accept an explicit success for the
 // requested recording. Never replace a working original with a trial clip.
-async function alternateQuality(id, cookie) {
+async function alternateQuality(id, cookie, level) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 3000);
   try {
     const result = await neteaseApiRequest("song/enhance/player/url/v1", {
-      ids:JSON.stringify([id]), level:"exhigh", encodeType:"mp3"
+      ids:JSON.stringify([id]), level, encodeType:"mp3"
     },cookie,controller.signal);
     const item = Array.isArray(result.data) ? result.data[0] : result.data;
     if (!item?.url || String(item.id)!==String(id) || Number(item.code)!==200 || isPreview(item)) return null;
@@ -373,13 +377,14 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
   let denied=false;
   let reason = "";
   for (const [path, params] of [
-    ["alternate", null],
+    ["exhigh", null],
+    ["higher", null],
     ["song/enhance/player/url", {ids, br:128000}],
     ["song/enhance/player/url/v1", {ids, level:"standard", encodeType:"mp3"}],
     ["song/url/v1", {id, level:"standard", encodeType:"mp3"}]
   ]) {
     try {
-      const result = path==="alternate" ? {data:await alternateQuality(id,cookie)} : await neteaseApiRequest(path, params, cookie);
+      const result = params===null ? {data:await alternateQuality(id,cookie,path)} : await neteaseApiRequest(path, params, cookie);
       const item = Array.isArray(result.data) ? result.data[0] : result.data;
       if (!item?.url || (item.id && String(item.id)!==String(id)) || seen.has(item.url)) continue;
       seen.add(item.url);
@@ -399,7 +404,8 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
         catch (_) { return await compatiblePlayback(id,cookie,origin,reply,null); }
       }
       if (typeof media !== "string") return media;
-      mediaResults.push(media.match(/HTTP [0-9]{3}/)?.[0]||"未取得音訊");
+      const quality = streamQuality(item) || (params===null ? path : "standard");
+      mediaResults.push(quality+" "+(media.match(/HTTP [0-9]{3}/)?.[0]||"未取得音訊"));
       if (media==="音源伺服器回傳 HTTP 403") denied=true;
       reason = media;
     } catch (error) {
@@ -573,8 +579,9 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
           if (Number(error && error.upstreamCode) === 301) throw error;
         }
       }
-      if (item?.url && isPreview(item)) {
-        const better = await alternateQuality(id,cookie);
+      for (const level of ["exhigh","higher"]) {
+        if (!item?.url || !isPreview(item)) break;
+        const better = await alternateQuality(id,cookie,level);
         if (better && better.url !== item.url) item = better;
       }
       if (item?.url && isPreview(item)) {

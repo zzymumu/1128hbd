@@ -840,7 +840,7 @@
           if(audio.report)audio.report.server=info.mediaResults?.join('、')||info.error?.match(/HTTP [0-9]+/)?.[0]||'無音源';
           const distinct=new Set();
           audio.previewLinks=new Set(Array.isArray(info.previewUrls)?info.previewUrls.slice(0,3):[]);
-          for(const raw of [...info.directUrls.slice(0,4),...audio.previewLinks]){
+          for(const raw of [...info.directUrls.slice(0,5),...audio.previewLinks]){
             const candidate=safeAudioUrl(raw);
             if(!candidate||candidate===audio.initialDirect||candidate===audio.src)continue;
             const u=new URL(candidate);
@@ -866,7 +866,7 @@
         }
         if(stream&&response.ok&&/^[a-f0-9-]{36}$/.test(info.ticket||'')){
           audio.isPreview=info.preview===true;
-          audio.route='帳號串流';
+          audio.route='帳號串流'+(['standard','higher','exhigh'].includes(info.quality)?' · '+info.quality:'');
           src=apiBase+'/music/netease/stream?ticket='+info.ticket;
         }else{
           reason=response.status===401?'網易雲登入已失效，請重新連接':
@@ -876,7 +876,8 @@
       }else{
         audio.dataset.retried='file';
         audio.isPreview=response.headers.get('X-Music-Preview')==='yes';
-        audio.route='帳號音檔';
+        const quality=response.headers.get('X-Music-Quality');
+        audio.route='帳號音檔'+(['standard','higher','exhigh'].includes(quality)?' · '+quality:'');
         const reader=response.body?.getReader?.();
         let blob;
         if(reader){
@@ -973,7 +974,11 @@
           signal:controller.signal,body:new URLSearchParams({params:form.params,encSecKey:form.encSecKey})
         });
         if(!response.ok){record('HTTP '+response.status);return ''}
-        const result=await response.json();
+        let result;
+        try{result=await response.json()}catch(error){
+          if(error instanceof SyntaxError){record('回應格式錯誤');return ''}
+          throw error;
+        }
         const item=Array.isArray(result.data)?result.data.find(x=>String(x?.id)===id):result.data;
         if(Number(result.code)!==200||String(item?.id)!==id||Number(item?.code)!==200||!item?.url){
           record('無相符音源');return '';
