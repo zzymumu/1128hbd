@@ -110,19 +110,34 @@ async function neteaseWeapiEncrypt(data) {
 }
 
 function neteaseParseCookie(rawValue) {
-  let raw = String(rawValue || "").trim().replace(/^cookie\s*:\s*/i, "");
-  raw = raw.replace(/[\r\n\u0000-\u001f\u007f]/g, "");
-  if (!raw || raw.length > 8192) throw new Error("請貼上有效的網易雲 Cookie");
+  let raw = String(rawValue || "").replace(/\u0000/g, "").trim();
+  if (!raw || raw.length > 16000) throw new Error("請貼上有效的網易雲 Cookie 或 Request Headers");
+
+  // Accept either the Cookie header value alone, a copied "Cookie: ..." line,
+  // or the full multi-line Request Headers block from browser DevTools.
+  const lines = raw.replace(/\r\n?/g, "\n").split("\n");
+  const cookieLine = lines.find(line => /^\s*cookie\s*:/i.test(line));
+  if (cookieLine) {
+    raw = cookieLine.replace(/^\s*cookie\s*:\s*/i, "").trim();
+  } else {
+    raw = raw.replace(/^cookie\s*:\s*/i, "").trim();
+  }
+
+  raw = raw.replace(/^["']|["']$/g, "").replace(/[\r\n\u0000-\u001f\u007f]/g, "");
+  if (!raw || raw.length > 8192) throw new Error("Cookie 內容無效或太長，請只貼 Cookie 那一行");
+
   const values = new Map();
   for (const part of raw.split(";")) {
     const separator = part.indexOf("=");
     if (separator < 1) continue;
     const name = part.slice(0, separator).trim();
-    const value = part.slice(separator + 1).trim();
+    const value = part.slice(separator + 1).trim().replace(/^["']|["']$/g, "");
     if (!/^[A-Za-z0-9_]+$/.test(name) || !value || /[\r\n;]/.test(value)) continue;
     values.set(name, value);
   }
-  if (!values.has("MUSIC_U")) throw new Error("Cookie 裡沒有 MUSIC_U，請確認使用的是已登入帳號的網易雲 Cookie");
+  if (!values.has("MUSIC_U")) {
+    throw new Error("這份 Cookie 沒有 MUSIC_U。請確認複製的是已登入網易雲後，music.163.com 請求的 Request Headers → Cookie，而不是 Response Headers 或其他網站的 Cookie");
+  }
   return {
     header: Array.from(values, ([name, value]) => name + "=" + value).join("; "),
     csrf: values.get("__csrf") || ""
