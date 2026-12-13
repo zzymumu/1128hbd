@@ -2551,9 +2551,9 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   <script defer src="assets/music-app.js?v=20261213c"></script>
   <link rel="stylesheet" href="assets/line-ui.css?v=20261213g">
   <link rel="stylesheet" href="assets/iphone.css?v=20261213-3">
-  <script src="assets/iphone.js?v=20261214maps1"></script>
+  <script src="assets/iphone.js?v=20261214maps2"></script>
   <link rel="stylesheet" href="assets/story-book.css?v=20261214sb1">
-  <script src="assets/story-book.js?v=20261214sb1"></script>
+  <script src="assets/story-book.js?v=20261214sb2"></script>
   <link rel="stylesheet" href="assets/photos.css?v=20261213b">
   <link rel="stylesheet" href="assets/photo-sharing.css?v=20261213b">
   <script defer src="assets/photo-sharing.js?v=20261213b"></script>
@@ -2566,8 +2566,8 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   <script defer src="assets/line-crop.js?v=20261213a"></script>
   <link rel="stylesheet" href="assets/notes.css?v=20261214j1">
   <script defer src="assets/notes-paper.js?v=20261213a"></script>
-  <script defer src="assets/notes-journal.js?v=20261214j1"></script>
-  <script defer src="assets/notes-sharing.js?v=20261214j1"></script>
+  <script defer src="assets/notes-journal.js?v=20261214j2"></script>
+  <script defer src="assets/notes-sharing.js?v=20261214j2"></script>
   <script defer src="assets/notes.js?v=20261214j1"></script>
   <link rel="stylesheet" href="assets/clock.css?v=20261213a">
   <script defer src="assets/clock-places.js?v=20261213a"></script>
@@ -2580,14 +2580,14 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   <script defer src="assets/weather-map.js?v=20261213w1"></script>
   <script defer src="assets/weather.js?v=20261214d1"></script>
   <link rel="stylesheet" href="assets/phone-ui.css?v=20261214p1">
-  <script defer src="assets/phone-ui.js?v=20261214p1"></script>
+  <script defer src="assets/phone-ui.js?v=20261214p2"></script>
   <link rel="stylesheet" href="assets/date-ui.css?v=20261214f2">
   <script defer src="assets/date-ui.js?v=20261214f2"></script>
   <link rel="stylesheet" href="assets/shop-ui.css?v=20261213-1">
   <script defer src="assets/shop-catalog.js?v=20261213-1"></script>
   <script defer src="assets/shop-ui.js?v=20261213-1"></script>
   <link rel="stylesheet" href="assets/home-screen.css?v=20261214d1">
-  <script defer src="assets/home-screen.js?v=20261214d1"></script>
+  <script defer src="assets/home-screen.js?v=20261214d2"></script>
   <link rel="stylesheet" href="./assets/maps/maps.css?v=1">
   <script defer src="./assets/maps/maps.js?v=1"></script>
 </head>
@@ -2746,6 +2746,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   }
   let desktop=null;
   document.addEventListener("DOMContentLoaded",()=>{
+    refreshContactWidgets();
     const pager=$("#homePager"),tray=$("#dock");
     function open(id,widget){
       if(widget&&id==="notes"){homeScreen.classList.remove("visible");renderApp(id,null,true)}
@@ -2762,7 +2763,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     }
     try{
       desktop=window.PhoneDesktop.mount({
-        home:homeScreen,project:"1128",apps,dockIds,iconWrap,open,note,
+        home:homeScreen,project:"1128",apps,dockIds,iconWrap,open,note,leadName:lineLeadName,
         nextEvent:findNextTimelineEventForPhone,month:buildMonthCells,
         photo:getPhotoRecord,photos:async()=>{await ensureStarterPhotos();return getPhotoRecords(false)},weather:()=>weatherApp,
         unread:lineAppUnreadCount,toast:showToast,tap:hapticFeedback
@@ -2790,8 +2791,8 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     return {
       isBirthday,
       daysUntil,
-      title:isBirthday?"今天是親親阿翊的生日！":"親親阿翊生日提醒",
-      detail:isBirthday?"記得跟他說生日快樂，再給他一個大大的親親 ♡":(daysUntil===1?"明天就是阿翊生日，記得準備驚喜 ♡": "距離 11 月 28 日還有 "+daysUntil+" 天，記得準備驚喜 ♡")
+      title:isBirthday?"今天是"+lineLeadName()+"的生日！":lineLeadName()+"生日提醒",
+      detail:isBirthday?"記得跟他說生日快樂，再給他一個大大的親親 ♡":(daysUntil===1?"明天就是"+lineLeadName()+"生日，記得準備驚喜 ♡": "距離 11 月 28 日還有 "+daysUntil+" 天，記得準備驚喜 ♡")
     };
   }
   function readTimelineEventsForPhone(){
@@ -3235,7 +3236,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   function saveLineAshinRelationshipStatus(value){
     if(!["friends","ambiguous","dating"].includes(value))return false;
     try{localStorage.setItem(LINE_ASHIN_RELATIONSHIP_STORAGE_KEY,value);return true}
-    catch(error){showToast("阿信的關係進度暫時無法儲存，請確認瀏覽器儲存空間");return false}
+    catch(error){showToast(lineDisplayNameFor("ashin")+"的關係進度暫時無法儲存，請確認瀏覽器儲存空間");return false}
   }
   let lineAshinRelationshipStatus=loadLineAshinRelationshipStatus();
   const LINE_GROUP_ID="mayday-group";
@@ -4594,7 +4595,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
       if(!item||!["received","returned","purchase"].includes(item.type))return null;
       const amount=Number(item.amount);
       if(!Number.isSafeInteger(amount)||amount<=0)return null;
-      return {id:String(item.id||""),type:item.type,amount,fromName:String(item.fromName||"怪獸").slice(0,24),fromCharacterId:String(item.fromCharacterId||"monster"),note:String(item.note||"").slice(0,80),time:Number(item.time)||Date.now()};
+      return {id:String(item.id||""),type:item.type,amount,fromName:String(item.fromName||"溫尚翊").slice(0,24),fromCharacterId:String(item.fromCharacterId||"monster"),note:String(item.note||"").slice(0,80),time:Number(item.time)||Date.now()};
     }).filter(Boolean):[];
     const balance=Number(value.balance);
     return {balance:Number.isSafeInteger(balance)&&balance>=0?balance:0,transactions,shopReceipts:value.shopReceipts&&typeof value.shopReceipts==="object"?value.shopReceipts:{}};
@@ -4773,7 +4774,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     const status=["accepted","declined"].includes(payment.status)?payment.status:"pending";
     const statusText=status==="accepted"?"已確認（模擬）":status==="declined"?"已婉拒":"等待確認";
     const itemTitle=String(payment.itemTitle||"分享商品").slice(0,100);
-    const fromName=String(payment.fromName||"團員").slice(0,40);
+    const fromName=payment.fromCharacterId?lineDisplayNameFor(payment.fromCharacterId):String(payment.fromName||"團員").slice(0,40);
     const url=lineSafeCommerceUrl(payment.itemUrl);
     const actions=status==="pending"?'<div class="line-commerce-payment-actions"><button type="button" data-line-commerce-payment-action="accept" data-payment-id="'+lineEscape(id)+'" data-payment-scope="'+(scope==="group"?"group":"direct")+'">確認代付</button><button type="button" data-line-commerce-payment-action="decline" data-payment-id="'+lineEscape(id)+'" data-payment-scope="'+(scope==="group"?"group":"direct")+'">婉拒</button></div>':'<div class="line-commerce-payment-status">'+statusText+'</div>';
     return '<article class="line-commerce-payment-card"><div class="line-commerce-card-top"><span>模擬代付</span><small>'+lineEscape(statusText)+'</small></div><strong class="line-commerce-payment-amount">NT$ '+lineFormatTWD(payment.amount||0)+'</strong><div class="line-commerce-payment-item">'+lineEscape(itemTitle)+'</div><div class="line-commerce-payment-from">由 '+lineEscape(fromName)+' 提出</div><div class="line-commerce-payment-note">'+lineEscape(payment.note||"幫妳處理這筆商品費用")+'</div>'+actions+'<div class="line-commerce-payment-footnote">僅遊戲內模擬，不會真的付款，也不會存入 LINE 錢包</div>'+(url?'<a class="line-commerce-open" href="'+lineEscape(url)+'" target="_blank" rel="noopener noreferrer">查看原商品 ↗</a>':"")+'</article>';
@@ -4849,10 +4850,10 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     const characters=Array.isArray(LINE_CHARACTERS)?LINE_CHARACTERS:[];
     const allowed=["monster","ashin","masa","stone","guanyou"];
     const options=characters.filter(item=>allowed.includes(item.id));
-    if(!options.length)return '<option value="monster">怪獸</option>';
+    if(!options.length)return '<option value="monster">'+lineEscape(lineLeadName())+'</option>';
     return options.map(item=>{
       const selected=item.id===shopCommerceTargetCharacter?" selected":"";
-      const label=typeof lineDisplayNameFor==="function"?lineDisplayNameFor(item.id):(item.nickname||item.name||item.id);
+      const label=lineDisplayNameFor(item.id);
       return '<option value="'+lineEscape(item.id)+'"'+selected+'>'+lineEscape(label)+'</option>';
     }).join("");
   }
@@ -5720,7 +5721,7 @@ function lineParseTransferAmount(value){
       else if(message.type==="music")value=value||("分享歌曲："+String(message.title||"")+(message.artist?" — "+message.artist:""));
       return value.replace(/\s+/g," ").slice(0,420);
     };
-    const speakerFor=message=>message.role==="user"?"妳":(message.speakerId&&typeof lineGroupMemberDisplayName==="function"?lineGroupMemberDisplayName(message.speakerId):(fallbackSpeaker||"角色"));
+    const speakerFor=message=>message.role==="user"?"妳":(message.speakerId&&typeof lineGroupMemberName==="function"?lineGroupMemberName(message.speakerId):(fallbackSpeaker||"角色"));
     const stampFor=message=>Number(message.time)>0?new Date(Number(message.time)).toLocaleString("zh-TW",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}):"";
     const archiveRules=[
       {category:"玩家偏好與界線",pattern:/(我喜歡|我不喜歡|我討厭|我偏好|我習慣|我不吃|我不喝|不要忘記|請記住|記住我|我希望|以後都|每次都|不要再)/},
@@ -5862,8 +5863,7 @@ function lineParseTransferAmount(value){
     return '<div class="line-top">'+heading+'<div class="line-top-actions">'+(actions||"")+'</div></div>';
   }
   function lineDisplayName(){
-    const character=getLineCharacter(lineActiveCharacterId);
-    return String(lineState.remark||"").trim()||character.name;
+    return lineDisplayNameFor(lineActiveCharacterId);
   }
   function lineCharacterAvatarSrc(characterId){
     const character=getLineCharacter(characterId);
@@ -5906,7 +5906,7 @@ function lineParseTransferAmount(value){
       lineMonsterAvatarUrl=nextUrl;
       lineMonsterAvatarLoaded=true;
       renderLine();
-      showToast("怪獸的 LINE 頭像已更新");
+      showToast(lineLeadName()+"的 LINE 頭像已更新");
     }catch(error){
       const detail=error&&error.name==="QuotaExceededError"?"手機可用儲存空間不足，請換一張較小的照片":error&&error.message?error.message:"頭像更換失敗，請再試一次";
       showToast(detail);
@@ -5914,21 +5914,21 @@ function lineParseTransferAmount(value){
   }
   async function resetLineMonsterAvatar(){
     if(!lineMonsterAvatarUrl)return;
-    if(!window.confirm("要把怪獸的頭像恢復成原本的預設照片嗎？"))return;
+    if(!window.confirm("要把"+lineLeadName()+"的頭像恢復成原本的預設照片嗎？"))return;
     try{
       await removePhotoRecord(LINE_MONSTER_AVATAR_RECORD_ID);
       if(lineMonsterAvatarObjectUrl)URL.revokeObjectURL(lineMonsterAvatarObjectUrl);
       lineMonsterAvatarObjectUrl=null;
       lineMonsterAvatarUrl="";
       renderLine();
-      showToast("已恢復怪獸的預設頭像");
+      showToast("已恢復"+lineLeadName()+"的預設頭像");
     }catch(error){showToast(error.message||"無法恢復預設頭像")}
   }
   function lineCharacterAvatarHtml(characterId,className){
     const character=getLineCharacter(characterId);
     const avatar=lineCharacterAvatarSrc(characterId);
     if(avatar)return '<img class="'+className+'" src="'+lineEscape(avatar)+'" alt="'+lineEscape(lineDisplayNameFor(characterId))+'">';
-    return '<span class="'+className+' line-character-avatar-placeholder" style="background:'+character.color+'">'+lineEscape(character.initial)+'</span>';
+    return '<span class="'+className+' line-character-avatar-placeholder" style="background:'+character.color+'">'+lineEscape(Array.from(lineDisplayNameFor(character.id)).at(-1))+'</span>';
   }
   function lineMessagePreview(message){
     if(!message)return "";
@@ -5949,11 +5949,10 @@ function lineParseTransferAmount(value){
       (unread?'<span class="line-character-unread">'+lineSocialBadgeText(unread)+'</span>':"")+'</span>';
   }
   function lineFriendRow(characterId,fallbackSubtitle){
-    const character=getLineCharacter(characterId);
     const chat=lineStore.chats[characterId]||{messages:[],remark:""};
     const last=chat.messages[chat.messages.length-1];
     const subtitle=last?lineMessagePreview(last):fallbackSubtitle;
-    const displayName=String(chat.remark||"").trim()||character.name,unread=lineCharacterUnreadCount(characterId);
+    const displayName=lineDisplayNameFor(characterId),unread=lineCharacterUnreadCount(characterId);
     return '<button class="line-friend-row" data-line-action="open-chat" data-character-id="'+characterId+'">'+lineCharacterAvatarHtml(characterId,"line-friend-avatar")+'<span class="line-friend-copy"><span class="line-friend-name">'+lineEscape(displayName)+'</span><span class="line-friend-sub">'+lineEscape(subtitle||"傳送訊息，開始聊天吧")+'</span></span>'+lineListMeta(last,unread)+'</button>';
   }
 
@@ -5964,9 +5963,7 @@ function lineParseTransferAmount(value){
     return lineGroupMember(id).nickname;
   }
   function lineGroupMemberDisplayName(id){
-    const member=lineGroupMember(id);
-    const state=lineStore.chats[id]||{remark:""};
-    return String(state.remark||"").trim()||member.nickname;
+    return lineDisplayNameFor(id);
   }
 
   function lineGroupFriendState(id){
@@ -5989,7 +5986,7 @@ function lineParseTransferAmount(value){
     const member=lineGroupMember(id);
     const avatar=id==="monster"?(lineMonsterAvatarUrl||member.avatar):member.avatar;
     if(avatar)return '<img class="'+className+'" src="'+lineEscape(avatar)+'" alt="'+lineEscape(lineGroupMemberDisplayName(id))+'">';
-    return '<span class="'+className+' line-character-avatar-placeholder" style="background:'+member.color+'">'+lineEscape(member.initial)+'</span>';
+    return '<span class="'+className+' line-character-avatar-placeholder" style="background:'+member.color+'">'+lineEscape(Array.from(lineGroupMemberDisplayName(id)).at(-1))+'</span>';
   }
   function lineGroupAvatarStackHtml(className){
     const local=lineRoomAppearance("mayday-group");
@@ -6017,7 +6014,7 @@ function lineParseTransferAmount(value){
     const state=lineGroupFriendState(member.id);
     const avatar=lineGroupMemberAvatarHtml(member.id,"line-group-profile-avatar");
     const displayName=lineGroupMemberDisplayName(member.id);
-    const profileCaption=displayName===member.nickname?member.name+" · 五月天群組成員":"五月天群組成員";
+    const profileCaption="五月天群組成員";
     let action="";
     if(state.status==="accepted")action='<div class="line-group-friend-status accepted">✓ 已加入好友</div><button class="line-group-friend-button" data-line-action="open-chat" data-character-id="'+lineEscape(member.id)+'">傳送訊息</button>'+(lineProactiveCharacterIsContact(member.id)?'<button class="line-group-friend-button secondary" data-line-action="open-proactive-settings" data-character-id="'+lineEscape(member.id)+'">主動訊息設定</button>':'');
     else if(state.status==="pending")action='<div class="line-group-friend-status pending">邀請已送出，等待對方回覆</div><button class="line-group-friend-button secondary" data-line-action="cancel-group-friend-request" data-member-id="'+lineEscape(member.id)+'" '+(lineGroupFriendRequestSendingId===member.id?"disabled":"")+'">'+(lineGroupFriendRequestSendingId===member.id?"正在等待對方回覆⋯":"取消邀請")+'</button>';
@@ -6498,7 +6495,7 @@ function lineParseTransferAmount(value){
   function roleRoster(catalog){
     return {...Object.fromEntries(lineVoomAcceptedMemberIds().map(id=>[id,{id,name:lineGroupMemberDisplayName(id),builtin:true}])),...catalog.friends};
   }
-  function roleLabel(person){return person.remark||person.name}
+  function roleLabel(person){return String(person.remark||"").trim()||person.name}
   function lineMaydayCharacterId(memberId){return memberId==="chen"?"ashin":memberId}
   function roleAvatar(person,cls){
     return person.builtin?lineGroupMemberAvatarHtml(person.id,cls):lineSocialAvatarHtml({displayName:person.name,avatar:person.avatar},cls);
@@ -6675,7 +6672,7 @@ function lineParseTransferAmount(value){
       return header(p.id?"編輯角色好友":"新增角色好友")+`<div class="role-profile-page"><form id="roleEditor" class="role-profile-form">
         <label class="role-photo"><input name="photo" type="file" accept="image/*" aria-label="更換頭像"><span class="role-portrait">${portrait}</span><span class="role-camera" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8h4l2-3h6l2 3h4v12H3z" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.3"/></svg></span></label>
         <label class="role-field">好友名字<input name="nickname" maxlength="32" required placeholder="輸入名字" value="${lineEscape(p.name||"")}"></label>
-        <label class="role-field">好友備註<input name="remark" maxlength="32" placeholder="只在妳的 LINE 顯示" value="${lineEscape(p.remark||"")}"></label>
+        <label class="role-field">好友備註<input name="remark" maxlength="32" placeholder="只在妳的遊戲裡顯示" value="${lineEscape(p.remark||"")}"></label>
         <label class="role-field">人物設定<textarea name="persona" rows="6" maxlength="4000" required placeholder="你們怎麼認識的？這個人平常怎麼說話？">${lineEscape(p.persona||"")}</textarea></label>
         <button type="submit" class="role-save">${p.id?"儲存變更":"加入好友"}</button></form></div>`;
     }
@@ -7827,12 +7824,12 @@ function lineParseTransferAmount(value){
     }
     const rows=chain.map(comment=>{
       const parent=comment.parentId?byId.get(comment.parentId):null;
-      const author=comment.author==="you"?"玩家":lineGroupMemberDisplayName(comment.author);
-      const parentName=parent?(parent.author==="you"?"玩家":lineGroupMemberDisplayName(parent.author)):"";
+      const author=comment.author==="you"?"玩家":lineGroupMemberName(comment.author);
+      const parentName=parent?(parent.author==="you"?"玩家":lineGroupMemberName(parent.author)):"";
       return author+(parentName?"（回覆 @"+parentName+"）":"")+"："+String(comment.text||"").slice(0,180);
     });
     list.filter(comment=>comment.parentId===target.id).slice(-5).forEach(comment=>{
-      const author=comment.author==="you"?"玩家":lineGroupMemberDisplayName(comment.author);
+      const author=comment.author==="you"?"玩家":lineGroupMemberName(comment.author);
       rows.push(author+"："+String(comment.text||"").slice(0,180));
     });
     return rows.join("\n").slice(-1200);
@@ -7852,11 +7849,11 @@ function lineParseTransferAmount(value){
     const blocks=posts.map(post=>{
       const comments=(post.comments||[]).slice(-12).map(comment=>{
         const parent=(post.comments||[]).find(item=>item.id===comment.parentId);
-        const author=comment.author==="you"?linePlayerDisplayName():lineGroupMemberDisplayName(comment.author);
-        const parentName=parent?(parent.author==="you"?linePlayerDisplayName():lineGroupMemberDisplayName(parent.author)):"";
+        const author=comment.author==="you"?linePlayerDisplayName():lineGroupMemberName(comment.author);
+        const parentName=parent?(parent.author==="you"?linePlayerDisplayName():lineGroupMemberName(parent.author)):"";
         return "- "+author+(parentName?"（回覆 @"+parentName+"）":"")+"："+String(comment.text||"").slice(0,120);
       });
-      return (post.author==="you"?linePlayerDisplayName():lineGroupMemberDisplayName(post.author))+"的動態（"+lineVoomDateLabel(post.createdAt)+"）：「"+String(post.text||"照片動態").slice(0,140)+"」\n"+comments.join("\n");
+      return (post.author==="you"?linePlayerDisplayName():lineGroupMemberName(post.author))+"的動態（"+lineVoomDateLabel(post.createdAt)+"）：「"+String(post.text||"照片動態").slice(0,140)+"」\n"+comments.join("\n");
     }).join("\n\n").slice(-2400);
     return "【近期 VOOM 公開動態與留言串】\n以下是每位署名作者在 VOOM 發布的公開動態及公開留言，已加入好友的團員都能看到；這不是任何人的一對一私訊。只在話題相關時自然延續，不要把公開留言誤認成私聊，也不可補造未記載的細節。\n"+blocks;
   }
@@ -8100,13 +8097,13 @@ async function appendLineVoomPrivateMessage(memberId,content,postId){
       const name=lineGroupMemberDisplayName(memberId);
       const existingComments=(current.comments||[]).slice(-12).map(item=>{
         const parent=(current.comments||[]).find(row=>row.id===item.parentId);
-        const author=item.author==="you"?"妳":lineGroupMemberDisplayName(item.author);
-        const parentName=parent?(parent.author==="you"?"妳":lineGroupMemberDisplayName(parent.author)):"";
+        const author=item.author==="you"?"妳":lineGroupMemberName(item.author);
+        const parentName=parent?(parent.author==="you"?"妳":lineGroupMemberName(parent.author)):"";
         return "- commentId="+item.id+"｜"+author+(parentName?"（回覆 @"+parentName+"）":"")+"："+item.text;
       }).join("\n");
       const peerPost=current.author!=="you";
       const prompt=peerPost?[
-        "你是"+(member.nickname||name)+"，看到團員「"+lineGroupMemberDisplayName(current.author)+"」自己在 VOOM 發的公開動態，直接在他的貼文底下留一句。",
+        "你是"+(member.nickname||name)+"，看到團員「"+lineGroupMemberName(current.author)+"」自己在 VOOM 發的公開動態，直接在他的貼文底下留一句。",
         "貼文："+current.text,
         "已經有人留言："+(existingComments||"尚無"),
         "用符合你們兩人交情的繁體口語，接住貼文裡一個具體細節。別重複別人的留言，不提玩家私訊，不用署名。",
@@ -8246,11 +8243,11 @@ async function appendLineVoomPrivateMessage(memberId,content,postId){
       const member=LINE_GROUP_MEMBERS.find(item=>item.id===memberId)||{nickname:lineGroupMemberDisplayName(memberId)};
       const name=lineGroupMemberDisplayName(memberId);
       const threadContext=lineVoomThreadContext(currentPost.comments,comment);
-      const targetName=comment.author==="you"?"妳":lineGroupMemberDisplayName(comment.author);
+      const targetName=comment.author==="you"?"妳":lineGroupMemberName(comment.author);
       const prompt=[
         "你是五月天團員「"+(member.nickname||name)+"」，正在和玩家進行 LINE VOOM 留言互動。請依照你自己的角色設定、你們目前的熟悉程度和一對一相處歷史自然回應。",
         "這是 VOOM 公開留言串，不是私訊；你只能使用自己的一對一聊天歷史、五月天群聊共同內容，以及下方實際可見的公開留言。不可讀取或假裝知道其他團員與她的一對一私人聊天內容。",
-        "發文者："+(currentPost.author==="you"?"玩家":lineGroupMemberDisplayName(currentPost.author))+"；動態文字："+(currentPost.text||"（照片動態）"),
+        "發文者："+(currentPost.author==="you"?"玩家":lineGroupMemberName(currentPost.author))+"；動態文字："+(currentPost.text||"（照片動態）"),
         "這串留言脈絡：\n"+(threadContext||"（目前只有這一則留言）"),
         "她剛剛回覆的留言作者："+targetName,
         "她這次留言："+comment.text,
@@ -8426,7 +8423,7 @@ async function appendLineVoomPrivateMessage(memberId,content,postId){
     return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">主動來電設定</span></div><div class="line-call-settings-page"><p class="line-call-settings-intro">讓'+lineEscape(lineDisplayNameFor("monster"))+'偶爾主動打電話給妳。接聽後會直接進入 LINE 語音通話，妳打字，他用妳設定的自訂音色回答。</p><form class="line-call-settings-form" id="lineCallSettingsForm"><label class="line-call-settings-toggle" for="lineIncomingEnabled"><span><strong>允許'+lineEscape(lineDisplayNameFor("monster"))+'主動來電</strong><small>關閉後，他就不會主動打來</small></span><input id="lineIncomingEnabled" type="checkbox" '+(settings.enabled?'checked':'')+'></label><div class="line-call-settings-heading"><strong>勿擾時間</strong><small>這段時間不會收到主動來電</small></div><div class="line-call-settings-times"><label>開始時間<input id="lineDndStart" type="time" value="'+lineEscape(settings.dndStart)+'"></label><label>結束時間<input id="lineDndEnd" type="time" value="'+lineEscape(settings.dndEnd)+'"></label></div><label class="line-call-settings-frequency-wrap">來電頻率<select id="lineCallFrequency" class="line-call-settings-frequency"><option value="24" '+(settings.frequencyHours===24?'selected':'')+'>每天最多一次</option><option value="48" '+(settings.frequencyHours===48?'selected':'')+'>每兩天左右一次</option><option value="72" '+(settings.frequencyHours===72?'selected':'')+'>每三天左右一次</option></select></label><p class="line-call-settings-note">至少有 3 則妳發出的訊息和 3 則'+lineEscape(lineDisplayNameFor("monster"))+'回覆後，才會開始安排來電；首次約 20–45 分鐘內隨機出現。來電只會在手機模擬器網頁開啟且目前可見時出現，關閉網頁或切到背景時不支援系統推播。妳也可以隨時拒接。</p><button class="line-call-settings-save" type="submit">儲存設定</button></form></div>';
   }
   function openLineCallSettings(){
-    if(lineActiveCharacterId!=="monster"){showToast("主動來電目前只適用於怪獸");return}
+    if(lineActiveCharacterId!=="monster"){showToast("主動來電目前只適用於"+lineLeadName());return}
     lineCallSettingsPreviousView=lineView;
     lineView="call-settings";
     renderLine();
@@ -8453,7 +8450,7 @@ async function appendLineVoomPrivateMessage(memberId,content,postId){
     return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">每日小紙條</span></div><div class="line-note-settings-page"><p class="line-note-settings-intro">讓'+lineEscape(lineDisplayNameFor("monster"))+'偶爾把生活裡的小事寫給妳，也會記得你們共同時間軸上的重要日子。訊息會依照他的日常節奏挑適合的時間傳，不會和主動來電連著打擾妳。</p><form class="line-note-settings-form" id="lineNoteSettingsForm"><label class="line-note-settings-toggle" for="lineNotesEnabled"><span><strong>允許'+lineEscape(lineDisplayNameFor("monster"))+'傳小紙條</strong><small>關閉後就不會收到主動分享</small></span><input id="lineNotesEnabled" type="checkbox" '+(settings.enabled?'checked':'')+'></label><label class="line-note-settings-toggle" for="lineAnniversaryRemindersEnabled"><span><strong>紀念日前一天提醒我</strong><small>妳手動收藏的紀念日或行程，前一天上午 10 點左右由'+lineEscape(lineDisplayNameFor("monster"))+'在 LINE 提起</small></span><input id="lineAnniversaryRemindersEnabled" type="checkbox" '+(settings.anniversaryReminderEnabled?'checked':'')+'></label><label class="line-note-settings-toggle" for="lineTopicFollowUpEnabled"><span><strong>接續上次沒聊完的話題</strong><small>有真正還沒聊完的事時，'+lineEscape(lineDisplayNameFor("monster"))+'會自然接著問；沒有就照常分享日常，不會硬找話題</small></span><input id="lineTopicFollowUpEnabled" type="checkbox" '+(settings.topicFollowUpEnabled?'checked':'')+'></label><div class="line-note-settings-heading"><strong>傳送頻率</strong><small>設定日常小紙條的最短間隔，實際時間會有隨機變化</small></div><label class="line-note-settings-frequency-wrap">小紙條頻率<select id="lineNoteFrequency" class="line-note-settings-frequency"><option value="24" '+(settings.frequencyHours===24?'selected':'')+'>大約每天一次（最多）</option><option value="48" '+(settings.frequencyHours===48?'selected':'')+'>每兩天左右一次</option><option value="72" '+(settings.frequencyHours===72?'selected':'')+'>每三天左右一次</option></select></label><p class="line-note-settings-note">至少有 3 則妳發出的訊息和 3 則'+lineEscape(lineDisplayNameFor("monster"))+'回覆後，才會開始安排小紙條。首次約 45–90 分鐘內隨機出現；之後依照設定的間隔隨機安排。若剛好在工作或練團，會等到行程告一段落；主動來電與小紙條至少間隔 30 分鐘。沿用 23:00–08:00 勿擾時間，只在模擬器網頁開啟且目前可見時送達；關閉網頁或切到背景時不支援系統推播。</p><button class="line-note-settings-save" type="submit">儲存設定</button></form></div>';
   }
   function openLineNoteSettings(){
-    if(lineActiveCharacterId!=="monster"){showToast("每日小紙條目前只適用於怪獸");return}
+    if(lineActiveCharacterId!=="monster"){showToast("每日小紙條目前只適用於"+lineLeadName());return}
     lineNoteSettingsPreviousView=lineView;
     lineView="note-settings";
     renderLine();
@@ -8510,14 +8507,14 @@ async function appendLineVoomPrivateMessage(memberId,content,postId){
   }
 
   function openLineMemories(){
-    if(lineActiveCharacterId!=="monster"){showToast("共同記憶目前只適用於怪獸");return}
+    if(lineActiveCharacterId!=="monster"){showToast("共同記憶目前只適用於"+lineLeadName());return}
     lineMemoryPreviousView=lineView;
     lineMemoryEditingId=null;
     lineView="memories";
     renderLine();
   }
   function openLineTimeline(){
-    if(lineActiveCharacterId!=="monster"){showToast("共同紀念日目前只適用於怪獸");return}
+    if(lineActiveCharacterId!=="monster"){showToast("共同紀念日目前只適用於"+lineLeadName());return}
     lineTimelinePreviousView=lineView;lineTimelineFormOpen=false;lineTimelineEditingId=null;lineView="timeline";renderLine();
   }
   function openLineTimelineForm(id){
@@ -8562,7 +8559,7 @@ async function appendLineVoomPrivateMessage(memberId,content,postId){
   function saveLineMemory(){
     const category=$("#lineMemoryCategory")?.value||"profile";
     const text=String($("#lineMemoryText")?.value||"").trim().slice(0,500);
-    if(!text){showToast("先寫下想讓怪獸記住的事喔");return}
+    if(!text){showToast("先寫下想讓"+lineLeadName()+"記住的事喔");return}
     if(!LINE_MEMORY_CATEGORIES.some(item=>item.id===category)){showToast("請選擇有效的記憶分類");return}
     const now=Date.now();
     const memories=normalizeLineMemories(lineStore.memories);
@@ -8713,14 +8710,14 @@ async function appendLineVoomPrivateMessage(memberId,content,postId){
     const avatarSrc=lineCharacterAvatarSrc(character.id);
     const avatar=avatarSrc
       ? '<div class="line-profile-large"><img src="'+lineEscape(avatarSrc)+'" alt="'+lineEscape(lineDisplayNameFor(character.id))+'"></div>'
-      : '<div class="line-profile-large line-character-avatar-placeholder" style="background:'+character.color+'">'+lineEscape(character.initial)+'</div>';
+      : '<div class="line-profile-large line-character-avatar-placeholder" style="background:'+character.color+'">'+lineEscape(Array.from(lineDisplayNameFor(character.id)).at(-1))+'</div>';
     const avatarSettings=character.id==="monster"
       ? '<div class="line-monster-avatar-actions"><button type="button" data-line-action="pick-monster-avatar">更換'+lineEscape(lineDisplayNameFor("monster"))+'頭像</button>'+(lineMonsterAvatarUrl?'<button type="button" class="line-monster-avatar-reset" data-line-action="reset-monster-avatar">恢復預設</button>':"")+'</div><div class="line-profile-caption">只會更新這台手機上的 LINE 頭像，不會改變'+lineEscape(lineDisplayNameFor("monster"))+'的人設或聊天記憶</div><input id="lineMonsterAvatarInput" type="file" accept="image/*" hidden>'
       : "";
     const caption=character.id==="masa"?"你們是很好的朋友":"LINE 好友";
     const proactiveEntry=lineProactiveCharacterIsContact(character.id)?'<button class="line-memory-open" type="button" data-line-action="open-proactive-settings" data-character-id="'+lineEscape(character.id)+'"><span class="line-memory-open-icon">'+lineIcons.mail+'</span><span class="line-memory-open-copy"><strong>主動訊息設定</strong><small>每天的問候與日常分享</small></span><span class="line-memory-open-arrow">›</span></button>':"";
     const chatBackgroundEntry="<button class=\"line-memory-open\" type=\"button\" data-line-action=\"open-chat-background\"><span class=\"line-memory-open-icon\">"+lineIcons.wallpaper+"</span><span class=\"line-memory-open-copy\"><strong>聊天背景</strong><small>只套用到目前這個聊天室</small></span><span class=\"line-memory-open-arrow\">›</span></button>";
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero">'+avatar+avatarSettings+'<div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div>'+(character.id==="monster"?"":'<div class="line-profile-caption">'+lineEscape(caption)+'</div>')+'</div>'+chatBackgroundEntry+proactiveEntry+(character.id==="monster"?'<button class="line-memory-open" type="button" data-line-action="open-timeline"><span class="line-memory-open-icon">'+lineIcons.heart+'</span><span class="line-memory-open-copy"><strong>共同紀念日</strong><small>把重要日子和小小回憶收進時間軸 · '+lineTimelineEvents.length+' 件</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-memories"><span class="line-memory-open-icon">'+lineIcons.saved+'</span><span class="line-memory-open-copy"><strong>共同記憶</strong><small>妳們之間重要的事 · '+normalizeLineMemories(lineStore.memories).length+' 條</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-playlist"><span class="line-memory-open-icon">'+lineIcons.notes+'</span><span class="line-memory-open-copy"><strong>共同歌單</strong><small>一起分享喜歡的歌 · '+linePlaylistSongs.length+' 首收藏</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-call-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.79a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.89.34 1.83.58 2.79.7A2 2 0 0 1 22 16.92z"/></svg></span><span class="line-memory-open-copy"><strong>主動來電設定</strong><small>勿擾時間 · 來電頻率</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-note-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M14 3.5v4h4M8 12h8M8 16h8"/></svg></span><span class="line-memory-open-copy"><strong>每日小紙條</strong><small>偶爾分享生活 · 文字或語音</small></span><span class="line-memory-open-arrow">›</span></button>':"")+'<form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">這個備註只會顯示在你這台手機的 LINE 裡，不會改變對方的角色身份或聊天記憶。</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">好友資料</span></div><div class="line-profile-page"><div class="line-profile-hero">'+avatar+avatarSettings+'<div class="line-friend-profile-name">'+lineEscape(lineDisplayName())+'</div>'+(character.id==="monster"?"":'<div class="line-profile-caption">'+lineEscape(caption)+'</div>')+'</div>'+chatBackgroundEntry+proactiveEntry+(character.id==="monster"?'<button class="line-memory-open" type="button" data-line-action="open-timeline"><span class="line-memory-open-icon">'+lineIcons.heart+'</span><span class="line-memory-open-copy"><strong>共同紀念日</strong><small>把重要日子和小小回憶收進時間軸 · '+lineTimelineEvents.length+' 件</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-memories"><span class="line-memory-open-icon">'+lineIcons.saved+'</span><span class="line-memory-open-copy"><strong>共同記憶</strong><small>妳們之間重要的事 · '+normalizeLineMemories(lineStore.memories).length+' 條</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-shared-playlist"><span class="line-memory-open-icon">'+lineIcons.notes+'</span><span class="line-memory-open-copy"><strong>共同歌單</strong><small>一起分享喜歡的歌 · '+linePlaylistSongs.length+' 首收藏</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-call-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.79a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.89.34 1.83.58 2.79.7A2 2 0 0 1 22 16.92z"/></svg></span><span class="line-memory-open-copy"><strong>主動來電設定</strong><small>勿擾時間 · 來電頻率</small></span><span class="line-memory-open-arrow">›</span></button><button class="line-memory-open" type="button" data-line-action="open-note-settings"><span class="line-memory-open-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M14 3.5v4h4M8 12h8M8 16h8"/></svg></span><span class="line-memory-open-copy"><strong>每日小紙條</strong><small>偶爾分享生活 · 文字或語音</small></span><span class="line-memory-open-arrow">›</span></button>':"")+'<form class="line-profile-settings line-remark-form" id="lineRemarkForm"><label class="line-remark-label" for="lineRemarkInput">備註名稱</label><input class="line-remark-input" id="lineRemarkInput" data-contact="'+lineEscape(lineActiveCharacterId)+'" data-story="'+lineEscape(lineStorySaveCurrentStoryId())+'" type="text" maxlength="20" autocomplete="off" value="'+lineEscape(lineState.remark||"")+'" placeholder="輸入你想顯示的名稱"><div class="line-remark-note">遊戲裡的 App 會一起顯示這個備註。清空後儲存，就會恢復原本的名字。角色設定和聊天記憶會保留</div><button class="line-remark-save" type="submit">儲存備註</button></form></div>';
   }
   const lineTimeFormatter=new Intl.DateTimeFormat("zh-TW",{hour:"numeric",minute:"2-digit",hour12:true});
   function lineMessageTime(value){
@@ -9118,6 +9115,10 @@ function linePageHtml(){
     if(lineView==="tabs"&&activeLineTab==="call"&&lineCallHistoryLoadedId!==lineCallHistoryStorageId()&&!lineCallHistoryLoading)hydrateLineCallHistory();
     if(lineVoicePlaybackSource&&(!lineVoicePlaybackButton||!lineVoicePlaybackButton.isConnected))stopLineVoicePlayback();
     const activeComposerBefore=document.activeElement;
+    // An avatar refresh can rebuild this profile while its remark is being edited.
+    const remarkInput=lineView==="friend-profile"?$("#lineRemarkInput"):null;
+    const remarkDraft=remarkInput&&remarkInput.dataset.contact===lineActiveCharacterId&&
+      remarkInput.dataset.story===lineStorySaveCurrentStoryId()&&remarkInput.value!==remarkInput.defaultValue?remarkInput:null;
     const composerFocusId=activeComposerBefore&&appWindow.contains(activeComposerBefore)&&["lineMessageInput","lineGroupMessageInput","lineSocialMessageInput"].includes(activeComposerBefore.id)?activeComposerBefore.id:"";
     const composerFocusValue=composerFocusId?activeComposerBefore.value:"";
     const composerSelectionStart=composerFocusId&&typeof activeComposerBefore.selectionStart==="number"?activeComposerBefore.selectionStart:null;
@@ -9133,6 +9134,16 @@ function linePageHtml(){
     revokePhotoUrls(linePhotoPickerUrls);
     revokePhotoUrls(lineCustomStickerUrls);
     appWindow.innerHTML='<div class="app-status-spacer"></div><div class="line-root">'+linePageHtml()+'</div><div class="app-homebar"></div>';
+    if(remarkDraft){
+      const field=$("#lineRemarkInput");
+      if(field){
+        field.value=remarkDraft.value;
+        if(activeComposerBefore===remarkDraft){
+          field.focus({preventScroll:true});
+          field.setSelectionRange(remarkDraft.selectionStart,remarkDraft.selectionEnd);
+        }
+      }
+    }
     lineVoiceTimeObserver?.disconnect();
     lineVoiceTimeObserver=null;
     if(lineVoiceRecording)updateLineRecordingClock();
@@ -9225,7 +9236,9 @@ function linePageHtml(){
     const input=$("#lineRemarkInput");
     if(!input)return;
     lineState.remark=String(input.value||"").trim().slice(0,20);
+    input.value=input.defaultValue=lineState.remark;
     await saveLineState();renderLine();
+    refreshContactWidgets();
     showToast(lineState.remark?"備註名稱已更新":"已恢復原本名稱");
   }
   function backLinePage(){
@@ -9367,7 +9380,7 @@ function linePageHtml(){
       const memoryCaptured=sendCharacterId==="monster"&&(payload.type==="text"||payload.type==="commerce")?captureExplicitMemoryFromText(payload.content):false;
       await saveLineState();
       if(payload.type==="text"||payload.type==="commerce")advanceLineStoryYear(payload.content);
-      if(memoryCaptured)showToast("怪獸已把這件事記進共同記憶");
+      if(memoryCaptured)showToast(lineLeadName()+"已把這件事記進共同記憶");
       linePendingMessage=null;
 
       const response=await lineChatFetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,gameShopPay:pending.commerce?.gameShop?.ask===true,characterId:sendCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memories:sendCharacterId==="monster"?lineMonsterMemoriesForPrompt():[],groupContext:buildLineGroupSharedContext(),historyRecallContext:historyRecallContext,voomContext:await lineVoomContextForPrompt(),storySettings:sendCharacterId==="monster"?{...lineStorySettingsForApi(),outputMode:payload.requestSongRecommendation?"line":lineStorySettingsForApi().outputMode}:lineStorySettingsForApi(),ashinRelationshipStatus:sendCharacterId==="ashin"?lineAshinRelationshipStatus:undefined,proactiveVoiceEligible:sendCharacterId==="monster"&&lineCanSendProactiveVoice()&&Math.random()<0.1,requestSongRecommendation:sendCharacterId==="monster"&&payload.requestSongRecommendation===true,hasPendingLineTransfer})});
@@ -9385,7 +9398,7 @@ function linePageHtml(){
         if(lineAshinRelationshipStatus!=="dating"&&(nextRelationship==="dating"||(nextRelationship==="ambiguous"&&lineAshinRelationshipStatus==="friends"))){
           if(saveLineAshinRelationshipStatus(nextRelationship)){
             lineAshinRelationshipStatus=nextRelationship;
-            if(nextRelationship==="dating")showToast("妳和阿信正式在一起了 ♡");
+            if(nextRelationship==="dating")showToast("妳和"+lineDisplayNameFor("ashin")+"正式在一起了 ♡");
           }
         }
       }
@@ -9428,7 +9441,7 @@ function linePageHtml(){
       else if(parsedCommercePayment.payment)showToast("商品頁沒有可確認的 NT$ 價格，先不要猜金額喔");
       parsedCommerceSearch.searches.forEach((search,index)=>{const card=lineCreateCommerceSearchMessage(search,sendCharacterId,now+Math.max(replyParts.length,voiceMessages.length)+3+index);if(card)chatRef.messages.push(card)});
       if(payload.sharedSongId){
-        try{const remembered=saveSharedSongInteraction(payload.sharedSongId,replyParts.join(" "));if(remembered)showToast("這首歌和怪獸的回應已收進共同記憶 ♡")}catch(error){console.warn("Shared song memory skipped:",error)}
+        try{const remembered=saveSharedSongInteraction(payload.sharedSongId,replyParts.join(" "));if(remembered)showToast("這首歌和"+lineLeadName()+"的回應已收進共同記憶 ♡")}catch(error){console.warn("Shared song memory skipped:",error)}
       }
       if(payload.requestSongRecommendation){
         try{
@@ -9437,14 +9450,14 @@ function linePageHtml(){
             const cardSong=await linePrepareMonsterSongCard(recommended);
             chatRef.messages.push({
               role:"assistant",type:"music",
-              content:"怪獸分享了一張歌曲卡片給妳。",
+              content:lineLeadName()+"分享了一張歌曲卡片給妳。",
               title:cardSong.title,artist:cardSong.artist||"",provider:cardSong.provider||"applemusic",
               link:lineExtractMusicUrl(cardSong.link),linkMode:cardSong.linkMode||"search",
               artworkUrl:lineSafeSongUrl(cardSong.artworkUrl),albumName:cardSong.albumName||"",
               note:"",time:now+Math.max(replyParts.length,voiceMessages.length)+1
             });
-            showToast("怪獸的歌曲卡片已送達，也收進共同歌單了 ♡");
-          }else showToast("怪獸有分享想推薦的歌，不過這次沒辨識到歌名，可以再請他說清楚一點喔");
+            showToast(lineLeadName()+"的歌曲卡片已送達，也收進共同歌單了 ♡");
+          }else showToast(lineLeadName()+"有分享想推薦的歌，不過這次沒辨識到歌名，可以再請他說清楚一點喔");
         }catch(error){console.warn("Monster song recommendation skipped:",error);showToast("歌曲已加入共同歌單，但卡片暫時沒有準備成功")}
       }
       await saveLineState();lineReplyTarget=null;lineReactionPickerIndex=-1;
@@ -9535,7 +9548,7 @@ function linePageHtml(){
   function buildLineGroupSharedContext(){
     const source=lineGroupMessages.filter(message=>message&&message.deliveryStatus!=="failed"&&message.deliveryStatus!=="pending"&&message.deliveryStatus!=="sending");
     const lines=source.map(message=>{
-      const speaker=message.role==="user"?"妳":lineGroupMemberDisplayName(message.speakerId);
+      const speaker=message.role==="user"?"妳":lineGroupMemberName(message.speakerId);
       const content=lineGroupPromptMessageText(message).replace(/\s+/g," ").trim().slice(0,240);
       return content?speaker+"："+content:"";
     }).filter(Boolean);
@@ -10061,7 +10074,7 @@ function linePageHtml(){
     const avatar=lineCharacterAvatarHtml("monster","line-call-avatar");
     const caption=lineCallLastReply?'<div class="line-call-caption">'+lineEscape(lineCallLastReply)+'</div>':'<div class="line-call-caption" id="lineCallCaption">輸入訊息後，對方會用語音回覆</div>';
     const replay=lineCallAudioData?'<button type="button" class="line-call-replay" data-line-call-action="replay">'+(lineCallAudioPlaying?"正在播放…":"重播剛剛的語音")+'</button>':"";
-    return '<div class="line-call-layer '+(lineCallAudioPlaying?"playing":"")+'"><div class="line-call-backdrop" aria-hidden="true">'+avatar+'</div><div class="line-call-top"><span>LINE 語音通話</span><button type="button" data-line-call-action="hangup" aria-label="結束通話">×</button></div><div class="line-call-person">'+avatar+'<div class="line-call-name">'+lineEscape(lineDisplayName())+'</div><div class="line-call-timer" id="lineCallTimer">'+lineCallElapsedText()+'</div><div class="line-call-status" id="lineCallStatus">'+lineEscape(lineCallStatus)+'</div><div class="line-call-wave" aria-hidden="true">'+Array.from({length:25},()=>"<i></i>").join("")+'</div>'+caption+'</div><div class="line-call-bottom">'+replay+'<form class="line-call-composer" id="lineCallComposer"><input class="line-call-input" id="lineCallInput" type="text" maxlength="1200" autocomplete="off" placeholder="打字跟怪獸說話…" '+(lineCallSending?"disabled":"")+'><button class="line-call-send" type="submit" aria-label="送出" '+(lineCallSending?"disabled":"")+'>'+(lineCallSending?"…":lineIcons.send)+'</button></form><button type="button" class="line-call-hangup" data-line-call-action="hangup" aria-label="掛斷電話">'+lineIcons.call+'</button></div></div>';
+    return '<div class="line-call-layer '+(lineCallAudioPlaying?"playing":"")+'"><div class="line-call-backdrop" aria-hidden="true">'+avatar+'</div><div class="line-call-top"><span>LINE 語音通話</span><button type="button" data-line-call-action="hangup" aria-label="結束通話">×</button></div><div class="line-call-person">'+avatar+'<div class="line-call-name">'+lineEscape(lineDisplayName())+'</div><div class="line-call-timer" id="lineCallTimer">'+lineCallElapsedText()+'</div><div class="line-call-status" id="lineCallStatus">'+lineEscape(lineCallStatus)+'</div><div class="line-call-wave" aria-hidden="true">'+Array.from({length:25},()=>"<i></i>").join("")+'</div>'+caption+'</div><div class="line-call-bottom">'+replay+'<form class="line-call-composer" id="lineCallComposer"><input class="line-call-input" id="lineCallInput" type="text" maxlength="1200" autocomplete="off" placeholder="打字跟'+lineEscape(lineLeadName())+'說話…" '+(lineCallSending?"disabled":"")+'><button class="line-call-send" type="submit" aria-label="送出" '+(lineCallSending?"disabled":"")+'>'+(lineCallSending?"…":lineIcons.send)+'</button></form><button type="button" class="line-call-hangup" data-line-call-action="hangup" aria-label="掛斷電話">'+lineIcons.call+'</button></div></div>';
   }
   function renderLineCallLayer(){
     const oldInput=$("#lineCallInput");
@@ -10095,7 +10108,7 @@ function linePageHtml(){
     lineCallTimer=setInterval(updateLineCallTimer,1000);
   }
   function startLineVoiceCall(withGreeting){
-    if(lineActiveCharacterId!=="monster"){showToast("目前只有怪獸開放 LINE 語音通話");return;}
+    if(lineActiveCharacterId!=="monster"){showToast("目前只有"+lineLeadName()+"開放 LINE 語音通話");return;}
     if(lineSending||lineCallSending){showToast("等這則訊息送完再開始通話喔");return;}
     if(!withGreeting)unlockLineCallAudioFromGesture();
     stopLineCallRecordingPlayback();
@@ -10108,7 +10121,7 @@ function linePageHtml(){
     lineCallLastReply="";
     lineCallAudioData=null;
     lineCallAudioPlaying=false;
-    lineCallStatus=withGreeting?"怪獸正在接通…":"已接通";
+    lineCallStatus=withGreeting?lineLeadName()+"正在接通…":"已接通";
     lineCallAudio=null;
     startLineCallTimer();
     renderLineCallLayer();
@@ -10136,7 +10149,7 @@ function linePageHtml(){
     const turnId=++lineCallTurnId;
     const greetingPrompt="（電話剛剛接通了。請依照你和玩家目前的關係「"+lineStoryRelationshipLabel()+"」及當前故事設定，自然地先開口說第一句話。保持溫尚翊平常的台灣口語和個性，親密程度符合目前關係；可以關心她有沒有在忙、問她現在在做什麼，或自然地打招呼。只說一句簡短開場白，不要提到提示、測試或系統，也不要等她先說話。）";
     const messages=buildLineApiHistory(lineState.messages.concat(lineCallConversation),32,9000).concat([{role:"user",content:greetingPrompt}]);
-    lineCallStatus="怪獸正在接通…";
+    lineCallStatus=lineLeadName()+"正在接通…";
     renderLineCallLayer();
     try{
       const data=await requestLineCallApi(LINE_API_URL,{
@@ -10148,7 +10161,7 @@ function linePageHtml(){
         storySettings:lineStorySettingsForApi(),
         proactiveVoiceEligible:false,
         voiceReplyMode:true
-      },50000,"怪獸暫時沒有接通，等一下再試試看");
+      },50000,lineLeadName()+"暫時沒有接通，等一下再試試看");
       if(!lineCallActive||turnId!==lineCallTurnId)return;
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("怪獸這次沒有說話，妳可以直接打字叫他");
       const replyText=data.reply.trim();
@@ -10169,26 +10182,34 @@ function linePageHtml(){
       lineCallSending=false;
       renderLineCallLayer();
       if(voiceMessages.length&&lineCallActive)playLineCallVoice();
-      else showToast(data.voiceError||"怪獸的第一句已顯示文字，語音暫時無法生成");
+      else showToast(data.voiceError||lineLeadName()+"的第一句已顯示文字，語音暫時無法生成");
       if(!lineCallActive&&activeApp==="line")renderLine();
     }catch(error){
       if(turnId!==lineCallTurnId)return;
       lineCallSending=false;
       lineCallStatus="剛剛沒有接上，妳可以先打字跟他說話";
       renderLineCallLayer();
-      showToast(error.message||"怪獸暫時沒有接通，請稍後再試");
+      showToast(error.message||lineLeadName()+"暫時沒有接通，請稍後再試");
     }
   }
 
     function lineIncomingCallHtml(){
     const character=getLineCharacter("monster");
-    const avatar=lineCharacterAvatarSrc("monster")?lineCharacterAvatarHtml("monster","line-incoming-call-avatar"):'<div class="line-incoming-call-avatar line-character-avatar-placeholder">怪</div>';
+    const avatar=lineCharacterAvatarSrc("monster")?lineCharacterAvatarHtml("monster","line-incoming-call-avatar"):'<div class="line-incoming-call-avatar line-character-avatar-placeholder">'+lineEscape(Array.from(lineLeadName()).at(-1))+'</div>';
     return '<div class="line-incoming-call" role="dialog" aria-modal="true" aria-label="LINE 來電"><div class="line-call-backdrop" aria-hidden="true">'+avatar+'</div><div class="line-incoming-call-content">'+avatar+'<div class="line-incoming-call-name">'+lineEscape(lineDisplayNameFor("monster"))+'</div><div class="line-incoming-call-label">LINE 語音來電</div><div class="line-incoming-call-hint">正在打給妳…</div></div><div class="line-incoming-call-actions"><button type="button" class="line-incoming-call-action decline" data-line-incoming-action="decline"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.79a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.89.34 1.83.58 2.79.7A2 2 0 0 1 22 16.92z"/></svg></span>拒接</button><button type="button" class="line-incoming-call-action accept" data-line-incoming-action="accept"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.79a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.89.34 1.83.58 2.79.7A2 2 0 0 1 22 16.92z"/></svg></span>接聽</button></div></div>';
   }
+  function refreshContactWidgets(){
+    const label=$("#lockScreen [data-lock-birthday]");
+    if(label)label.textContent=lineLeadName()+"的生日";
+    desktop?.refresh("notes");desktop?.refresh("birthday");
+  }
+  function lineLeadName(){return lineDisplayNameFor(LINE_CALL_CHARACTER_ID)}
   function lineDisplayNameFor(characterId){
-    const character=getLineCharacter(characterId);
-    const state=lineStore.chats[characterId]||{remark:""};
-    return String(state.remark||"").trim()||character.name;
+    // Some versions use a different ID in group chats. The contact owns the default name.
+    const id=lineMaydayCharacterId(characterId);
+    const character=LINE_CHARACTERS.find(c=>c.id===id);
+    if(!character)return "角色";
+    return String(lineStore.chats[id]?.remark||"").trim()||character.name;
   }
   function showLineIncomingCall(){
     if(lineIncomingCallActive||!phoneScreen)return;
@@ -10210,8 +10231,8 @@ function linePageHtml(){
     settings.nextIncomingAt=now+settings.frequencyHours*60*60*1000+Math.floor(Math.random()*6*60*60*1000);
     lineStore.callSettings=settings;
     saveLineMetadata();
-    if(outcome==="declined")showToast("妳拒接了怪獸的來電");
-    if(outcome==="missed")showToast("怪獸的來電未接聽");
+    if(outcome==="declined")showToast("妳拒接了"+lineLeadName()+"的來電");
+    if(outcome==="missed")showToast(lineLeadName()+"的來電未接聽");
     scheduleLineIncomingCall();
     scheduleLineDailyNote();
   }
@@ -10659,16 +10680,16 @@ function linePageHtml(){
   async function sendLineDailyNote(anniversaryEvents){
     if(!hasPlayerApiSettings())return;
     const isAnniversaryReminder=Array.isArray(anniversaryEvents)&&anniversaryEvents.length>0;
-    if(lineNoteSending){showToast("怪獸正在準備另一張小紙條，等一下喔");return}
+    if(lineNoteSending){showToast(lineLeadName()+"正在準備另一張小紙條，等一下喔");return}
     if(lineCallActive||lineIncomingCallActive||phoneCallMode){showToast("通話結束後再收小紙條吧");return}
     if(!lineHistoryLoaded)await hydrateLineHistories();
     const currentNoteSettings=normalizeLineNoteSettings(lineStore.noteSettings);
     if(!currentNoteSettings.enabled||(isAnniversaryReminder&&!currentNoteSettings.anniversaryReminderEnabled))return;
     const monsterChat=lineStore.chats.monster;
-    if(!monsterChat){showToast("怪獸的聊天記錄還沒準備好");return}
+    if(!monsterChat){showToast(lineLeadName()+"的聊天記錄還沒準備好");return}
     const userTurns=monsterChat.messages.filter(message=>message.role==="user"&&message.deliveryStatus!=="failed").length;
     const assistantTurns=monsterChat.messages.filter(message=>message.role==="assistant").length;
-    if(userTurns<3||assistantTurns<3){showToast("再和怪獸多聊幾次，小紙條就會開啟喔");return}
+    if(userTurns<3||assistantTurns<3){showToast("再和"+lineLeadName()+"多聊幾次，小紙條就會開啟喔");return}
     lineNoteSending=true;
     clearTimeout(lineNoteTimer);
     lineNoteTimer=null;
@@ -10705,10 +10726,10 @@ function linePageHtml(){
         })
       });
       let data={};try{data=await response.json()}catch{}
-      if(!response.ok)throw new Error(data.error||"怪獸這次沒有把小紙條送過來");
+      if(!response.ok)throw new Error(data.error||lineLeadName()+"這次沒有把小紙條送過來");
       data=cleanLineAssistantResponse(data);
       const replyText=String(data.reply||"").trim();
-      if(!replyText)throw new Error("怪獸這次沒有寫下內容，稍後再試試看");
+      if(!replyText)throw new Error(lineLeadName()+"這次沒有寫下內容，稍後再試試看");
       const latestNoteSettings=normalizeLineNoteSettings(lineStore.noteSettings);
       if(!latestNoteSettings.enabled||(isAnniversaryReminder&&!latestNoteSettings.anniversaryReminderEnabled)){
         lineNoteSending=false;
@@ -10758,7 +10779,7 @@ function linePageHtml(){
       saveLineMetadata();
       lineNoteSending=false;
       if(activeApp==="line")renderLine();
-      showToast(isAnniversaryReminder?"怪獸提前跟妳約好了 ♡":"怪獸傳來一張小紙條 ♡");
+      showToast(isAnniversaryReminder?lineLeadName()+"提前跟妳約好了 ♡":lineLeadName()+"傳來一張小紙條 ♡");
       scheduleLineDailyNote();
       scheduleLineIncomingCall();
     }catch(error){
@@ -10921,9 +10942,9 @@ function linePageHtml(){
         storySettings:lineStorySettingsForApi(),
         proactiveVoiceEligible:false,
         voiceReplyMode:true
-      },50000,"怪獸暫時沒有接到訊息，等一下再試試看");
+      },50000,lineLeadName()+"暫時沒有接到訊息，等一下再試試看");
       if(!lineCallActive||turnId!==lineCallTurnId)return;
-      if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("怪獸還沒有回覆，請再試一次");
+      if(typeof data.reply!=="string"||!data.reply.trim())throw new Error(lineLeadName()+"還沒有回覆，請再試一次");
       const replyText=data.reply.trim();
       const voiceMessages=Array.isArray(data.voiceMessages)
         ?data.voiceMessages.slice(0,1).filter(item=>item&&typeof item.audioBase64==="string"&&/^[A-Za-z0-9+/=]+$/.test(item.audioBase64))
@@ -10983,7 +11004,7 @@ function linePageHtml(){
       lineCustomStickerRecords=await getCustomLineStickerRecords();
       lineStickerPanelOpen=true;
       renderLine();
-      showToast("自訂貼圖已保存，可以直接傳給怪獸了");
+      showToast("自訂貼圖已保存，可以直接傳給"+lineLeadName()+"了");
     }catch(error){showToast(error.message||"貼圖保存失敗")}
   }
   async function sendLineCustomSticker(id){
@@ -11502,7 +11523,7 @@ function linePageHtml(){
   }
   async function confirmLineVoiceSend(){
     const content=String($("#lineVoiceCaption")?.value||"").trim();
-    if(!content){showToast("先補上一句語音內容，怪獸才知道妳說了什麼");$("#lineVoiceCaption")?.focus();return}
+    if(!content){showToast("先補上一句語音內容，"+lineLeadName()+"才知道妳說了什麼");$("#lineVoiceCaption")?.focus();return}
     if(!pendingLineVoiceBase64)return;
     const audioBase64=pendingLineVoiceBase64,audioMime=pendingLineVoiceMime;
     closeLineVoicePreview();
@@ -12226,7 +12247,7 @@ function linePageHtml(){
     pendingPhotoPreviewUrl=URL.createObjectURL(file);
     const index=pendingPhotoIndex+1,total=pendingPhotoFiles.length,isShared=pendingPhotoAlbum==="shared";
     const title=isShared?"加入你們的舊相簿":"加入相簿";
-    const note=isShared?"這張照片會先保存在這台手機；只有妳按下「傳給怪獸」並確認後，他才會看到":"第 "+index+" / "+total+" 張，確認後才會儲存到這台手機";
+    const note=isShared?"這張照片會先保存在這台手機；只有妳按下「傳給"+lineEscape(lineLeadName())+"」並確認後，他才會看到":"第 "+index+" / "+total+" 張，確認後才會儲存到這台手機";
     const caption=isShared?'<input class="photo-upload-caption" id="sharedPhotoCaptionInput" maxlength="200" placeholder="替這張照片留一句話（選填）">':"";
     appWindow.insertAdjacentHTML("beforeend",'<div class="photo-upload-overlay" id="photoUploadPreview"><div class="photo-upload-card"><h3>'+title+'</h3><p>'+note+'</p><img src="'+pendingPhotoPreviewUrl+'" alt="照片預覽"><div class="photo-upload-name">'+lineEscape(file.name||"照片")+'</div>'+caption+'<div class="photo-upload-actions"><button data-photo-action="cancel-upload">取消</button><button data-photo-action="confirm-upload">使用此照片</button></div></div></div>');
   }
@@ -12307,7 +12328,7 @@ function linePageHtml(){
     saveLineMetadata();saveLinePlaylistSongs();return true;
   }
   function openLineSharedPlaylist(){
-    if(lineActiveCharacterId!=="monster"){showToast("共同歌單目前只開放給怪獸");return}
+    if(lineActiveCharacterId!=="monster"){showToast("共同歌單目前只開放給"+lineLeadName());return}
     linePlaylistPreviousView=lineView;linePlaylistFormOpen=false;linePlaylistEditingId=null;lineView="shared-playlist";renderLine();
   }
   function openLinePlaylistForm(id){
@@ -12321,21 +12342,21 @@ function linePageHtml(){
     const providerOptions=Object.entries(LINE_MUSIC_PROVIDERS).map(([id,label])=>'<option value="'+id+'"'+(selectedProvider===id?" selected":"")+'>'+label+'</option>').join("");
     const form=linePlaylistFormOpen?'<form class="line-playlist-form" id="linePlaylistForm"><div class="line-playlist-form-title">'+(editing?"編輯這首歌":"收藏一首新歌")+'</div><label class="line-playlist-label" for="linePlaylistTitle">歌名 *</label><input class="line-playlist-input" id="linePlaylistTitle" maxlength="80" required value="'+lineEscape(editing?.title||"")+'" placeholder="例如：倔強"><label class="line-playlist-label" for="linePlaylistArtist">歌手／樂團</label><input class="line-playlist-input" id="linePlaylistArtist" maxlength="80" value="'+lineEscape(editing?.artist||"")+'" placeholder="例如：五月天"><label class="line-playlist-label" for="linePlaylistProvider">音樂平台</label><select class="line-playlist-input" id="linePlaylistProvider">'+providerOptions+'</select><label class="line-playlist-label" for="linePlaylistLink">歌曲分享連結／分享文字（選填）</label><input class="line-playlist-input" id="linePlaylistLink" type="text" inputmode="url" autocomplete="off" maxlength="1000" value="'+lineEscape(editing?.link||"")+'" placeholder="貼上音樂 App 的複製連結或整段分享文字"><small class="line-playlist-link-hint">網易雲、QQ、酷狗、酷我、汽水、咪咕、Apple Music、Spotify、YouTube Music 都支援自動識別</small><label class="line-playlist-label" for="linePlaylistNote">想和他分享的話（選填）</label><textarea class="line-playlist-textarea" id="linePlaylistNote" maxlength="220" placeholder="這首歌讓妳想到什麼？">'+lineEscape(editing?.note||"")+'</textarea><div class="line-playlist-form-actions"><button type="submit">'+(editing?"保存修改":"加入共同歌單")+'</button><button type="button" data-line-action="cancel-playlist-form">取消</button></div></form>':"";
     const cards=songs.map(song=>{
-      const byLabel=song.sharedBy==="monster"?"怪獸分享給妳":song.sharedBy==="both"?"你們都分享過":"妳收藏的歌";
-      const status=song.sharedBy==="monster"?"怪獸推薦 ♡":song.sharedBy==="both"?"你們的共同喜好 ♡":song.sharedWithMonster?"已分享給怪獸 ♡":"尚未分享";
-      const reply=song.monsterReply?'<div class="line-playlist-song-reply">怪獸：「'+lineEscape(song.monsterReply.slice(0,180))+'」</div>':"";
+      const byLabel=song.sharedBy==="monster"?lineEscape(lineLeadName())+"分享給妳":song.sharedBy==="both"?"你們都分享過":"妳收藏的歌";
+      const status=song.sharedBy==="monster"?lineEscape(lineLeadName())+"推薦 ♡":song.sharedBy==="both"?"你們的共同喜好 ♡":song.sharedWithMonster?"已分享給"+lineEscape(lineLeadName())+" ♡":"尚未分享";
+      const reply=song.monsterReply?'<div class="line-playlist-song-reply">'+lineEscape(lineLeadName())+'：「'+lineEscape(song.monsterReply.slice(0,180))+'」</div>':"";
       const note=song.note?'<div class="line-playlist-song-note">'+lineEscape(song.note)+'</div>':"";
       const url=lineExtractMusicUrl(song.link),provider=lineSongProvider(song),providerLabel=lineMusicProviderLabel(provider);
       const link=url?'<a class="line-playlist-song-link" href="'+lineEscape(url)+'" target="_blank" rel="noopener noreferrer">在'+lineEscape(providerLabel)+'打開歌曲 ↗</a>':"";
-      const share=(song.sharedBy==="you"||song.sharedBy==="both")&&!song.sharedWithMonster?'<button class="primary" data-line-action="share-playlist-song" data-song-id="'+lineEscape(song.id)+'">分享給怪獸</button>':"";
+      const share=(song.sharedBy==="you"||song.sharedBy==="both")&&!song.sharedWithMonster?'<button class="primary" data-line-action="share-playlist-song" data-song-id="'+lineEscape(song.id)+'">分享給'+lineEscape(lineLeadName())+'</button>':"";
       const ask=song.sharedBy==="monster"||song.sharedBy==="both"?'<button data-line-action="ask-about-playlist-song" data-song-id="'+lineEscape(song.id)+'">聊聊這首歌</button>':"";
       const externalShare='<button data-line-action="share-playlist-song-externally" data-song-id="'+lineEscape(song.id)+'">系統分享</button>';
       const artwork=lineSafeSongUrl(song.artworkUrl);
       const art=artwork?'<img src="'+lineEscape(artwork)+'" alt="'+lineEscape(song.albumName||song.title)+' 封面">':"♫";
       return '<article class="line-playlist-song"><div class="line-playlist-art" aria-hidden="true">'+art+'</div><div class="line-playlist-song-copy"><div class="line-playlist-song-title">'+lineEscape(song.title)+'</div><div class="line-playlist-song-artist">'+lineEscape(song.artist||"歌手尚未填寫")+'</div><div class="line-playlist-song-meta">'+byLabel+' · '+lineEscape(providerLabel)+' · '+status+'</div>'+note+reply+link+'<div class="line-playlist-song-actions">'+share+ask+externalShare+'<button data-line-action="edit-playlist-song" data-song-id="'+lineEscape(song.id)+'">編輯</button><button class="danger" data-line-action="delete-playlist-song" data-song-id="'+lineEscape(song.id)+'">刪除</button></div></div></article>';
     }).join("");
-    const empty='<div class="line-playlist-empty"><div class="line-playlist-empty-icon">♫</div><strong>你們的歌單還是空的</strong><p>先放進一首最近常聽的歌吧。也可以請怪獸推薦一首，看看他會想到什麼</p><button data-line-action="add-playlist-song">收藏第一首歌</button></div>';
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">共同歌單</span><button data-line-action="add-playlist-song" aria-label="新增歌曲" style="font-size:24px;line-height:1">＋</button></div><div class="line-shared-playlist-page"><div class="line-shared-playlist-intro"><strong>有些歌，聽到就會想到對方</strong><p>把妳喜歡的歌分享給怪獸，也可以讓他挑一首歌推薦給妳。支援網易雲、QQ、酷狗、酷我、汽水、咪咕、Apple Music、Spotify、YouTube Music 等平台。貼上原始分享連結即可自動識別；點歌曲可嘗試跳轉已安裝的音樂 App</p><div class="line-shared-playlist-actions"><button data-line-action="add-playlist-song">＋ 收藏一首歌</button><button data-line-action="request-song-recommendation">請怪獸推薦 ♡</button></div></div>'+form+'<div class="line-playlist-list-title"><span>你們收藏的歌曲</span><small>'+songs.length+' / 100 首</small></div>'+(cards||empty)+'</div>';
+    const empty='<div class="line-playlist-empty"><div class="line-playlist-empty-icon">♫</div><strong>你們的歌單還是空的</strong><p>先放進一首最近常聽的歌吧。也可以請'+lineEscape(lineLeadName())+'推薦一首，看看他會想到什麼</p><button data-line-action="add-playlist-song">收藏第一首歌</button></div>';
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><span class="line-chat-title">共同歌單</span><button data-line-action="add-playlist-song" aria-label="新增歌曲" style="font-size:24px;line-height:1">＋</button></div><div class="line-shared-playlist-page"><div class="line-shared-playlist-intro"><strong>有些歌，聽到就會想到對方</strong><p>把妳喜歡的歌分享給'+lineEscape(lineLeadName())+'，也可以讓他挑一首歌推薦給妳。支援網易雲、QQ、酷狗、酷我、汽水、咪咕、Apple Music、Spotify、YouTube Music 等平台。貼上原始分享連結即可自動識別；點歌曲可嘗試跳轉已安裝的音樂 App</p><div class="line-shared-playlist-actions"><button data-line-action="add-playlist-song">＋ 收藏一首歌</button><button data-line-action="request-song-recommendation">請'+lineEscape(lineLeadName())+'推薦 ♡</button></div></div>'+form+'<div class="line-playlist-list-title"><span>你們收藏的歌曲</span><small>'+songs.length+' / 100 首</small></div>'+(cards||empty)+'</div>';
   }
   function saveLinePlaylistSong(){
     const title=String($("#linePlaylistTitle")?.value||"").trim().slice(0,80);
@@ -12373,7 +12394,7 @@ function linePageHtml(){
     song.sharedWithMonster=true;song.sharedAt=Date.now();song.monsterReply=String(replyText||"").replace(/\s+/g," ").trim().slice(0,220);song.updatedAt=Date.now();
     saveLinePlaylistSongs();
     const remembered=saveLinePlaylistMemory(song,replyText);
-    upsertLineTimelineAutoEvent({source:"song",sourceId:song.id,title:"一起分享了《"+song.title+"》"+(song.artist?"—"+song.artist:""),detail:(song.note?"妳當時說：「"+song.note.slice(0,80)+"」；":"")+(song.monsterReply?"怪獸：「"+song.monsterReply.slice(0,120)+"」":"")});
+    upsertLineTimelineAutoEvent({source:"song",sourceId:song.id,title:"一起分享了《"+song.title+"》"+(song.artist?"—"+song.artist:""),detail:(song.note?"妳當時說：「"+song.note.slice(0,80)+"」；":"")+(song.monsterReply?lineLeadName()+"：「"+song.monsterReply.slice(0,120)+"」":"")});
     return remembered;
   }
   function captureMonsterSongRecommendation(replyText){
@@ -12388,13 +12409,13 @@ function linePageHtml(){
       if(!existing.artist&&artist)existing.artist=artist;
       existing.monsterReply=reply.replace(/\s+/g," ").trim().slice(0,220);existing.updatedAt=Date.now();
       saveLinePlaylistSongs();saveLinePlaylistMemory(existing,reply);
-      upsertLineTimelineAutoEvent({source:"song",sourceId:existing.id,title:"怪獸推薦了《"+existing.title+"》"+(existing.artist?"—"+existing.artist:""),detail:reply.replace(/\s+/g," ").slice(0,200)});
+      upsertLineTimelineAutoEvent({source:"song",sourceId:existing.id,title:lineLeadName()+"推薦了《"+existing.title+"》"+(existing.artist?"—"+existing.artist:""),detail:reply.replace(/\s+/g," ").slice(0,200)});
       return existing;
     }
     const note=reply.split(/\n+/).filter(line=>!line.includes("《"+title+"》")).join(" ").replace(/\s+/g," ").trim().slice(0,180);
-    const song={id:"song-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),title,artist,link:"",provider:"other",note:note||"怪獸特地挑給妳的歌",sharedBy:"monster",createdAt:Date.now(),updatedAt:Date.now(),sharedWithMonster:false,sharedAt:0,monsterReply:reply.replace(/\s+/g," ").trim().slice(0,220),memoryId:""};
+    const song={id:"song-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),title,artist,link:"",provider:"other",note:note||lineLeadName()+"特地挑給妳的歌",sharedBy:"monster",createdAt:Date.now(),updatedAt:Date.now(),sharedWithMonster:false,sharedAt:0,monsterReply:reply.replace(/\s+/g," ").trim().slice(0,220),memoryId:""};
     linePlaylistSongs.push(song);saveLinePlaylistSongs();saveLinePlaylistMemory(song,reply);
-    upsertLineTimelineAutoEvent({source:"song",sourceId:song.id,title:"怪獸推薦了《"+song.title+"》"+(song.artist?"—"+song.artist:""),detail:reply.replace(/\s+/g," ").slice(0,200)});
+    upsertLineTimelineAutoEvent({source:"song",sourceId:song.id,title:lineLeadName()+"推薦了《"+song.title+"》"+(song.artist?"—"+song.artist:""),detail:reply.replace(/\s+/g," ").slice(0,200)});
     return song;
   }
   function lineNormalizeMusicSearchText(value){
@@ -12519,7 +12540,7 @@ function linePageHtml(){
     }catch(_){showToast("系統分享暫時無法使用，請複製歌曲連結")}
   }
   async function requestMonsterSongRecommendation(){
-    if(lineSending){showToast("等這則訊息送完再請怪獸推薦喔");return}
+    if(lineSending){showToast("等這則訊息送完再請"+lineLeadName()+"推薦喔");return}
     openLineChat("monster");linePlaylistReturnOnBack=true;
     const content="欸，最近有沒有哪首歌想推薦給我？";
     await sendLinePayload({type:"text",content,requestSongRecommendation:true});
@@ -14341,7 +14362,7 @@ function bshopProductCard(id,item){
     }
     disposeNotes=window.PhoneNotes.mount({
       appWindow,prefix:phoneNotePrefix,haptic:hapticFeedback,fromWidget,journals:getPhoneJournals(),
-      reminder:getBirthdayReminderData(new Date()),signature:"親親阿翊",
+      reminder:getBirthdayReminderData(new Date()),signature:lineLeadName(),
       photos:async()=>{await ensureStarterPhotos();return getPhotoRecords(false)}
     });
   }
@@ -15517,7 +15538,7 @@ function bshopProductCard(id,item){
       try{
         await hydrateLineMonsterAvatar().catch(()=>{});
         if(!valid()||!frame.isConnected)return;
-        const people=LINE_GROUP_MEMBERS.map(m=>({id:m.id,name:m.name,nickname:m.nickname,avatar:new URL(lineCharacterAvatarSrc(character(m.id))||m.avatar,document.baseURI).href}));
+        const people=LINE_GROUP_MEMBERS.map(m=>({id:m.id,name:m.name,nickname:m.nickname,displayName:lineGroupMemberDisplayName(m.id),avatar:new URL(lineCharacterAvatarSrc(character(m.id))||m.avatar,document.baseURI).href}));
         const avatar=String(lineStore.avatar||"");
         await frame.contentWindow.boot({
           key:scope,lead:"monster",name:linePlayerDisplayName(),people,
@@ -15540,7 +15561,7 @@ function bshopProductCard(id,item){
         });
       }catch(error){showToast("Instagram 暫時無法開啟，請重新整理")}
     };
-    frame.src="./instagram.html?v=19";
+    frame.src="./instagram.html?v=20";
   }
   function renderApp(id,payment=null,fromWidget=false){
     window.LineAvatarCrop?.dismiss();window.PhoneWallpaper?.dismiss();waitingForGallery=false;
@@ -15561,7 +15582,7 @@ function bshopProductCard(id,item){
       appWindow.innerHTML='<div class="app-status-spacer" style="--edge-top:#ffffff;background:#ffffff"></div><iframe class="pet-app-frame" title="我們的小日子" style="display:block;width:100%;flex:1;min-height:0;border:0;background:#f3f3f3"></iframe><div class="app-homebar" style="--edge-bottom:#ffffff;background:#ffffff"></div>';
       const residents=drawGameRoster().map(p=>({id:p.id,name:roleLabel(p)||p.name||"角色"}));
       const frame=appWindow.querySelector("iframe");
-      frame.src="./pet-house.html?v=6#"+encodeURIComponent(JSON.stringify({project:"1128",residents}));
+      frame.src="./pet-house.html?v=7#"+encodeURIComponent(JSON.stringify({project:"1128",residents}));
       return;
     }
     if(id==="pixel-town"){
@@ -15782,6 +15803,15 @@ function bshopProductCard(id,item){
   function lineInboxPins(){
     try{const keys=JSON.parse(localStorage.getItem(lineRoomPreferenceKey())||"[]");return new Set(Array.isArray(keys)?keys:[])}catch(_){return new Set()}
   }
+  function lineFindSender(room,message){
+    if(room.kind==="direct")return room.title;
+    if(room.kind==="group"&&message.speakerId)return lineGroupMemberDisplayName(message.speakerId);
+    if(room.kind==="role"&&message.speaker){
+      const person=roleRoster(roleCatalog())[message.speaker];
+      if(person)return roleLabel(person);
+    }
+    return message.senderName||message.name||room.title;
+  }
   function lineInboxRooms(includeFriends=false){
     const rooms=[],pins=lineInboxPins(),catalog=roleCatalog(),people=roleRoster(catalog);
     function add(kind,id,title,avatar,action,messages,preview,draft,unread,group=false,stamp=0){
@@ -15908,7 +15938,7 @@ function bshopProductCard(id,item){
         html+='<h3>訊息 <small>'+lineFindHits.length+'</small></h3>';
         html+=lineFindHits.slice(0,lineFindTake).map(({r,i,time,text},n)=>{
           const m=r.messages[i];
-          const sender=m.role==="user"||m.speaker==="user"||m.senderId&&m.senderId===lineSocialProfile?.id?"我":m.senderName||m.name||(m.speakerId&&r.kind==="group"?lineGroupMemberDisplayName(m.speakerId):r.title);
+          const sender=m.role==="user"||m.speaker==="user"||m.senderId&&m.senderId===lineSocialProfile?.id?"我":lineFindSender(r,m);
           return '<article><button class="li-hit" data-inbox="hit" data-number="'+n+'">'+
             (room?"":'<span class="li-face">'+r.avatar+'</span>')+'<span><b>'+lineEscape(room?sender:r.title)+'</b><small>'+lineFindSnippet(text,term)+'</small></span><time>'+lineLocalDate(time,true)+'</time></button></article>';
         }).join("");
@@ -17154,6 +17184,7 @@ function bshopProductCard(id,item){
     await lineStorySaveReplaceRecords(photoDb,"photos",photos,item=>item.album==="shared"&&(!LINE_STORY_SAVE_IS_1206||(item.storyId||"default")===targetId));
 
     lineStore=loadLineStore();
+    refreshContactWidgets();
     if(record.storySettings)lineStore.storySettings=normalizeLineStorySettings(record.storySettings);
     lineGroupFriendStates=lineStore.groupFriendStates;
     lineAshinRelationshipStatus=loadLineAshinRelationshipStatus();
@@ -17329,7 +17360,7 @@ function bshopProductCard(id,item){
   }
   function openStoryBook(){
     window.StoryBook.open(appWindow,{
-      ...bookConfig(),home:goHome,toast:showToast,visible:()=>activeApp==="story-book",
+      ...bookConfig(),hero:lineLeadName,home:goHome,toast:showToast,visible:()=>activeApp==="story-book",
       slots:readLineStorySaveSlots,current:bookCurrent,stories:bookStories,docs:bookDocs,extract:extractLineStoryDocumentText,
       apply:(editor,settings)=>bookOperation(()=>bookApply(editor,settings)),
       snapshot:(name,id)=>bookOperation(()=>bookSnapshot(name,id)),
