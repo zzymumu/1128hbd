@@ -1,3 +1,4 @@
+import { marketSearch } from "./market-search.js";
 import { sharedAlbums } from "./shared-albums.js";
 import "../assets/line-proactive-corpus.js";
 import "../assets/line-proactive-daily.js";
@@ -5701,6 +5702,13 @@ export default {
       } catch (_) { return reply({ error: "地址資料格式不正確。" }, 400, origin); }
       try { return reply(await commerceNearbyPlaces(nearbyBody, env), 200, origin); }
       catch (error) { return reply({ error: error && error.message ? error.message : "附近商家搜尋失敗，請稍後再試" }, 502, origin); }
+    }
+
+    if (request.method === "GET" && url.pathname === "/commerce/search") {
+      const result = await marketSearch(url, {
+        attr: commerceTagAttribute, decode: commerceDecodeHtml, search: commerceFetchWebSearchResults
+      });
+      return reply(result, result.ok ? 200 : 400, origin);
     }
 
     if (request.method === "POST" && url.pathname === "/commerce/preview") {
