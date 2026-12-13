@@ -389,6 +389,7 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
   const directUrls = new Set();
   const previews = new Set();
   const mediaResults=[];
+  let fileCandidate=null;
   let denied=false;
   let reason = "";
   // Return the URLs we did obtain before the client gives up on the entire
@@ -432,18 +433,25 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
         // The CDN status for a server fetch does not describe a browser fetch.
         // Only offer exact-track, account-issued URLs from this request.
         directUrls.add(href);
-        let media = await loadAuthorizedMedia(item,origin,ticketUrl?"bytes=0-1":"",until);
+        let ranged = !!ticketUrl;
+        let media = await loadAuthorizedMedia(item,origin,ranged?"bytes=0-1":"",until);
         if (ticketUrl && typeof media !== "string" && media.status === 206) {
           await media.body.cancel();
           try { return await issueTicket(ticketUrl,item,origin); }
-          catch (_) { media=await loadAuthorizedMedia(item,origin,"",until); }
+          catch (_) { ranged=false; media=await loadAuthorizedMedia(item,origin,"",until); }
         }else if(ticketUrl&&typeof media==="string"&&
             (/HTTP (400|405|416)$/.test(media)||media==="音源分段資訊不完整")){
           // A source without byte ranges can still be a valid bounded audio file.
+          ranged=false;
           media=await loadAuthorizedMedia(item,origin,"",until);
         }
         if (typeof media !== "string") return media;
-        mediaResults.push(quality+" "+(media.match(/HTTP [0-9]{3}/)?.[0]||"未取得音訊"));
+        if (ranged && media==="音源伺服器回傳 HTTP 403") {
+          // A Range probe is not a normal file GET. Keep one exact, non-trial
+          // account URL, preferring the smaller standard rendition when available.
+          if (!fileCandidate || actual==="standard") fileCandidate={item,quality};
+        }
+        mediaResults.push(quality+(ranged?" 分段 ":" 音檔 ")+(media.match(/HTTP [0-9]{3}/)?.[0]||"未取得音訊"));
         if (media==="音源伺服器回傳 HTTP 403") denied=true;
         reason = media;
       } catch (error) {
@@ -451,6 +459,16 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
         if (params===null) mediaResults.push(quality+" 取音失敗");
         if (!reason) reason = "網易雲音源連線失敗";
       }
+    }
+    // At most one ordinary GET in the remaining budget, only if no stream
+    // worked. Keep the original URL, host checks, byte cap and no-cookie policy.
+    if (fileCandidate && !controller.signal.aborted && Date.now()<until) {
+      const {item,quality}=fileCandidate;
+      try {
+        const file=await loadAuthorizedMedia(item,origin,"",until);
+        if (typeof file!=="string") return file;
+        mediaResults.push(quality+" 音檔 "+(file.match(/HTTP [0-9]{3}/)?.[0]||"未取得音訊"));
+      } catch (_) { mediaResults.push(quality+" 音檔連線失敗"); }
     }
   } finally { clearTimeout(timer); }
   const failure = reply({error:reason || "網易雲未提供這個版本的可播放音源",

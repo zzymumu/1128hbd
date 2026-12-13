@@ -5668,7 +5668,11 @@ export default {
     }
 
     if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: makeHeaders(origin) });
+      const headers = makeHeaders(origin);
+      if (origin === ALLOWED_ORIGIN && url.pathname === "/music/netease/stream") {
+        headers["Access-Control-Allow-Headers"] += ", Range";
+      }
+      return new Response(null, { status: 204, headers });
     }
 
     if (url.pathname.startsWith("/music/netease/")) {
