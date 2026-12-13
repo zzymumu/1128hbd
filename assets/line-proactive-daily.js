@@ -81,10 +81,25 @@
     new:["all"], friends:["all","friends"], close:["all","friends","close"],
     romantic:["all","friends","close","romantic"],
     dating:["all","friends","close","romantic","dating"],
-    conflict:["all","friends","close","conflict"], reunion:["all","friends","close","reunion"]
+    conflict:["all","conflict"], reunion:["all","friends","reunion"]
   };
-  const eligible = stage => corpus.filter(item=>item.stages.some(tag=>stages[stage].includes(tag)));
-  // Only IDs from the local corpus are shared for topic matching. Never send chat history.
+  const periods=["morning","lunch","afternoon","dusk","night"];
+  const byId=new Map(corpus.map(item=>[item.id,item]));
+  const pools=new Map();
+  function eligible(stage){
+    if(!pools.has(stage))pools.set(stage,corpus.filter(item=>item.stages.some(tag=>stages[stage].includes(tag))));
+    return pools.get(stage);
+  }
+  // Hints consist of a local-day slot number and IDs from this character's approved lines.
+  // Previously saved topic lists have no date. Ignore them rather than resurrecting an old topic.
+  function scopedFocus(stage,values){
+    const valid=new Set(eligible(stage).filter(x=>x.category.startsWith("reply-")).map(x=>x.id));
+    return [...new Set((Array.isArray(values)?values:[]).slice(0,48).filter(value=>{
+      if(typeof value!=="string" || !/^\d{5,7}[0-4]:[a-z0-9-]{1,40}$/.test(value))return false;
+      const id=value.split(":")[1];
+      return id==="busy"||valid.has(id);
+    }))];
+  }
   function normalize(input) {
     if (!input || typeof input.enabled!=="boolean") throw Error("Missing delivery preference");
     if (!input.enabled) return {enabled:false};
@@ -94,7 +109,7 @@
       if (!Number.isInteger(m)||m<0||m>=1440) throw Error("Invalid quiet hours");
     }
     const stage=typeof input.stage==="string"&&Object.hasOwn(stages,input.stage)?String(input.stage):"new";
-    const focus=new Set(Array.isArray(input.focus)?input.focus:[]);
+    const focus=scopedFocus(stage,input.focus);
     const clean=(s,n)=>String(s||"").replace(/[\x00-\x1f]/g,"").trim().slice(0,n);
     const icon=clean(input.icon,500);
     return {
@@ -102,111 +117,114 @@
       storyId:hero==="chen"?clean(input.storyId,80)||"default":"",
       title:clean(input.title,48)||"溫尚翊",
       icon:icon.startsWith("/1128hbd/") ? icon : "",
-      stage,focus:eligible(stage).filter(item=>focus.has(item.id)).map(item=>item.id)
+      stage,focus
     };
   }
-  const greetings = {
-    "morning": [
-      "早啊，我剛剛差點把吉他彈片拿去投販賣機",
-      "早安，早餐店阿姨剛剛叫我帥哥，今天心情很好",
-      "早，妳是按一次鬧鐘就會起來的那種人嗎？我今天輸了三次",
-      "早啊，剛買了兩顆飯糰，老闆還問我另一個人的要不要辣",
-      "早安，今天第一首歌要聽哪首？我這邊可以點歌喔",
-      "早，我剛走到巷口就聞到蛋餅的味道，腳自己轉進去了",
-      "早啊，睡醒腦袋裡有一小段吉他，趕快爬起來把它記下來了",
-      "早安，今天決定先喝完這杯咖啡再處理全世界的事",
-      "早，剛剛有隻狗一路跟我走到早餐店，結果牠比我還熟門熟路",
-      "早啊，有沒有一種可能，再躺五分鐘真的就只有五分鐘"
-    ],
-    "lunch": [
-      "午安，今天便當有兩顆滷蛋，這種事一定要找人講一下",
-      "中午了，妳吃了沒？我在牛肉麵跟排骨飯中間站很久了",
-      "午安，剛剛說吃一點就好，老闆問要不要加飯我還是說好",
-      "午餐吃什麼？借我抄一下，今天懶得想了",
-      "中午休息一下，我發現練團最難合的其實是大家要吃什麼",
-      "午安，剛剛筷子一拆，一支粗一支細，我還是很認真把飯吃完了",
-      "十二點了，先把吉他放旁邊，現在換我跟雞腿單挑",
-      "午安啊，妳吃麵會先喝湯嗎？我剛剛第一口就燙到了",
-      "午餐叫了水餃，等一下看誰有本事從我這盤夾走一顆",
-      "中午了，今天有乖乖坐下來吃飯啦，還有多點一盤燙青菜"
-    ],
-    "night": [
-      "晚安啊，今天收工前最後彈的那段，我自己還蠻喜歡的",
-      "晚上好，吉他放下來了，換我來找妳講兩句",
-      "晚安啊，剛剛抬頭看了一下月亮，妳那邊也看得到嗎",
-      "忙到現在才坐下來，先跟妳說聲晚安，免得等一下又忘了時間",
-      "晚安，剛想說今天沒什麼好笑的事，結果我就坐到自己的外套袖子了",
-      "晚上有空嗎？有一首歌想放給妳聽",
-      "先來說晚安，等一下要是看到我還醒著，就當沒看到喔",
-      "晚上好，今天過得還好嗎？我在邊換弦邊等妳回我",
-      "晚上走回來聽到有人在練吉他，忍不住站在樓下聽完一整首",
-      "晚安啦，今天那段一直彈錯的地方，終於被我逮到了"
-    ],
-    "dating": {
-      "morning": [
-        "早安，想妳了，這句比鬧鐘還準時",
-        "早啊，妳那邊的被子有沒有空位，我還可以再睡一下",
-        "早安，今天起來第一件事就是找妳，咖啡都排第二了",
-        "早，今天的抱抱先欠著，見面我要一起討回來喔",
-        "早安，剛剛買早餐差點順口連妳的份都點了",
-        "早啊，醒了跟我講一聲，想聽妳剛睡醒那個聲音",
-        "早安，我現在很想把妳抱回去再睡十分鐘"
-      ],
-      "lunch": [
-        "中午了，突然很想跟妳面對面吃頓飯，就算妳又要夾走我的肉也可以",
-        "午安，剛剛看到妳愛吃的那道菜，害我又想妳了",
-        "午餐吃了沒？剛剛吃到一家很好吃的，下次我帶妳來",
-        "中午休息一下，趁沒人來吵我，偷偷想妳一下",
-        "午安，今天要是坐我旁邊，雞腿分妳一半，這待遇很好了喔"
-      ],
-      "night": [
-        "想妳了，剛剛那段吉他彈完，第一個就想給妳聽",
-        "晚安，今天可以多抱一下再放妳走嗎",
-        "忙了一天，現在最想做的事就是把妳拉過來抱著",
-        "我本來想問妳在幹嘛，算了，直接講，我想妳了",
-        "晚安啊，妳要是還沒睡，我想再賴在妳這裡一下",
-        "剛剛練團一直看時間，想趕快結束回來找妳",
-        "晚上特別想妳，這個好像沒辦法靠練吉他解決",
-        "今天有沒有想我？我先講，我有，而且不只一下",
-        "先親一下再說晚安，順序不能錯",
-        "我想妳了，妳現在方便讓我聽一下妳的聲音嗎"
-      ]
-    },
-    "friends": {"night":["剛剛突然想到妳，來跟妳說聲晚安啦","晚上想找人講幹話，第一個就想到妳"]},
-    "close": {"night":["有點想念跟妳一起耍白痴的時候了，晚上有空嗎","晚安啊，今天有幾個笑話只有妳會懂，突然很想找妳"]},
-    "romantic": {
-      "morning": ["早，今天不知道為什麼特別想先跟妳打聲招呼","早安，妳比我的咖啡還早出現在我腦袋裡"],
-      "night": ["晚上走到一半突然有點想妳，就拿起手機了","晚安，想找妳講話還要想個理由，蠻麻煩的，乾脆直接來了","有點想妳，這句讓我講一次就好喔"]
-    },
-    "reunion": {
-      "morning": ["早安，經過早餐店的時候想起妳，不知道妳現在還愛不愛吃蛋餅","早啊，今天換我先來找妳"],
-      "lunch": ["中午了，哪天方便的話，想請妳吃頓飯，我來找地方"],
-      "night": ["晚安，有點想妳了，這次想好好告訴妳","今天有些話想當面跟妳說，妳願意的話，我去找妳","想起以前一起走過的那段路，晚安啊"]
-    },
-    "conflict": {
-      "morning": ["早安，昨天沒說好的話，我還在想要怎麼好好跟妳說"],
-      "night": ["晚安，妳說的我有在想，等妳想聊的時候我在","我想妳了，今晚就先跟妳說聲晚安"]
+  const question=text=>/[?？]|(?:是不是|為什麼|要不要|怎麼|誰|有沒有|幾點|在哪|什麼)|(?:嗎|沒|呢|咧|好不好|幹嘛|哪家|哪裡|哪一個|忙喔|要不要|了沒啊|沒啊|喔[?？]|沒啦|沒齁|會不會|吃什麼|來嗎|睡了嗎|在哪裡)[～ !！]*$/.test(text);
+  const emoji=text=>/\p{Extended_Pictographic}/u.test(text);
+  const tender=text=>/想妳|想我|想見妳|想念|抱|親|黏|寶貝|撒嬌|女朋友|男朋友|愛妳|喜歡妳|啵/.test(text);
+  const sleepy=text=>/好想睡|睡著|躺平|打了個盹|好睏|睏了/.test(text);
+  const opener=text=>text.replace(/^(早安|早啊|晚安|午安)[，～ 喔啦]*/,"").slice(0,3);
+  const signatures=[question,emoji,tender,sleepy,t=>/吉他|彈|音箱|琴|換弦/.test(t),
+    t=>/買|吃|麵|餓|便當|飯|早餐|午餐|晚餐|水餃|飲料|蛋餅|雞排/.test(t),
+    t=>/歌|旋律|漫畫|畫圖/.test(t),t=>/電影|電影院/.test(t),t=>/球場|打球|籃框|投籃/.test(t)];
+  const historySize=90;
+  function pick(cfg,seed,key,recent=[]){
+    const index=key%10, day=Math.floor(key/10), period=periods[index];
+    const salt=hero+"/"+seed+"/"+key;
+    const pool=eligible(cfg.stage);
+    const old=recent.slice(-historySize).map(id=>byId.get(String(id).split(".")[0])).filter(Boolean);
+    const seen=new Set(old.map(item=>item.text)), last=old.slice(-3).reverse();
+    const asked=last[0]&&question(last[0].text);
+    const today=old.slice(Math.max(0,old.length-index));
+    const questionsToday=today.filter(x=>question(x.text)).length;
+    const focus=(cfg.focus||[]).filter(id=>id.startsWith(key+":")).map(id=>id.split(":")[1]);
+    let busy=focus.includes("busy");
+    const sameSlot=old.filter(x=>x.category===period).slice(-1)[0];
+    const code=hash(cfg.storyId||"default").toString(36);
+    const draw=(list,purpose)=>list[hash(salt+"/"+purpose)%list.length];
+    function varied(candidates){
+      if(!candidates.length)return null;
+      // Prefer a fresh line and a different rhythm, without forcing a joke or a question.
+      let options=candidates.filter(item=>!seen.has(item.text));
+      if(!options.length){
+        const oldest=candidates.map(item=>[item,old.findLastIndex(prev=>prev.text===item.text)]).sort((a,b)=>a[1]-b[1]);
+        options=oldest.slice(0,Math.max(1,Math.floor(oldest.length/3))).map(pair=>pair[0]);
+      }
+      let best=Infinity, choices=[];
+      for(const item of options){
+        const text=item.text;
+        let cost=0;
+        if(question(text) && (asked||busy||questionsToday>=2))cost+=25;
+        if(busy&&/醒了|睡飽|還醒|睡了|早安|在忙|在幹嘛|還沒睡|有空|剛才想|忙完/.test(text))cost+=15;
+        if(sameSlot&&opener(sameSlot.text)===opener(text))cost+=4;
+        for(const [n,prev] of last.entries()){
+          if(opener(prev.text)===opener(text))cost+=6;
+          if(n===0&&Math.abs(prev.text.length-text.length)<3)cost++;
+          for(const match of signatures)if(match(text)&&match(prev.text))cost+=3-n;
+        }
+        if(cost<best){best=cost;choices=[]}
+        if(cost===best)choices.push(item);
+      }
+      return draw(choices,"line");
     }
-  };
-  function pick(cfg,seed,key,recent=[]) {
-    const day=Math.floor(key/10), index=key%10;
-    const offset=hash(hero+":"+seed+":"+index);
-    if (index===2||index===3) {
-      const pool=eligible(cfg.stage);
-      let fresh=pool.filter(item=>!recent.includes(item.id));
-      if (!fresh.length) fresh=pool;
-      const matches=fresh.filter(item=>cfg.focus.includes(item.id));
-      if (matches.length && (index===2 || hash(seed+"/"+day+"/topic")%3===0)) fresh=matches;
-      const item=fresh[hash(seed+":"+key+":share")%fresh.length];
-      return {id:item.id,text:item.text};
+    let chosen;
+    const replies=pool.filter(item=>focus.includes(item.id)&&item.category.startsWith("reply-"));
+    if(replies.length){
+      // A recurring cue (e.g. lunch every day) should not sound like a canned reply.
+      const recentCue=/^reply-(earlyMeal|lunchDone|dinnerDone|offWork|meeting|home|cat|dog|music|drawing|travel)$/.test(replies[0].category)
+        && old.slice(-7).some(prev=>prev.category===replies[0].category);
+      const fresh=replies.filter(item=>!old.slice(-10).some(prev=>prev.text===item.text));
+      const gentle=fresh.filter(x=>!question(x.text));
+      const options=asked||questionsToday>=2?gentle:fresh;
+      if(options.length&&!recentCue)chosen=varied(options);
+      if(!chosen)busy=true;
     }
-    const period=["morning","lunch","","","night"][index];
-    const general=greetings[period], extra=greetings[cfg.stage]?.[period]||[];
-    const texts=general.slice();
-    // Interleave relationship-specific lines so the tone varies from day to day.
-    extra.forEach((line,i)=>texts.splice(Math.floor((i+0.5)*general.length/extra.length)+i,0,line));
-    const n=(offset+day)%texts.length;
-    return {id:period+"-"+n,text:texts[n]};
+    // Continue a short anecdote only after a confirmed preceding slot from this story today.
+    const [prior,slot,story]=String(recent.at(-1)||"").split(".");
+    const lastItem=byId.get(prior);
+    if(!chosen && !busy && Number(slot)===key-1 && code===story && lastItem?.category.startsWith("open-")){
+      chosen=pool.find(item=>item.category==="end-"+prior);
+    }
+    if(!chosen&&!busy && !["new","conflict","reunion"].includes(cfg.stage)){
+      const thread=hash(hero+seed+"/"+day+"/thread")%10;
+      if(thread===index && index>=1 && index<=3){
+        const openings=pool.filter(x=>x.category==="open-"+index&&!seen.has(x.text));
+        if(openings.length)chosen=varied(openings);
+      }
+    }
+    if(!chosen){
+      const available=pool.filter(item=>item.category===period);
+      const fresh=available.filter(x=>!seen.has(x.text));
+      const all=fresh.length?fresh:available;
+      const specific=all.filter(x=>x.stages.includes(cfg.stage));
+      const affectionate=all.filter(x=>x.stages.includes("romantic")||x.stages.includes("dating"));
+      const personal=cfg.stage==="dating"?affectionate:specific;
+      const delicate=cfg.stage==="reunion"||cfg.stage==="conflict";
+      const alreadyPersonal=today.filter(x=>x.stages.includes(cfg.stage)).length;
+      const drawPersonal=delicate
+        ? index===(hash(seed+hero+day+"/near")%2?4:2) && !alreadyPersonal
+        : hash(salt+"/personal")%100<(index===4?80:38);
+      const base=all.filter(x=>!personal.includes(x));
+      let prefer=drawPersonal&&personal.length?personal:base.length?base:all;
+      const repeated=last[0] && tender(last[0].text);
+      if(repeated && index!==4){
+        const lighter=all.filter(x=>!tender(x.text)&&!x.stages.includes("dating")&&!x.stages.includes("romantic"));
+        if(lighter.length)prefer=lighter;
+      }
+      if(busy){
+        const soft=available.filter(x=>!question(x.text)&&!/醒|剛睡|睡了|早安|在忙|在幹嘛|還沒睡|有空|忙完|下班|理我|吃飯了|記得吃|要吃|吃飽一點/.test(x.text));
+        const passive=soft.filter(x=>!/[你妳]|來找我|陪我|約人|給我|一起去/.test(x.text));
+        if(passive.length)prefer=passive;
+        else if(soft.length)prefer=soft;
+      }
+      const noMoreQuestions=busy||asked||questionsToday>=2;
+      const selectable=noMoreQuestions?prefer.filter(x=>!question(x.text)):prefer;
+      const quiet=available.filter(x=>!question(x.text));
+      chosen=varied(selectable.length?selectable:noMoreQuestions&&quiet.length?quiet:prefer);
+    }
+    const id=chosen.category.startsWith("open-")?chosen.id+"."+key+"."+code:chosen.id;
+    return {id,text:chosen.text};
   }
-  globalThis.LINE_DAILY=Object.freeze({hero,clock,quiet,times,next,expires,normalize,pick});
+  globalThis.LINE_DAILY=Object.freeze({hero,clock,quiet,times,next,expires,normalize,pick,historySize});
 })();
