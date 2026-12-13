@@ -10135,7 +10135,7 @@ function linePageHtml(){
     const groupSource=typeof lineProactiveGroupMessages==="function"
       ?lineProactiveGroupMessages()
       :(Array.isArray(lineGroupMessages)?lineGroupMessages:[]);
-    const group=groupSource.map(message=>({
+    const group=(Array.isArray(groupSource)?groupSource:[]).map(message=>({
       time:Number(message.time)||0,
       isUser:message.role==="user"||message.speaker==="you"||message.speaker==="user",
       text:String(message.content||message.text||"").trim()
