@@ -597,6 +597,16 @@ function makeHeaders(origin) {
   return headers;
 }
 
+// Only filter generated dialogue. Real sticker events still belong in the model's history.
+function stripLineStickerEcho(value) {
+  const raw = String(value ?? "");
+  if (!/[貼贴][圖图]/u.test(raw)) return raw;
+  const clean = raw
+    .replace(/[（(【\[]\s*[你妳我他她]?\s*(?:先前|之前|剛剛|刚刚)\s*[傳传發发]送?[過过]?的\s*(?:LINE\s*)?[貼贴][圖图]\s*[:：][^）)】\]\r\n]*(?:[）)】\]]|$)/gmu, "")
+    .replace(/^[ \t　]*[你妳]先前[傳传]送的[貼贴][圖图][ \t　]*[:：][^\r\n]*$/gmu, "");
+  return clean === raw ? raw : clean.replace(/^[ \t　]*[。.]?[ \t　]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 function isStageDirectionLine(line) {
   const value = String(line || "").trim();
   if (!value) return false;
@@ -608,7 +618,7 @@ function isStageDirectionLine(line) {
 }
 
 function removeStageDirectionLines(value) {
-  return String(value || "")
+  return stripLineStickerEcho(value)
     .split(/\r?\n/)
     .filter(line => !isStageDirectionLine(line))
     .join("\n")
@@ -826,7 +836,7 @@ function parseGroupChatMessages(value) {
     ).slice(0, 180);
     if (cleaned) result.push({ speaker, text: cleaned });
   }
-  if (result.length) return result;
+  if (result.length || items.some(item => item && typeof item.text === "string" && stripLineStickerEcho(item.text) !== item.text)) return result;
   const fallback = convertToTraditionalTaiwan(removeStageDirectionLines(raw)).slice(0, 180);
   return fallback ? [{ speaker: "monster", text: fallback }] : [];
 }
@@ -4902,7 +4912,11 @@ async function roleFriendReplies(body,apiConfig){
   try{data=JSON.parse(raw.slice(start,end+1))}catch{throw Error("角色回覆格式不完整，請再試一次")}
   const ids=new Set(members.map(m=>m.id));
   const seen=new Set();
-  const replies=(Array.isArray(data?.replies)?data.replies:[]).filter(m=>ids.has(m?.speaker)&&(!joining||invited.has(m.speaker))&&typeof m.text==="string"&&m.text.trim()).filter(m=>!joining||(!seen.has(m.speaker)&&seen.add(m.speaker))).slice(0,joining?invited.size:kicking?4:6).map(m=>({speaker:m.speaker,text:m.text.trim().slice(0,2000)}));
+  const replies=(Array.isArray(data?.replies)?data.replies:[])
+    .filter(m=>ids.has(m?.speaker)&&(!joining||invited.has(m.speaker))&&typeof m.text==="string")
+    .map(m=>({speaker:m.speaker,text:stripLineStickerEcho(m.text).trim().slice(0,2000)}))
+    .filter(m=>m.text&&(!joining||(!seen.has(m.speaker)&&seen.add(m.speaker))))
+    .slice(0,joining?invited.size:kicking?4:6);
   if(kicking){
     const unique=new Set();
     const uniqueReplies=replies.filter(m=>{if(unique.has(m.speaker))return false;unique.add(m.speaker);return true;});
@@ -5869,6 +5883,7 @@ export default {
       dateSceneDynamicPrompt,
       dynamicSystemPrompt,
       ashinPrivateBubblePrompt,
+      datePrompt ? "" : "聊天紀錄裡的貼圖說明只供你記得傳過哪些貼圖。回覆時不要照抄、模仿或編造這些說明，貼圖會由 LINE 另外顯示。",
       uploadedSimulatorPriorityPrompt,
       buildCharacterIdentityGuard(
         friendRequestMode ? friendRequestTargetId : body.channelMode === "date" && dateParticipantIds.length > 1 ? "group" : characterId,
@@ -6024,7 +6039,7 @@ export default {
         return reply({reply:convertToTraditionalTaiwan(passage), relationshipUpdates, storyMode:true}, 200, origin);
       }
       if (gamePaymentTurn) {
-        const decision = gamePaymentDecision(text);
+        const decision = gamePaymentDecision(stripLineStickerEcho(text));
         const visible = storyMode ? decision.reply : removeSelfNameVocatives(removeStageDirectionLines(decision.reply), characterId);
         if (!visible.trim()) return reply({error:"這則訊息沒有成功送達，請再試一次"}, 502, origin);
         return reply({...decision, reply:convertToTraditionalTaiwan(visible)}, 200, origin);
@@ -6040,7 +6055,9 @@ export default {
         return reply({ groupMessages, model: selectedModel }, 200, origin);
       }
 
-      let finalText = text.trim();
+      // Remove echoes before parsing actions, checking narration or synthesizing speech.
+      let finalText = stripLineStickerEcho(text).trim();
+      if (!finalText) return reply({ reply: "", stickerContextOnly: true }, 200, origin);
       let ashinRelationshipUpdate = "";
       if (ashinPrivateChat) {
         const relationshipMarker = finalText.match(/\[\[ASHIN_RELATIONSHIP:(ambiguous|dating)\]\]/i);
@@ -6096,7 +6113,7 @@ export default {
             const repairedResult = await repair.json();
             const repairedText = repairedResult?.choices?.[0]?.message?.content;
             if (typeof repairedText === "string" && repairedText.trim()) {
-              finalText = repairedText.trim();
+              finalText = stripLineStickerEcho(repairedText).trim() || finalText;
             }
           }
         } catch {

@@ -3883,6 +3883,25 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   function isLineVoiceScaffoldMessage(message){
     return !!message&&message.role==="assistant"&&LINE_VOICE_SCAFFOLD_PATTERN.test(String(message.content||""));
   }
+  // Only filter generated dialogue. Real sticker events still belong in the model's history.
+  function stripLineStickerEcho(value) {
+    const raw = String(value ?? "");
+    if (!/[貼贴][圖图]/u.test(raw)) return raw;
+    const clean = raw
+      .replace(/[（(【\[]\s*[你妳我他她]?\s*(?:先前|之前|剛剛|刚刚)\s*[傳传發发]送?[過过]?的\s*(?:LINE\s*)?[貼贴][圖图]\s*[:：][^）)】\]\r\n]*(?:[）)】\]]|$)/gmu, "")
+      .replace(/^[ \t　]*[你妳]先前[傳传]送的[貼贴][圖图][ \t　]*[:：][^\r\n]*$/gmu, "");
+    return clean === raw ? raw : clean.replace(/^[ \t　]*[。.]?[ \t　]*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+  }
+  function cleanLineAssistantResponse(data){
+    if(typeof data?.reply!=="string")return data;
+    const reply=stripLineStickerEcho(data.reply);
+    if(reply!==data.reply&&!reply)return {...data,reply,stickerContextOnly:true,voiceMessages:[]};
+    // Audio from an older Worker may already contain the echo. Use the clean text instead.
+    const unsafeAudio=Array.isArray(data.voiceMessages)&&data.voiceMessages.some(item=>
+      typeof item?.text==="string"&&stripLineStickerEcho(item.text)!==item.text);
+    if(reply!==data.reply||unsafeAudio)return {...data,reply,voiceMessages:[],voiceRequested:false};
+    return data;
+  }
   function normalizeLineMessages(raw){
     const migrated=(Array.isArray(raw)?raw:[]).map(message=>{
       if(!message||typeof message.content!=="string")return message;
@@ -3890,7 +3909,10 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
         return {...message,content:"欸，最近有沒有哪首歌想推薦給我？",requestSongRecommendation:true};
       }
       if(message.role==="assistant"){
-        const content=message.content
+        const dialogue=!message.type||message.type==="text";
+        const text=dialogue?stripLineStickerEcho(message.content):message.content;
+        if(text!==message.content&&!text)return null;
+        const content=text
           .replace("最近其實練團室空檔很常聽《愛人錯過》—告五人","我想到一首《愛人錯過》—告五人，妳有聽過嗎？")
           .replace("下次戴妳的時候放給妳聽","下次我們一起聽啊");
         if(content!==message.content)return {...message,content};
@@ -3926,7 +3948,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
       if(type==="sticker"&&!stickerImageData&&!item.stickerEmoji&&!item.stickerId)return null;
       return {
         id:typeof item.id==="string"?item.id:"group-"+index+"-"+String(item.time||Date.now()),
-        role,speakerId,content:String(item.content||"").trim().slice(0,1200),
+        role,speakerId,content:(role==="assistant"&&type==="text"?stripLineStickerEcho(item.content):String(item.content||"")).trim().slice(0,1200),
         ...(type!=="text"?{type}:{}),
         ...(imageData?{imageData}:{}),
         ...(stickerImageData?{stickerImageData}:{}),
@@ -7898,6 +7920,7 @@ function lineParseTransferAmount(value){
     let data={};try{data=await response.json()}catch(_){}
     const name=lineGroupMemberDisplayName(memberId);
     if(!response.ok)throw new Error(data.error||name+"暫時沒有連上 VOOM");
+    data=cleanLineAssistantResponse(data);
     if(typeof data.reply!=="string"||!data.reply.trim())throw new Error(name+"這次沒有留下回應");
     return data.reply.trim();
   }
@@ -9226,6 +9249,12 @@ function linePageHtml(){
       const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,gameShopPay:pending.commerce?.gameShop?.ask===true,characterId:sendCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memories:sendCharacterId==="monster"?lineMonsterMemoriesForPrompt():[],groupContext:buildLineGroupSharedContext(),historyRecallContext:historyRecallContext,voomContext:await lineVoomContextForPrompt(),storySettings:sendCharacterId==="monster"?{...lineStorySettingsForApi(),outputMode:payload.requestSongRecommendation?"line":lineStorySettingsForApi().outputMode}:lineStorySettingsForApi(),ashinRelationshipStatus:sendCharacterId==="ashin"?lineAshinRelationshipStatus:undefined,proactiveVoiceEligible:sendCharacterId==="monster"&&lineCanSendProactiveVoice()&&Math.random()<0.4,requestSongRecommendation:sendCharacterId==="monster"&&payload.requestSongRecommendation===true,hasPendingLineTransfer})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
+      data=cleanLineAssistantResponse(data);
+      if(data.stickerContextOnly){
+        // The player's message was already saved. Do not create a blank bubble or a failed send.
+        replyReceived=true;lineReplyTarget=null;lineReactionPickerIndex=-1;
+        return;
+      }
       if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("對方還沒有回覆，請再試一次");
       if(sendCharacterId==="ashin"&&["ambiguous","dating"].includes(data.ashinRelationshipStatus)){
         const nextRelationship=data.ashinRelationshipStatus;
@@ -9451,7 +9480,7 @@ function linePageHtml(){
       pending.deliveryStatus="sent";
       const now=Date.now();
       replies.forEach((item,index)=>{
-        const parsedPayment=lineParseCommercePaymentMarker(item.text);
+        const parsedPayment=lineParseCommercePaymentMarker(stripLineStickerEcho(item.text));
         const parsedSearch=lineParseCommerceSearchMarkers(parsedPayment.text);
         const visibleText=parsedSearch.text;
         if(visibleText){
@@ -9970,7 +9999,7 @@ function linePageHtml(){
       const response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(requestPayload),signal:controller.signal});
       let data={};try{data=await response.json()}catch(_){}
       if(!response.ok)throw new Error(data.error||fallbackMessage||"連線暫時不穩定，請再試一次");
-      return data;
+      return cleanLineAssistantResponse(data);
     }catch(error){
       if(error&&error.name==="AbortError")throw new Error("這次等候太久了，妳可以再傳一次，不用一直卡在這裡");
       throw error;
@@ -10566,6 +10595,7 @@ function linePageHtml(){
       });
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"怪獸這次沒有把小紙條送過來");
+      data=cleanLineAssistantResponse(data);
       const replyText=String(data.reply||"").trim();
       if(!replyText)throw new Error("怪獸這次沒有寫下內容，稍後再試試看");
       const latestNoteSettings=normalizeLineNoteSettings(lineStore.noteSettings);
