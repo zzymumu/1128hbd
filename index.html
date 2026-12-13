@@ -9360,6 +9360,21 @@ function linePageHtml(){
       utcOffset:"UTC"+offsetSign+pad(Math.floor(offsetAbs/60))+":"+pad(offsetAbs%60)
     };
   }
+  const LINE_CHAT_REQUEST_TIMEOUT_MS=150000;
+  async function lineChatFetch(url,options={}){
+    const controller=new AbortController();
+    const timeoutId=setTimeout(()=>controller.abort(),LINE_CHAT_REQUEST_TIMEOUT_MS);
+    try{
+      return await fetch(url,{...options,signal:controller.signal});
+    }catch(error){
+      if(controller.signal.aborted)throw new Error("AI 這次思考時間比較久，連線已安全結束，原訊息已保留，請稍後再傳一次");
+      if(error&&(error.name==="AbortError"||error.name==="TypeError"))throw new Error("網路連線剛剛中斷，原訊息已保留，請確認網路後再傳一次");
+      throw error;
+    }finally{
+      clearTimeout(timeoutId);
+    }
+  }
+
   async function sendLinePayload(payload){
     if(lineSending)return;
     const sendCharacterId=lineActiveCharacterId;
@@ -9402,7 +9417,7 @@ function linePageHtml(){
       if(memoryCaptured)showToast("怪獸已把這件事記進共同記憶");
       linePendingMessage=null;
 
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,gameShopPay:pending.commerce?.gameShop?.ask===true,characterId:sendCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memories:sendCharacterId==="monster"?lineMonsterMemoriesForPrompt():[],groupContext:buildLineGroupSharedContext(),historyRecallContext:historyRecallContext,voomContext:await lineVoomContextForPrompt(),storySettings:sendCharacterId==="monster"?{...lineStorySettingsForApi(),outputMode:payload.requestSongRecommendation?"line":lineStorySettingsForApi().outputMode}:lineStorySettingsForApi(),ashinRelationshipStatus:sendCharacterId==="ashin"?lineAshinRelationshipStatus:undefined,proactiveVoiceEligible:sendCharacterId==="monster"&&lineCanSendProactiveVoice()&&Math.random()<0.1,requestSongRecommendation:sendCharacterId==="monster"&&payload.requestSongRecommendation===true,hasPendingLineTransfer})});
+      const response=await lineChatFetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,gameShopPay:pending.commerce?.gameShop?.ask===true,characterId:sendCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memories:sendCharacterId==="monster"?lineMonsterMemoriesForPrompt():[],groupContext:buildLineGroupSharedContext(),historyRecallContext:historyRecallContext,voomContext:await lineVoomContextForPrompt(),storySettings:sendCharacterId==="monster"?{...lineStorySettingsForApi(),outputMode:payload.requestSongRecommendation?"line":lineStorySettingsForApi().outputMode}:lineStorySettingsForApi(),ashinRelationshipStatus:sendCharacterId==="ashin"?lineAshinRelationshipStatus:undefined,proactiveVoiceEligible:sendCharacterId==="monster"&&lineCanSendProactiveVoice()&&Math.random()<0.1,requestSongRecommendation:sendCharacterId==="monster"&&payload.requestSongRecommendation===true,hasPendingLineTransfer})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
       data=cleanLineAssistantResponse(data);
@@ -9628,7 +9643,7 @@ function linePageHtml(){
       const groupApiMessages=[{role:"user",content:apiContent}];
       const requestContext=await lineApiRequestContext();
       const historyRecallContext=[buildLineHistoryRecallContext(lineGroupMessages,content,"五月天群聊","五月天團員",1500),buildLineCrossSurfaceMemoryContext("group",true,content)].filter(Boolean).join("\n\n").slice(-12000);
-      const response=await fetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,characterId:"group",messages:groupApiMessages,currentTime:getLineDeviceDateTime(),memories:[],storySettings:lineStorySettingsForApi(),historyRecallContext:historyRecallContext,voomContext:await lineVoomContextForPrompt(),proactiveVoiceEligible:false})});
+      const response=await lineChatFetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,characterId:"group",messages:groupApiMessages,currentTime:getLineDeviceDateTime(),memories:[],storySettings:lineStorySettingsForApi(),historyRecallContext:historyRecallContext,voomContext:await lineVoomContextForPrompt(),proactiveVoiceEligible:false})});
       let data={};try{data=await response.json()}catch(_){}
       if(!response.ok)throw new Error(data.error||"群組訊息暫時沒有送達，等一下再試試看喔");
       const replies=Array.isArray(data.groupMessages)?data.groupMessages.filter(item=>item&&["monster","ashin","masa","stone","guanyou"].includes(item.speaker)&&typeof item.text==="string"&&item.text.trim()).slice(0,4):[];
