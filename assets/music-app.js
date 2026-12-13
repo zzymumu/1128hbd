@@ -37,12 +37,12 @@
   function comparisonRows(r){
     const fmt=s=>Number.isFinite(s)&&s>0?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'—';
     return [r.title,r.album||r.artist,r.track,r.route||'載入中',fmt(r.played)+' ／ '+fmt(Math.round(r.catalog/1000)),
-      r.trial,r.fee??'—',r.code??'—',r.host,r.format,r.quality,r.events.slice(-6).join('、'),r.server,r.options,r.probe,r.device,r.account];
+      r.trial,r.fee??'—',r.code??'—',r.host,r.format,r.quality,r.events.slice(-6).join('、'),r.server,r.phoneFile,r.options,r.probe,r.device,r.account];
   }
   function openComparison(){
     const dialog=document.createElement('dialog');
     dialog.className='np-compare';
-    const keys=['歌曲','專輯','曲目 ID','實際來源','播放／原曲','初始試聽標記','費率代碼','取址代碼','初始主機','格式','初始音質','手機結果','後端取音','其他音質','曲長檢查','本機取址','帳號檢查'];
+    const keys=['歌曲','專輯','曲目 ID','實際來源','播放／原曲','初始試聽標記','費率代碼','取址代碼','初始主機','格式','初始音質','手機結果','後端取音','手機讀檔','其他音質','曲長檢查','本機取址','帳號檢查'];
     const columns=recentPlays.map(comparisonRows);
     dialog.innerHTML='<header><strong>播放對照</strong><button type="button">完成</button></header><p>'+
       (columns.length<2?'再播另一首歌即可對照':'本次開啟期間最近兩首歌，左邊為目前歌曲')+
@@ -738,6 +738,7 @@
   function cancelLoad(){
     finishLookup(lookup);
     audioElement?.clipController?.abort();
+    audioElement?.fileController?.abort();
     clearTimeout(audioElement?.streamTimer);
     playVersion++;
     if(pendingAudio)pendingAudio.abort();
@@ -824,6 +825,73 @@
     for(const event of ['timeupdate','durationchange','play','pause','error','seeking','emptied'])audio.addEventListener(event,sync);
     sync();
   }
+  // Some mobile media elements require byte ranges. Try a normal file read
+  // once if the server saw a denial and the browser permits the response.
+  // Only use an unmodified URL for the selected track, never the login cookie.
+  async function phoneFile(audio){
+    const src=audio.phoneFileUrl;
+    if(!src||audio.phoneFileTried||!audio.mediaDenied||audio!==audioElement)return null;
+    audio.phoneFileTried=true;
+    const record=value=>{if(audio.report)audio.report.phoneFile=value};
+    const controller=new AbortController();
+    audio.fileController=controller;
+    const limit=33554432;
+    const timer=setTimeout(()=>controller.abort(),9000);
+    try{
+      const url=new URL(src);
+      if(url.protocol!=='https:'||url.username||url.password||url.port||
+        !/(^|\.)music\.(126\.net|163\.com)$/.test(url.hostname))return null;
+      if(navigator.connection?.saveData){record('節省流量，未讀取');return null}
+      record('讀取中');
+      const res=await fetch(src,{mode:'cors',credentials:'omit',cache:'no-store',
+        referrerPolicy:'no-referrer',redirect:'error',signal:controller.signal});
+      const mime=(res.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+      if(res.status!==200){record('HTTP '+res.status);return null}
+      if(!/^audio\/[a-z0-9.+-]+$/.test(mime)&&mime!=='application/octet-stream'){
+        record('非音訊回應');return null;
+      }
+      if(+res.headers.get('content-length')>limit){record('超過 32 MB');return null}
+      const reader=res.body?.getReader?.();
+      if(!reader){record('瀏覽器不支援讀檔');return null}
+      let bytes=0;
+      const chunks=[];
+      while(true){
+        const {done,value}=await reader.read();
+        if(controller.signal.aborted||audio!==audioElement)return null;
+        if(done)break;
+        bytes+=value.byteLength;
+        if(bytes>limit){record('超過 32 MB');return null}
+        chunks.push(value);
+      }
+      if(!bytes){record('空音檔');return null}
+      const blob=new Blob(chunks,{type:mime==='application/octet-stream'?'audio/mpeg':mime});
+      if(/^\s*[<{]/.test(await blob.slice(0,64).text())){record('非音訊回應');return null}
+      record('音檔 HTTP 200');
+      return blob;
+    }catch(_){
+      record(controller.signal.aborted?'逾時或已取消':'瀏覽器未能讀取回應');
+      return null;
+    }finally{
+      clearTimeout(timer);
+      controller.abort();
+      if(audio.fileController===controller)audio.fileController=null;
+    }
+  }
+  function offerOriginal(audio,song){
+    if(audio!==audioElement||!audio.mediaDenied)return;
+    const hint=playerNode?.querySelector('.np-files span');
+    const track=extractId(song.link,'netease');
+    if(!hint||!/^\d{1,24}$/.test(track))return;
+    const open=document.createElement('button');
+    open.type='button';
+    open.textContent='在網易雲收聽 ↗';
+    open.onclick=()=>{
+      if(audio!==audioElement)return;
+      audio.pause();
+      window.open('https://music.163.com/song?id='+track,'_blank','noopener,noreferrer');
+    };
+    hint.replaceWith(open);
+  }
   async function recoverAudio(audio,song,node){
     const note=node.querySelector('.music-player-note');
     const version=playVersion;
@@ -832,6 +900,7 @@
       const message=reason||({2:'音源傳輸中斷',3:'裝置無法解碼這個音檔',4:'瀏覽器無法讀取此音源'})[code]||'播放失敗';
       audio.dataset.failed='1';
       if(audio.report)audio.report.route='未能播放';
+      offerOriginal(audio,song);
       audio.refreshControls?.();
       note.textContent=message+' · 按 ↻ 重試或 ↗ 到原平台收聽';
     };
@@ -856,6 +925,7 @@
         list.delete(audio.publicSource);
       }
       audio.directQueue=[...list].sort((a,b)=>Number(!!audio.previewLinks?.has(a))-Number(!!audio.previewLinks?.has(b)));
+      if(!audio.phoneFileUrl)audio.phoneFileUrl=audio.directQueue.find(src=>!audio.previewLinks?.has(src));
       audio.triedDirect=new Set();
       if(audio.publicSource&&audio.publicSource!==audio.initialDirect)audio.directQueue.push(audio.publicSource);
       audio.directCount=audio.initialDirect?1:0;
@@ -864,11 +934,21 @@
     }
     // One attempt per distinct source. Do not send the
     // NetEase login cookie to the CDN or persist signed links in the library.
-    function tryDirect(){
+    async function tryDirect(){
       if(version!==playVersion||audio!==audioElement)return;
       clearTimeout(audio.streamTimer);
       if(audio.publicPlaying)audio.publicFailure=audio.error?.code?'錯誤 '+audio.error.code:'未能載入';
-      const src=audio.directQueue.shift();
+      let src=audio.directQueue.shift();
+      if(!src&&audio.mediaDenied&&audio.phoneFileUrl&&!audio.phoneFileTried){
+        note.textContent='正在用手機讀取帳號音檔…';
+        const blob=await phoneFile(audio);
+        if(version!==playVersion||audio!==audioElement)return;
+        if(blob){
+          releaseBlob();
+          activeBlob=URL.createObjectURL(blob);
+          src=activeBlob;
+        }
+      }
       if(!src){
         const detail=audio.error?.code?'媒體錯誤 '+audio.error.code:'未能載入';
         const publicStatus=audio.publicFailure?' · 公開音源'+audio.publicFailure:'';
@@ -883,10 +963,10 @@
       audio.publicPlaying=src===audio.publicSource;
       if(!audio.publicPlaying)audio.triedDirect.add(src);
       audio.isPreview=audio.previewLinks?.has(src)||false;
-      audio.route=audio.publicPlaying?'公開音源':'帳號直連';
+      audio.route=audio.publicPlaying?'公開音源':src===activeBlob?'手機音檔':'帳號直連';
       audio.src=src;
       audio.load();
-      note.textContent=audio.publicPlaying?'正在連接網易雲公開音源…':'正在嘗試第 '+count+' 個直連音源…';
+      note.textContent=audio.publicPlaying?'正在連接網易雲公開音源…':src===activeBlob?'正在開啟手機音檔…':'正在嘗試第 '+count+' 個直連音源…';
       audio.streamTimer=setTimeout(()=>{
         if(active()&&audio.readyState<2){audio.pause();tryDirect()}
       },7000);
@@ -1135,6 +1215,13 @@
       const seen=new Set([oldSrc,audio.initialDirect,...(audio.triedDirect||[])]);
       async function* sources(){
         if(account?.route)yield account;
+        // Keep the public excerpt playing while validating the original
+        // account file. Only switch after the existing duration check passes.
+        if(valid()&&oldPublic&&audio.mediaDenied){
+          const blob=await phoneFile(audio);
+          if(!valid())return;
+          if(blob)yield {blob,route:'手機音檔'};
+        }
         data=await options;
         if(!valid())return;
         if(data?.songId!==id)data=null;
@@ -1161,6 +1248,7 @@
           const finish=ok=>{
             if(audio.report)audio.report.probe=ok?'曲長相符':probe.error?'媒體錯誤 '+probe.error.code:Number.isFinite(probe.duration)?'長度 '+Math.round(probe.duration)+' 秒':'逾時';
             if(audio.report&&candidate.route==="本機取址")audio.report.device=audio.report.probe;
+            if(audio.report&&candidate.route==="手機音檔")audio.report.phoneFile=audio.report.probe;
             clearTimeout(timeout);
             probe.onloadedmetadata=probe.onerror=null;
             probe.removeAttribute('src');probe.load();
@@ -1203,8 +1291,9 @@
         return;
       }
       if(valid()){
-        audio.clipSummary+=audio.mediaDenied?' · 後端取音被拒（403），按 ↗ 到網易雲收聽':' · 暫未取得完整音源';
+        audio.clipSummary+=audio.mediaDenied?' · 後端取音被拒（403）':' · 暫未取得完整音源';
         note.textContent=audio.clipSummary;
+        offerOriginal(audio,song);
       }
     }
     findLonger().catch(()=>{
@@ -1238,6 +1327,7 @@
       if(audio.ownerDocument===document)media.appendChild(audio);
       audioElement=audio;addNowPlaying(node,head,media,audio,song);
       if(song.provider==='netease'&&!audio.isLocal&&audioSrc){
+        if(!preview)audio.phoneFileUrl=audio.initialDirect;
         audio.streamTimer=setTimeout(()=>{
           if(audio===audioElement&&!audio.dataset.retried&&audio.readyState<2&&!pendingAudio){
             audio.pause();

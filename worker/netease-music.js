@@ -395,12 +395,24 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
   // Return the URLs we did obtain before the client gives up on the entire
   // recovery request. One stalled CDN must not consume five separate timeouts.
   const until=Date.now()+9000;
+  let probeUntil=until;
   const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),9000);
+  let timer=setTimeout(()=>controller.abort(),9000);
+  function reserveFileTime(){
+    // Only shorten the probe phase once we have an eligible file. Keep
+    // the full deadline for slower streams when no 403 has been observed.
+    probeUntil=until-3500;
+    clearTimeout(timer);
+    timer=setTimeout(()=>controller.abort(),Math.max(0,probeUntil-Date.now()));
+  }
+  function mediaStatus(error){
+    return error.match(/HTTP [0-9]{3}/)?.[0] ||
+      (error.includes("逾時")?"逾時":error.includes("32 MB")?"超過 32 MB":"未取得音訊");
+  }
   // Start both lookups together. Keep the existing preference and stream
   // immediately when the first candidate succeeds.
   const alternatives = new Map(["exhigh","higher"].map(level=>
-    [level,alternateQuality(id,cookie,level,6500)]));
+    [level,alternateQuality(id,cookie,level,5500)]));
   try {
     for (const [path, params] of [
       ["exhigh", null],
@@ -409,8 +421,9 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
       ["song/enhance/player/url/v1", {ids, level:"standard", encodeType:"mp3"}],
       ["song/url/v1", {id, level:"standard", encodeType:"mp3"}]
     ]) {
-      if(controller.signal.aborted||Date.now()>=until)break;
+      if(controller.signal.aborted||Date.now()>=probeUntil)break;
       let quality = params===null ? path : "standard";
+      let phase="取址";
       try {
         const choice = params===null ? await alternatives.get(path) : null;
         if (choice?.loginError) throw choice.loginError;
@@ -433,42 +446,49 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
         // The CDN status for a server fetch does not describe a browser fetch.
         // Only offer exact-track, account-issued URLs from this request.
         directUrls.add(href);
-        let ranged = !!ticketUrl;
-        let media = await loadAuthorizedMedia(item,origin,ranged?"bytes=0-1":"",until);
+        phase=ticketUrl?"分段":"音檔";
+        let media = await loadAuthorizedMedia(item,origin,ticketUrl?"bytes=0-1":"",probeUntil);
         if (ticketUrl && typeof media !== "string" && media.status === 206) {
           await media.body.cancel();
           try { return await issueTicket(ticketUrl,item,origin); }
-          catch (_) { ranged=false; media=await loadAuthorizedMedia(item,origin,"",until); }
+          catch (_) { phase="音檔"; media=await loadAuthorizedMedia(item,origin,"",probeUntil); }
         }else if(ticketUrl&&typeof media==="string"&&
             (/HTTP (400|405|416)$/.test(media)||media==="音源分段資訊不完整")){
           // A source without byte ranges can still be a valid bounded audio file.
-          ranged=false;
-          media=await loadAuthorizedMedia(item,origin,"",until);
+          phase="音檔";
+          media=await loadAuthorizedMedia(item,origin,"",probeUntil);
         }
         if (typeof media !== "string") return media;
-        if (ranged && media==="音源伺服器回傳 HTTP 403") {
+        if (phase==="分段" && media==="音源伺服器回傳 HTTP 403") {
           // A Range probe is not a normal file GET. Keep one exact, non-trial
           // account URL, preferring the smaller standard rendition when available.
-          if (!fileCandidate || actual==="standard") fileCandidate={item,quality};
+          if (!fileCandidate) reserveFileTime();
+          if (!fileCandidate || (actual||quality)==="standard") fileCandidate={item,quality};
         }
-        mediaResults.push(quality+(ranged?" 分段 ":" 音檔 ")+(media.match(/HTTP [0-9]{3}/)?.[0]||"未取得音訊"));
+        mediaResults.push(quality+" "+phase+" "+mediaStatus(media));
         if (media==="音源伺服器回傳 HTTP 403") denied=true;
         reason = media;
       } catch (error) {
         if (Number(error.upstreamCode) === 301) throw error;
-        if (params===null) mediaResults.push(quality+" 取音失敗");
+        const timeout=controller.signal.aborted||Date.now()>=probeUntil||error.name==="AbortError";
+        mediaResults.push(quality+" "+phase+(timeout?"逾時":"失敗"));
         if (!reason) reason = "網易雲音源連線失敗";
       }
     }
     // At most one ordinary GET in the remaining budget, only if no stream
     // worked. Keep the original URL, host checks, byte cap and no-cookie policy.
-    if (fileCandidate && !controller.signal.aborted && Date.now()<until) {
+    clearTimeout(timer);
+    if (fileCandidate && Date.now()<until) {
       const {item,quality}=fileCandidate;
       try {
         const file=await loadAuthorizedMedia(item,origin,"",until);
         if (typeof file!=="string") return file;
-        mediaResults.push(quality+" 音檔 "+(file.match(/HTTP [0-9]{3}/)?.[0]||"未取得音訊"));
-      } catch (_) { mediaResults.push(quality+" 音檔連線失敗"); }
+        mediaResults.push(quality+" 音檔 "+mediaStatus(file));
+      } catch (error) {
+        mediaResults.push(quality+" 音檔"+(error.name==="AbortError"||Date.now()>=until?"逾時":"連線失敗"));
+      }
+    } else if (fileCandidate) {
+      mediaResults.push(fileCandidate.quality+" 音檔未執行（逾時）");
     }
   } finally { clearTimeout(timer); }
   const failure = reply({error:reason || "網易雲未提供這個版本的可播放音源",
