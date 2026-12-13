@@ -9581,6 +9581,7 @@ function linePageHtml(){
     const content=String(input&&input.value||"").trim().slice(0,800);
     if(!content||lineGroupSending)return;
     lineGroupComposerDraft="";
+    if(input)input.value="";
     await sendLineGroupPayload({type:"text",content});
   }
   async function sendLineGroupSticker(sticker){
