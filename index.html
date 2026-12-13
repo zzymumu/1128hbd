@@ -8922,13 +8922,8 @@ async function appendLineVoomPrivateMessage(memberId,content,postId){
   }
   function lineChatVisibleCountFor(key,total){
     const saved=lineChatVisibleCounts[key];
-    if(Number.isInteger(saved)&&saved>0){
-      lineChatVisibleCounts[key]=Math.min(total,saved);
-      return lineChatVisibleCounts[key];
-    }
-    const initial=Math.min(total,LINE_CHAT_INITIAL_VISIBLE);
-    lineChatVisibleCounts[key]=initial;
-    return initial;
+    if(!Number.isInteger(saved)||saved<=0)lineChatVisibleCounts[key]=LINE_CHAT_INITIAL_VISIBLE;
+    return Math.min(total,lineChatVisibleCounts[key]);
   }
   function loadOlderLineChatMessages(scope){
     const isGroup=scope==="group";
