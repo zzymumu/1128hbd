@@ -15982,10 +15982,10 @@ function weatherDescription(code,isDay){
     if(["camera","clock","notes","weather","voice-memos"].includes(id)){appWindow.classList.add("device-"+id);$("#status").classList.toggle("dark",id==="notes"||id==="voice-memos")}
     if(id==="instagram"){launchInstagram();return}
     if(id==="pet-house"){
-      appWindow.innerHTML=appShell("我們的小日子",'<iframe title="我們的小日子" style="display:block;width:100%;height:100%;border:0;background:#eeeeec"></iframe>');
+      appWindow.innerHTML='<div class="app-status-spacer" style="--edge-top:#ffffff;background:#ffffff"></div><iframe class="pet-app-frame" title="我們的小日子" style="display:block;width:100%;flex:1;min-height:0;border:0;background:#f3f3f3"></iframe><div class="app-homebar" style="--edge-bottom:#ffffff;background:#ffffff"></div>';
       const residents=drawGameRoster().map(p=>({id:p.id,name:roleLabel(p)||p.name||"角色"}));
       const frame=appWindow.querySelector("iframe");
-      frame.src="./pet-house.html?v=5#"+encodeURIComponent(JSON.stringify({project:"1128",residents}));
+      frame.src="./pet-house.html?v=6#"+encodeURIComponent(JSON.stringify({project:"1128",residents}));
       return;
     }
     if(id==="pixel-town"){
@@ -16069,7 +16069,7 @@ function weatherDescription(code,isDay){
       return;
     }
   } 
-  function goHome(){
+  function goHome(){appWindow.querySelector(".pet-app-frame")?.remove();
     window.LineAvatarCrop?.dismiss();window.PhoneWallpaper?.dismiss();
     if(lockedCamera){lockPhone();return}
     // Voice Memos must always be dismissible, even if a stale call flag exists.
@@ -16095,7 +16095,7 @@ function weatherDescription(code,isDay){
     updateStatusForWallpaper("home");
   }
   window.__phoneGoHome=()=>goHome();
-  function lockPhone(){window.LineAvatarCrop?.dismiss();window.PhoneWallpaper?.dismiss();waitingForGallery=false;lockedCamera=false;deviceClock?.unmount();closePhoneNotes();if(disposePhotos){disposePhotos();disposePhotos=null}if(activeApp==="voice-memos")window.VoiceMemoApp?.stop();releasePhoneCamera?.();appWindow.classList.remove("visible");homeScreen.classList.remove("visible");activeApp=null;$("#status").classList.remove("show-time");lockScreen.style.display="block";passcodeScreen.classList.remove("visible");entered="";updateDots();updateStatusForWallpaper("lock")}
+  function lockPhone(){appWindow.querySelector(".pet-app-frame")?.remove();window.LineAvatarCrop?.dismiss();window.PhoneWallpaper?.dismiss();waitingForGallery=false;lockedCamera=false;deviceClock?.unmount();closePhoneNotes();if(disposePhotos){disposePhotos();disposePhotos=null}if(activeApp==="voice-memos")window.VoiceMemoApp?.stop();releasePhoneCamera?.();appWindow.classList.remove("visible");homeScreen.classList.remove("visible");activeApp=null;$("#status").classList.remove("show-time");lockScreen.style.display="block";passcodeScreen.classList.remove("visible");entered="";updateDots();updateStatusForWallpaper("lock")}
   function launchApp(id){homeScreen.classList.remove("visible");renderApp(id)}
   homePager.addEventListener("click",e=>{const b=e.target.closest("[data-app]");if(b)launchApp(b.dataset.app)});
   homeScreen.addEventListener("click",e=>{const widget=e.target.closest("[data-home-widget]");if(widget?.dataset.homeWidget==="notes"){homeScreen.classList.remove("visible");renderApp("notes",null,true)}else if(widget)launchApp(widget.dataset.homeWidget)});
