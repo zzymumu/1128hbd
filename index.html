@@ -8970,6 +8970,10 @@ function lineChatMessagesInnerHtml(){
     const list=$("#lineChatMessages");
     if(!list){renderLine();return}
     // Update only the message list. Keep the composer node and its focus alive on iOS Safari.
+    appWindow.querySelector(".line-sticker-panel")?.remove();
+    appWindow.querySelector(".line-photo-picker")?.remove();
+    revokePhotoUrls(lineCustomStickerUrls);
+    revokePhotoUrls(linePhotoPickerUrls);
     list.innerHTML=lineChatMessagesInnerHtml();
     if(lineForceScrollBottom||!Number.isFinite(lineScrollPositions[characterId]))list.scrollTop=list.scrollHeight;
     else list.scrollTop=Math.min(lineScrollPositions[characterId],Math.max(0,list.scrollHeight-list.clientHeight));
