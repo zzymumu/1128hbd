@@ -3790,6 +3790,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   const LINE_TIMELINE_TYPES=[{id:"anniversary",label:"紀念日",icon:"♡"},{id:"first",label:"第一次",icon:"✦"},{id:"trip",label:"一起出遊",icon:"⌁"},{id:"daily",label:"日常小事",icon:"☁"},{id:"photo",label:"共同相簿",icon:"▧"},{id:"song",label:"共同歌單",icon:"♫"}];
   let lineView="tabs",linePreviousTab="home",lineFriendProfilePreviousView="chat",lineSending=false,linePendingMessage=null;
   const lineComposerDrafts=Object.create(null),lineSocialComposerDrafts=Object.create(null);
+  let lineGroupComposerDraft="";
   let lineSocialSession=loadLineSocialSession(),lineSocialProfile=lineSocialSession?.profile||null,lineSocialRecoveryCode="";
   let lineSocialFriends=[],lineSocialIncoming=[],lineSocialOutgoing=[],lineSocialConversations=[];
   let lineSocialSearchResult=null,lineSocialSearchQuery="",lineSocialSearchStatus="idle",lineSocialAddMenuOpen=false;
@@ -8955,7 +8956,7 @@ function lineChatPage(){
       return '<div class="line-custom-sticker-item"><button type="button" class="line-sticker-choice line-custom-sticker-choice" data-line-custom-sticker="'+lineEscape(record.id)+'"><img src="'+url+'" alt="自訂貼圖"></button></div>';
     }).join("");
     const stickerPanel=lineStickerPanelOpen?'<div class="line-sticker-panel">'+lineStickerPackHtml()+(customStickerTiles?'<div class="line-custom-sticker-grid">'+customStickerTiles+'</div>':'<div class="line-custom-sticker-empty">還沒有自訂貼圖，點右上角把喜歡的圖片加入吧</div>')+'</div>':"";
-    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><button class="line-group-open-info" data-line-action="open-group-info">'+lineGroupAvatarStackHtml("line-group-header-avatar")+'<span class="line-group-title-copy"><span class="line-group-title-main">五月天</span><small>6 位成員</small></span><span class="line-group-info-chevron">›</span></button><button data-line-action="clear-group-chat" aria-label="清除群聊記錄" title="清除群聊記錄" style="font-size:13px;font-weight:600;color:#e45b5b;padding:5px 3px">清除</button></div><div class="line-chat-messages line-group-chat-messages"'+lineChatBackgroundStyle(lineChatBackgroundKeyForView("group-chat"))+' id="lineGroupChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+typing+'</div>'+stickerPanel+'<form class="line-chat-composer line-group-composer" id="lineGroupComposer"><div class="line-mention-picker" id="lineGroupMentionPicker" hidden></div><button type="button" data-line-action="toggle-stickers" aria-label="貼圖" '+(lineGroupSending?"disabled":"")+'>'+lineIcons.add+'</button><button type="button" data-line-action="pick-photo" aria-label="照片" '+(lineGroupSending?"disabled":"")+'>'+lineIcons.photo+'</button><button type="button" class="line-mention-trigger" data-mention-trigger="mayday" aria-label="艾特群組成員" '+(lineGroupSending?"disabled":"")+'>@</button><input class="line-chat-input" id="lineGroupMessageInput" type="text" maxlength="800" autocomplete="off" placeholder="'+(lineGroupSending?"大家正在回覆⋯":"傳訊息給大家")+'" '+(lineGroupSending?"disabled":"")+'><button class="line-chat-send" type="submit" '+(lineGroupSending?"disabled":"")+'>送出</button><input id="linePhotoInput" type="file" accept="image/*" hidden><input id="lineStickerInput" type="file" accept="image/*" multiple hidden></form>'+linePhotoPickerHtml();
+    return '<div class="line-chat-header"><button data-line-action="back" aria-label="返回">'+lineIcons.back+'</button><button class="line-group-open-info" data-line-action="open-group-info">'+lineGroupAvatarStackHtml("line-group-header-avatar")+'<span class="line-group-title-copy"><span class="line-group-title-main">五月天</span><small>6 位成員</small></span><span class="line-group-info-chevron">›</span></button><button data-line-action="clear-group-chat" aria-label="清除群聊記錄" title="清除群聊記錄" style="font-size:13px;font-weight:600;color:#e45b5b;padding:5px 3px">清除</button></div><div class="line-chat-messages line-group-chat-messages"'+lineChatBackgroundStyle(lineChatBackgroundKeyForView("group-chat"))+' id="lineGroupChatMessages"><div class="line-chat-date">今天</div>'+empty+messages+typing+'</div>'+stickerPanel+'<form class="line-chat-composer line-group-composer" id="lineGroupComposer"><div class="line-mention-picker" id="lineGroupMentionPicker" hidden></div><button type="button" data-line-action="toggle-stickers" aria-label="貼圖" '+(lineGroupSending?"disabled":"")+'>'+lineIcons.add+'</button><button type="button" data-line-action="pick-photo" aria-label="照片" '+(lineGroupSending?"disabled":"")+'>'+lineIcons.photo+'</button><button type="button" class="line-mention-trigger" data-mention-trigger="mayday" aria-label="艾特群組成員" '+(lineGroupSending?"disabled":"")+'>@</button><input class="line-chat-input" id="lineGroupMessageInput" type="text" maxlength="800" autocomplete="off" value="'+lineEscape(lineGroupComposerDraft)+'" placeholder="'+(lineGroupSending?"大家正在回覆⋯":"傳訊息給大家")+'"><button class="line-chat-send" type="submit" '+(lineGroupSending?"disabled":"")+'>送出</button><input id="linePhotoInput" type="file" accept="image/*" hidden><input id="lineStickerInput" type="file" accept="image/*" multiple hidden></form>'+linePhotoPickerHtml();
   }
 
 function linePageHtml(){
@@ -9578,7 +9579,8 @@ function linePageHtml(){
   async function sendLineGroupMessage(){
     const input=$("#lineGroupMessageInput");
     const content=String(input&&input.value||"").trim().slice(0,800);
-    if(!content)return;
+    if(!content||lineGroupSending)return;
+    lineGroupComposerDraft="";
     await sendLineGroupPayload({type:"text",content});
   }
   async function sendLineGroupSticker(sticker){
@@ -16260,7 +16262,7 @@ function weatherDescription(code,isDay){
   appWindow.addEventListener("input",e=>{
     if(e.target&&e.target.id==="lineMessageInput")lineComposerDrafts[lineActiveCharacterId]=e.target.value;
     if(e.target&&e.target.id==="lineSocialMessageInput")lineSocialComposerDrafts[lineSocialActiveConversationId]=e.target.value;
-    if(e.target&&e.target.id==="lineGroupMessageInput")lineUpdateMentionPicker("mayday");
+    if(e.target&&e.target.id==="lineGroupMessageInput"){lineGroupComposerDraft=e.target.value;lineUpdateMentionPicker("mayday");}
     if(e.target&&e.target.id==="lineSocialMessageInput")lineUpdateMentionPicker("social");
     if(e.target&&e.target.id==="lineVoomText")lineVoomDraft=e.target.value;
     if(e.target&&e.target.id==="lineSocialFriendCode"){
