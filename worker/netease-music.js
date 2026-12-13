@@ -383,8 +383,18 @@ function matchingSource(data,id){
   try{authorizedStream(item.url);return item}catch(_){return null}
 }
 
+// Keep the server's standard sources in the same order as the initial
+// phone lookup. Always resolve URLs here for this session and recording.
+function standardSources(id) {
+  const ids=JSON.stringify([id]);
+  return [
+    ["song/url/v1", {id,level:"standard",encodeType:"mp3"}],
+    ["song/enhance/player/url/v1", {ids,level:"standard",encodeType:"mp3"}],
+    ["song/enhance/player/url", {ids,br:128000}]
+  ];
+}
+
 async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
-  const ids = JSON.stringify([id]);
   const seen = new Map();
   const directUrls = new Set();
   const previews = new Set();
@@ -398,9 +408,13 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
   let probeUntil=until;
   const controller=new AbortController();
   let timer=setTimeout(()=>controller.abort(),9000);
-  function reserveFileTime(){
-    // Only shorten the probe phase once we have an eligible file. Keep
-    // the full deadline for slower streams when no 403 has been observed.
+  function rememberFile(item,quality){
+    // Retain the first eligible standard rendition, even if its range
+    // request times out. Do not replace it with a later high quality URL.
+    const standard=(streamQuality(item)||quality)==="standard";
+    const first=!fileCandidate;
+    if(first || (standard && !fileCandidate.standard)) fileCandidate={item,quality,standard};
+    if(!first)return;
     probeUntil=until-3500;
     clearTimeout(timer);
     timer=setTimeout(()=>controller.abort(),Math.max(0,probeUntil-Date.now()));
@@ -409,27 +423,27 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
     return error.match(/HTTP [0-9]{3}/)?.[0] ||
       (error.includes("逾時")?"逾時":error.includes("32 MB")?"超過 32 MB":"未取得音訊");
   }
-  // Start both lookups together. Keep the existing preference and stream
-  // immediately when the first candidate succeeds.
-  const alternatives = new Map(["exhigh","higher"].map(level=>
-    [level,alternateQuality(id,cookie,level,5500)]));
+  const [primary,secondary,legacy]=standardSources(id);
+  // A playable standard source needs no additional quality lookups.
+  let alternatives;
+  const sources=[primary,secondary,["exhigh",null],["higher",null],legacy];
   try {
-    for (const [path, params] of [
-      ["exhigh", null],
-      ["higher", null],
-      ["song/enhance/player/url", {ids, br:128000}],
-      ["song/enhance/player/url/v1", {ids, level:"standard", encodeType:"mp3"}],
-      ["song/url/v1", {id, level:"standard", encodeType:"mp3"}]
-    ]) {
+    for (const [path, params] of sources) {
       if(controller.signal.aborted||Date.now()>=probeUntil)break;
       let quality = params===null ? path : "standard";
       let phase="取址";
+      let item;
       try {
+        if(params===null && !alternatives){
+          const remaining=Math.max(1,Math.min(5500,probeUntil-Date.now()));
+          alternatives=new Map(["exhigh","higher"].map(level=>
+            [level,alternateQuality(id,cookie,level,remaining)]));
+        }
         const choice = params===null ? await alternatives.get(path) : null;
         if (choice?.loginError) throw choice.loginError;
         if (choice?.status) { mediaResults.push(quality+" "+choice.status); continue; }
         const result = choice ? {data:choice.item} : await neteaseApiRequest(path, params, cookie,controller.signal);
-        const item = matchingSource(result.data,id);
+        item = matchingSource(result.data,id);
         if (!item) continue;
         const actual = streamQuality(item);
         if (actual && actual!==quality) quality+="→"+actual;
@@ -459,11 +473,8 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
           media=await loadAuthorizedMedia(item,origin,"",probeUntil);
         }
         if (typeof media !== "string") return media;
-        if (phase==="分段" && media==="音源伺服器回傳 HTTP 403") {
-          // A Range probe is not a normal file GET. Keep one exact, non-trial
-          // account URL, preferring the smaller standard rendition when available.
-          if (!fileCandidate) reserveFileTime();
-          if (!fileCandidate || (actual||quality)==="standard") fileCandidate={item,quality};
+        if (phase==="分段" && (media==="音源伺服器回傳 HTTP 403" || media==="音源連線逾時")) {
+          rememberFile(item,quality);
         }
         mediaResults.push(quality+" "+phase+" "+mediaStatus(media));
         if (media==="音源伺服器回傳 HTTP 403") denied=true;
@@ -471,6 +482,7 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
       } catch (error) {
         if (Number(error.upstreamCode) === 301) throw error;
         const timeout=controller.signal.aborted||Date.now()>=probeUntil||error.name==="AbortError";
+        if(timeout && phase==="分段" && item)rememberFile(item,quality);
         mediaResults.push(quality+" "+phase+(timeout?"逾時":"失敗"));
         if (!reason) reason = "網易雲音源連線失敗";
       }
@@ -483,6 +495,10 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
       try {
         const file=await loadAuthorizedMedia(item,origin,"",until);
         if (typeof file!=="string") return file;
+        if (file==="音源伺服器回傳 HTTP 403") {
+          denied=true;
+          reason=file;
+        }
         mediaResults.push(quality+" 音檔 "+mediaStatus(file));
       } catch (error) {
         mediaResults.push(quality+" 音檔"+(error.name==="AbortError"||Date.now()>=until?"逾時":"連線失敗"));
@@ -626,14 +642,11 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
       const id = neteaseValidId(body.songId);
       if (!id) return reply({ error: "歌曲編號不正確" }, 400, origin);
       if (body.media === true) return await compatiblePlayback(id, cookie, origin, reply, body.stream === true ? url : null);
+      const [primary,secondary,legacyStandard]=standardSources(id);
       let item = null;
       let playbackError = null;
       try {
-        const modern = await neteaseApiRequest("song/url/v1", {
-          id: id,
-          level: "standard",
-          encodeType: "mp3"
-        }, cookie);
+        const modern = await neteaseApiRequest(...primary,cookie);
         item = matchingSource(modern.data,id);
       } catch (error) {
         playbackError = error;
@@ -641,11 +654,7 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
       }
       if (!item?.url || isPreview(item)) {
         try {
-          const legacy = await neteaseApiRequest("song/enhance/player/url/v1", {
-            ids: JSON.stringify([id]),
-            level: "standard",
-            encodeType: "mp3"
-          }, cookie);
+          const legacy = await neteaseApiRequest(...secondary,cookie);
           const legacyItem = matchingSource(legacy.data,id);
           if (legacyItem && (!item || (legacyItem.url !== item.url && !isPreview(legacyItem)))) {
             item = legacyItem;
@@ -663,9 +672,7 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
       }
       if (item?.url && isPreview(item)) {
         try {
-          const standard = await neteaseApiRequest("song/enhance/player/url", {
-            ids: JSON.stringify([id]), br:128000
-          }, cookie);
+          const standard = await neteaseApiRequest(...legacyStandard,cookie);
           const candidate = Array.isArray(standard.data) ? standard.data[0] : standard.data;
           if (candidate?.url && String(candidate.id) === String(id) &&
               candidate.url !== item.url && Number(candidate.code) === 200 && !isPreview(candidate)) {
