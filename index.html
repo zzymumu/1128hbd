@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-phone="1128">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -23,22 +23,9 @@
     document.documentElement.classList.toggle("home-launch",homeLaunch);
     document.documentElement.classList.toggle("ios-home-launch",ios&&homeLaunch);
   }
-  function sizeInstalledWindow(){
-    const root=document.documentElement;
-    if(!root.classList.contains("ios-home-launch"))return;
-    const gap=screen.height-window.innerHeight;
-    const portrait=window.innerHeight>window.innerWidth;
-    const height=portrait&&gap>0&&gap<=100?screen.height+"px":"100vh";
-    root.style.setProperty("--installed-height",height);
-  }
-  function sync(){apply();sizeInstalledWindow()}
-  sync();
-  installed.addEventListener?.("change",sync);
-  window.addEventListener("pageshow",sync);
-  window.addEventListener("resize",sizeInstalledWindow);
-  window.visualViewport?.addEventListener("resize",sizeInstalledWindow);
-  document.addEventListener("focusout",()=>requestAnimationFrame(sizeInstalledWindow));
-
+  apply();
+  installed.addEventListener?.("change",apply);
+  window.addEventListener("pageshow",apply);
 })();
 </script>
 <script>
@@ -46,7 +33,6 @@
 (function(){
   const root=document.documentElement;
   const composerIds=new Set(["lineMessageInput","lineGroupMessageInput","lineSocialMessageInput","lineVoiceCaption","linePhotoCaption","lineVoomText","lineCallInput"]);
-  let layoutHeight=0;
   let frame=0;
   function isLineComposer(element){return !!element&&(composerIds.has(element.id)||element.hasAttribute?.("data-voom-comment-input"));}
   function clear(){
@@ -61,7 +47,7 @@
       const viewport=window.visualViewport;
       if(!viewport||viewport.scale>1.05){clear();return;}
       const visibleBottom=viewport.height+viewport.offsetTop;
-      const base=Math.max(layoutHeight,window.innerHeight,document.documentElement.clientHeight);
+      const base=document.getElementById("screen")?.getBoundingClientRect().bottom??window.innerHeight;
       const inset=Math.max(0,Math.round(base-visibleBottom));
       if(inset>100){
         root.classList.add("line-keyboard-open");
@@ -75,7 +61,6 @@
   }
   document.addEventListener("focusin",event=>{
     if(!isLineComposer(event.target))return;
-    layoutHeight=Math.max(window.innerHeight,document.documentElement.clientHeight);
     schedule();
   },true);
   document.addEventListener("focusout",()=>{
@@ -2136,14 +2121,6 @@ html.ios-home-launch:has(#homeScreen.visible):not(:has(#appWindow.visible)){
   background:#121214 var(--home-photo,url("./assets/wallpapers/monster-default.jpg")) center/cover no-repeat;
 }
 html.ios-home-launch:has(#homeScreen.visible):not(:has(#appWindow.visible)) body{background:transparent}
-/* In an installed iPhone window, the entire simulator shares the large viewport.
-   Keeping the stage in document flow avoids clipping the phone to a fixed viewport. */
-html.ios-home-launch,html.ios-home-launch body,html.ios-home-launch .stage{
-  height:var(--installed-height,100vh);min-height:0;max-height:none;
-}
-html.ios-home-launch body{display:block}
-html.ios-home-launch .stage{position:relative;inset:auto;width:100%}
-html.ios-home-launch .device{position:relative;inset:auto;width:100%;height:100%}
 html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
 #lockScreen .lock-face{top:max(9%,calc(env(safe-area-inset-top) + 10px))}
 .face-padlock{display:block;width:17px;height:20px;color:white;margin-bottom:6px;filter:drop-shadow(0 1px 2px #0004)}
@@ -3035,6 +3012,8 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   <link rel="stylesheet" href="assets/music-app.css?v=20261212p">
   <script defer src="assets/music-app.js?v=20261213c"></script>
   <link rel="stylesheet" href="assets/line-ui.css?v=20261213c">
+  <link rel="stylesheet" href="assets/iphone.css?v=20261213-1">
+  <script src="assets/iphone.js?v=20261213-1"></script>
 </head>
 <body>
 <div class="stage">
@@ -3186,11 +3165,11 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     music:"assets/ios18-icons-hd/music.png"
   };
   function iconWrap(app,dock){
-    const artwork=["encore","flight","drawguess"].includes(app.id)
+    const artwork=window.systemArtwork?.(app.id)||(["encore","flight","drawguess"].includes(app.id)
       ? '<img class="app-icon-image" src="assets/game-icons/'+app.id+'-toy.webp" alt="" draggable="false" decoding="async">'
       : rasterIcons[app.icon]
       ?'<img src="'+rasterIcons[app.icon]+'" alt="" draggable="false">'
-      :iconSvg[app.icon];
+      :iconSvg[app.icon]);
     return '<button class="app-icon-wrap" data-app="'+app.id+'" aria-label="開啟'+app.name+'"><span class="app-icon">'+artwork+'</span>'+(app.id==="line"?'<span class="app-icon-badge" data-app-badge="line" hidden></span>':"")+'<span class="app-label">'+app.name+'</span></button>';
   }
   $("#appGrid").innerHTML=apps.filter(a=>!dockIds.includes(a.id)).map(a=>iconWrap(a,false)).join("");
@@ -3206,10 +3185,11 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     const widgets=$("#homeWidgets"),first=homePager.firstElementChild;
     const bottom=homeDots.offsetTop-6,top=widgets.offsetTop;
     const firstTop=top+widgets.offsetHeight+16;
-    const gap=parseFloat(getComputedStyle(firstGrid).rowGap);
+    const gap=window.fitPhoneGrid?.(homePager,bottom-firstTop,homeIcons[0].offsetHeight)
+      ?? parseFloat(getComputedStyle(firstGrid).rowGap);
     const pitch=homeIcons[0].offsetHeight+gap;
     const slots=y=>4*Math.max(0,Math.floor((bottom-y+gap)/pitch));
-    const firstCount=Math.min(12,slots(firstTop)),nextCount=Math.max(4,slots(top));
+    const firstCount=Math.max(4,slots(firstTop)),nextCount=Math.max(4,slots(top));
     first.style.setProperty("--grid-top",firstTop+"px");
     homePager.style.height=bottom+"px";
     const key=[firstCount,nextCount,top,homePager.clientWidth].join("/");
@@ -3239,6 +3219,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   const homeResize=new ResizeObserver(layoutHomePages);
   homeResize.observe(homeScreen);
   homeResize.observe($("#homeWidgets"));
+  homeResize.observe(homeIcons[0]);
   homePager.addEventListener("scroll",()=>{
     if(homePager.clientWidth)markHomePage(Math.round(homePager.scrollLeft/homePager.clientWidth));
   },{passive:true});
@@ -3329,11 +3310,11 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     const year=now.getFullYear(),month=now.getMonth()+1;
     const weekdays=["日","一","二","三","四","五","六"].map(day=>'<span>'+day+'</span>').join("");
     const nextEvent=findNextTimelineEventForPhone(now);
-    const nextLabel=nextEvent?(nextEvent.days===0?"今天":"還有 "+nextEvent.days+" 天")+" · "+nextEvent.event.title:"把重要日子收藏進共同紀念日 ♡";
+    const nextLabel=nextEvent?(nextEvent.days===0?"今天":"還有 "+nextEvent.days+" 天")+" · "+nextEvent.event.title:"收藏共同紀念日";
     host.innerHTML=
       '<button class="home-widget home-note-widget" data-home-widget="notes" aria-label="開啟備忘錄：'+birthday.title+'">'+
         '<span class="home-note-icon" aria-hidden="true"></span>'+
-        '<span class="home-note-copy"><span class="home-note-eyebrow">備忘錄 · 生日提醒</span><strong class="home-note-title">'+birthday.title+'</strong><span class="home-note-detail">'+birthday.detail+'</span></span>'+
+        '<span class="home-note-copy"><span class="home-note-eyebrow">備忘錄 · 生日提醒</span><strong class="home-note-title">'+birthday.title+'</strong><span class="home-note-detail">'+(birthday.isBirthday||birthday.daysUntil===1?birthday.detail:'11 月 28 日<br><b>還有 '+birthday.daysUntil+' 天</b><br>記得準備驚喜 ♡')+'</span></span>'+
         '<span class="home-note-chevron" aria-hidden="true">›</span>'+
       '</button>'+
       '<button class="home-widget home-calendar-widget" data-home-widget="calendar" aria-label="開啟行事曆">'+
@@ -3347,7 +3328,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     const time=phoneTimeFormat.format(now);
     const parts=phoneDatePartsFormat.formatToParts(now);
     const part=name=>parts.find(item=>item.type===name)?.value||"";
-    const date=part("weekday")+"，"+part("month")+"月"+part("day")+"日";
+    const date=part("month")+"月"+part("day")+"日 "+part("weekday");
     $("#lockTime").textContent=time;$("#statusTime").textContent=time;$("#lockDate").textContent=date;
     const clockAppTime=$("#clockAppTime");
     if(clockAppTime&&clockAppTime.textContent!==time)clockAppTime.textContent=time;
@@ -16569,9 +16550,8 @@ function weatherDescription(code,isDay){
   // This still works if an app layer or Safari overlay becomes the event target.
   let voiceMemoHomePointer=null;
   const voiceMemoHomeZoneContains=(x,y)=>{
-    const screenRect=phoneScreen.getBoundingClientRect();
-    return x>=screenRect.left&&x<=screenRect.right
-      &&y>=screenRect.bottom-96&&y<=screenRect.bottom;
+    const rect=appWindow.querySelector(".app-homebar")?.getBoundingClientRect();
+    return rect&&x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom;
   };
   document.addEventListener("pointerdown",e=>{
     if(activeApp!=="voice-memos"||!e.isPrimary||(e.pointerType==="mouse"&&e.button!==0))return;
@@ -16622,7 +16602,14 @@ function weatherDescription(code,isDay){
     },{capture:true,passive:false});
     document.addEventListener("touchcancel",()=>{voiceMemoHomeTouch=null},true);
   }
+  // A synthetic click after an app's pointerup must not lock the newly visible Home.
+  let homeIndicatorPressed=false;
+  document.addEventListener("pointerdown",e=>{
+    homeIndicatorPressed=e.target===document.getElementById("homeIndicator");
+  },true);
   $("#homeIndicator").addEventListener("click",e=>{
+    if(e.detail&&"PointerEvent" in window&&!homeIndicatorPressed)return;
+    homeIndicatorPressed=false;
     if(activeApp==="voice-memos"){
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -16634,30 +16621,26 @@ function weatherDescription(code,isDay){
     if(homeScreen.classList.contains("visible")){lockPhone();return}
     showPasscode();
   },true);
-  let utilitySwipeY=null;
+  // A single target for mouse, touch, switch control, and swiping home.
+  let barPointer=null;
+  appWindow.addEventListener("click",e=>{
+    if(!activeApp||!appWindow.classList.contains("visible")||!e.target.closest(".app-homebar"))return;
+    e.preventDefault();e.stopImmediatePropagation();
+    goHome();
+  },true);
   appWindow.addEventListener("pointerdown",e=>{
-    if(activeApp!=="voice-memos"&&["camera","clock","notes","weather"].includes(activeApp)&&e.target.closest(".app-homebar")){
-      utilitySwipeY=e.clientY;e.target.setPointerCapture?.(e.pointerId);
-    }
+    const bar=e.target.closest(".app-homebar");
+    if(!bar||!e.isPrimary||e.button!==0||activeApp==="voice-memos")return;
+    barPointer={id:e.pointerId,y:e.clientY};
+    bar.setPointerCapture?.(e.pointerId);
   });
   appWindow.addEventListener("pointerup",e=>{
-    if(utilitySwipeY!==null&&utilitySwipeY-e.clientY>25)goHome();
-    utilitySwipeY=null;
+    if(barPointer?.id!==e.pointerId)return;
+    const dy=barPointer.y-e.clientY;
+    barPointer=null;
+    if(dy>24&&activeApp&&appWindow.classList.contains("visible"))goHome();
   });
-  appWindow.addEventListener("pointercancel",()=>{utilitySwipeY=null});
-  let homebarTouchStart=null;
-  appWindow.addEventListener("touchstart",e=>{
-    const homebar=e.target&&e.target.closest?e.target.closest(".app-homebar"):null;
-    const touch=e.changedTouches&&e.changedTouches[0]||e.touches&&e.touches[0];
-    homebarTouchStart=homebar&&touch?{id:touch.identifier,y:touch.clientY}:null;
-  },{passive:true});
-  appWindow.addEventListener("touchend",e=>{
-    const start=homebarTouchStart;homebarTouchStart=null;
-    if(activeApp==="voice-memos"||!start)return;
-    const touch=Array.from(e.changedTouches||[]).find(item=>item.identifier===start.id);
-    if(touch&&start.y-touch.clientY>75)goHome();
-  },{passive:true});
-  appWindow.addEventListener("touchcancel",()=>{homebarTouchStart=null},{passive:true});
+  appWindow.addEventListener("pointercancel",()=>{barPointer=null});
 
 
   const LINE_STORY_SAVE_APP="1128hbd";

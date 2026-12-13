@@ -7,8 +7,12 @@
   "orientation": "portrait",
   "background_color": "#090b12",
   "theme_color": "#090b12",
-  "display_override": [
-    "fullscreen",
-    "standalone"
+  "icons": [
+    {
+      "src": "./assets/1128-home-icon-20261213.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
   ]
 }
