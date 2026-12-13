@@ -737,6 +737,7 @@
   let playVersion=0, pendingAudio=null, activeBlob='';
   function cancelLoad(){
     finishLookup(lookup);
+    audioElement?.clipController?.abort();
     clearTimeout(audioElement?.streamTimer);
     playVersion++;
     if(pendingAudio)pendingAudio.abort();
@@ -1031,6 +1032,7 @@
       if(audio!==audioElement||!audio.restoreClip)return;
       audio.restoreClip=null;
       clearTimeout(audio.streamTimer);
+      if(activeBlob&&audio.src===activeBlob&&oldSrc!==activeBlob)releaseBlob();
       audio.route=oldRoute;audio.isPreview=oldPreview;audio.publicPlaying=oldPublic;
       audio.src=oldSrc;
       audio.load();
@@ -1072,37 +1074,80 @@
         return '';
       }finally{clearTimeout(timeout)}
     }
-    async function findLonger(){
-      const data=await neteaseRequest('track-options',{songId:id,playedMs});
-      if(!valid()||data.songId!==id||!Number.isFinite(data.durationMs)||data.durationMs<=0||!Array.isArray(data.urls))return;
-      if(audio.report){
-        audio.report.catalog=data.durationMs;
-        audio.report.options=data.results?.join('、')||'—';
-        audio.report.probe=data.urls.length?'沒有新連結':'無可測連結';
-      }
-      song.durationMs=data.durationMs;
-      if(data.durationMs<=playedMs+Math.max(2500,data.durationMs*0.015))return;
-      const fmt=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
-      audio.clipSummary=oldRoute+' · 試聽 '+fmt(Math.round(playedMs/1000))+' ／ 原曲 '+fmt(Math.round(data.durationMs/1000));
-      note.textContent=audio.clipSummary+(audio.accountLabel?' · '+audio.accountLabel:'');
-      const expected=data.durationMs/1000;
-      const deviceSrc=data.deviceForm?await onDevice(data.deviceForm):'';
-      if(!valid())return;
-      const candidates=new Set(deviceSrc?[deviceSrc,...data.urls.slice(0,2)]:data.urls.slice(0,2));
-      for(const raw of candidates){
-        const src=safeAudioUrl(raw);
-        if(!src||src===oldSrc||src===audio.initialDirect){
-          if(audio.report&&src&&src===deviceSrc)audio.report.device='與先前網址相同';
-          continue;
+    // A playable clip never fires the normal media error handler.
+    // Probe the account transport independently while the clip keeps playing.
+    async function accountSource(){
+      if(audio.dataset.retried||!neteaseCookieMemory)return null;
+      const controller=new AbortController();
+      audio.clipController=controller;
+      const timer=setTimeout(()=>controller.abort(),12000);
+      try{
+        const res=await fetch(apiBase+'/music/netease/song-url',{
+          method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'omit',
+          signal:controller.signal,body:JSON.stringify({songId:id,cookie:neteaseCookieMemory,media:true,stream:true})
+        });
+        if(audio.report)audio.report.server='HTTP '+res.status;
+        if(!valid()){await res.body?.cancel();return null}
+        if(res.ok&&/^audio\//i.test(res.headers.get('content-type')||'')){
+          if(res.headers.get('X-Music-Preview')==='yes'){await res.body?.cancel();return null}
+          const blob=await res.blob();
+          if(valid()&&blob.size&&blob.size<=33554432)return {blob,route:'帳號音檔'};
+          return null;
         }
-        const u=new URL(src);
-        if(u.protocol!=='https:'||u.port||!/(^|\.)music\.(126\.net|163\.com)$/.test(u.hostname))continue;
+        const info=await res.json();
+        if(res.ok&&!info.preview&&/^[a-f0-9-]{36}$/.test(info.ticket||'')){
+          return {src:apiBase+'/music/netease/stream?ticket='+info.ticket,route:'帳號串流'};
+        }
+        if(res.status===502&&info.stage==='server-media'&&Array.isArray(info.directUrls)){
+          return {urls:info.directUrls.slice(0,5).filter(u=>!info.previewUrls?.includes(u))};
+        }
+      }catch(_){if(audio.report)audio.report.server=controller.signal.aborted?'逾時':'連線失敗'}
+      finally{clearTimeout(timer);audio.clipController=null}
+      return null;
+    }
+    async function findLonger(){
+      const options=neteaseRequest('track-options',{songId:id,playedMs}).catch(()=>null);
+      let data=catalog?null:await options;
+      if(!valid())return;
+      const duration=data?.songId===id&&Number.isFinite(data.durationMs)?data.durationMs:catalog;
+      if(!duration||duration<=playedMs+Math.max(2500,duration*0.015))return;
+      song.durationMs=duration;
+      if(audio.report)audio.report.catalog=duration;
+      const fmt=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+      audio.clipSummary=oldRoute+' · 試聽 '+fmt(Math.round(playedMs/1000))+' ／ 原曲 '+fmt(Math.round(duration/1000));
+      note.textContent=audio.clipSummary+' · 正在確認帳號音源…';
+      const expected=duration/1000;
+      const account=await accountSource();
+      if(!valid())return;
+      const seen=new Set([oldSrc,audio.initialDirect]);
+      async function* sources(){
+        if(account?.route)yield account;
+        data=await options;
         if(!valid())return;
+        if(data?.songId!==id)data=null;
+        if(audio.report)audio.report.options=data?.results?.join('、')||'—';
+        const urls=[...(data?.urls||[]),...(account?.urls||[])];
+        for(const raw of urls){
+          const src=safeAudioUrl(raw);
+          if(!src||seen.has(src))continue;
+          const u=new URL(src);
+          if(u.protocol!=='https:'||u.port||u.username||u.password||!/(^|\.)music\.(126\.net|163\.com)$/.test(u.hostname))continue;
+          seen.add(src);
+          yield {src,route:'帳號直連'};
+        }
+        if(valid()&&data?.deviceForm){
+          const src=await onDevice(data.deviceForm);
+          if(src&&!seen.has(src))yield {src,route:'本機取址'};
+        }
+      }
+      for await(const candidate of sources()){
+        if(!valid())return;
+        const src=candidate.blob?URL.createObjectURL(candidate.blob):candidate.src;
         const probe=audio.ownerDocument.createElement('audio');
         const matches=await new Promise(resolve=>{
           const finish=ok=>{
             if(audio.report)audio.report.probe=ok?'曲長相符':probe.error?'媒體錯誤 '+probe.error.code:Number.isFinite(probe.duration)?'長度 '+Math.round(probe.duration)+' 秒':'逾時';
-            if(audio.report&&src===deviceSrc)audio.report.device=audio.report.probe;
+            if(audio.report&&candidate.route==="本機取址")audio.report.device=audio.report.probe;
             clearTimeout(timeout);
             probe.onloadedmetadata=probe.onerror=null;
             probe.removeAttribute('src');probe.load();
@@ -1116,11 +1161,16 @@
           probe.src=src;
           probe.load();
         });
-        if(!valid())return;
-        if(!matches)continue;
+        if(!valid()||!matches){
+          if(candidate.blob)URL.revokeObjectURL(src);
+          if(!valid())return;
+          continue;
+        }
+        if(candidate.blob)activeBlob=src;
+        audio.clipPosition=audio.currentTime;
         audio.restoreClip=restore;
         audio.clipSummary='';
-        audio.publicPlaying=false;audio.isPreview=false;audio.route=src===deviceSrc?'本機取址':'帳號直連';
+        audio.publicPlaying=false;audio.isPreview=false;audio.route=candidate.route;
         audio.removeAttribute('crossorigin');
         audio.src=src;
         audio.load();
@@ -1135,8 +1185,14 @@
         });
         return;
       }
+      if(valid())note.textContent=audio.clipSummary+' · 暫未取得完整音源';
     }
-    findLonger().catch(()=>{if(audio.report)audio.report.probe="查詢失敗"}); // Keep the playing clip if this optional check fails.
+    findLonger().catch(()=>{
+      if(audio.report)audio.report.probe='查詢失敗';
+      if(valid()&&audio.clipSummary)note.textContent=audio.clipSummary+' · 帳號音源查詢失敗';
+    }).finally(()=>{
+      if(audio===audioElement&&audio.src===oldSrc&&audio.paused&&!audio.ended)audio.checkedClip=false;
+    }); // Keep the playing clip if this optional check fails.
   }
 
   function buildPlayerCard(song,kind,audioSrc,preview=false,sourceInfo,prepared){
@@ -1172,7 +1228,11 @@
       audio.addEventListener('durationchange',()=>{if(audio.readyState>=2)verifyShortTrack(audio,song,note)});
       audio.addEventListener('loadedmetadata',function(){
         if(audio!==audioElement)return;
-        if(!audio.restoreClip&&state.currentSongId===song.id&&state.currentTime>0&&state.currentTime<audio.duration-1){try{audio.currentTime=state.currentTime}catch(_){}}
+        if(audio.clipPosition!=null){
+          const pos=audio.clipPosition;
+          delete audio.clipPosition;
+          if(pos>0&&pos<audio.duration)try{audio.currentTime=pos}catch(_){}
+        }else if(!audio.restoreClip&&state.currentSongId===song.id&&state.currentTime>0&&state.currentTime<audio.duration-1){try{audio.currentTime=state.currentTime}catch(_){}}
         updateMediaSession(song,audio);
       });
       audio.addEventListener('timeupdate',function(){
