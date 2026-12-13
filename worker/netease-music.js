@@ -274,15 +274,19 @@ function isPreview(item) {
   return !!trial && Number(trial.end) > Number(trial.start ?? 0);
 }
 
-async function loadAuthorizedMedia(item, origin, range = "") {
+async function loadAuthorizedMedia(item, origin, range = "", until = Date.now()+9000) {
   let url = authorizedStream(item.url);
   if (Number(item.size) > MUSIC_MAX_BYTES) return "音檔超過 32 MB";
   for (let hop = 0; hop <= 3; hop++) {
     // Resolve redirects one hop at a time. No user headers or cookies are sent.
-    const headers = {Accept:"audio/*, application/octet-stream", Referer:NETEASE_REFERER};
+    // Signed media is a separate resource from the account API. Request it
+    // as issued, with no cookies, fabricated page referrer, or client headers.
+    const headers = {Accept:"audio/*, application/octet-stream", "Accept-Encoding":"identity"};
     if (range) headers.Range = range;
+    const remaining=until-Date.now();
+    if(remaining<=0)return "音源連線逾時";
     const deadline = new AbortController();
-    const timer = setTimeout(()=>deadline.abort(), 5000);
+    const timer = setTimeout(()=>deadline.abort(), Math.min(5000,remaining));
     let res;
     try {
       res = await fetch(url.href, {redirect:"manual", headers, signal:deadline.signal});
@@ -300,7 +304,9 @@ async function loadAuthorizedMedia(item, origin, range = "") {
     const partial = res.status === 206 && !!range;
     const contentRange = res.headers.get("content-range") || "";
     const bounds = /^bytes (\d+)-(\d+)\/(\d+)$/i.exec(contentRange);
-    if (partial && (!bounds || +bounds[3] > MUSIC_MAX_BYTES || +bounds[2] >= +bounds[3] || +bounds[1] > +bounds[2]))
+    if (partial && (!bounds || +bounds[3] > MUSIC_MAX_BYTES || +bounds[2] >= +bounds[3] || +bounds[1] > +bounds[2] ||
+        (size && !res.headers.has("content-encoding") && +size !== +bounds[2]-Number(bounds[1])+1) ||
+        (range==="bytes=0-1" && (bounds[1]!=="0" || bounds[2]!=="1"))))
       error = "音源分段資訊不完整";
     else if (!partial && res.status !== 200) error = "音源伺服器回傳 HTTP " + res.status;
     else if (!res.body || size === "0") error = "音源內容為空";
@@ -314,7 +320,7 @@ async function loadAuthorizedMedia(item, origin, range = "") {
       ...(partial ? {"Content-Range":contentRange,"Accept-Ranges":"bytes"} : {}),
       ...(size && !res.headers.has("content-encoding") ? {"Content-Length":size} : {}),
       "Content-Type":type, "Access-Control-Allow-Origin":origin,
-      "Access-Control-Expose-Headers":"X-Music-Preview, X-Music-Quality",
+      "Access-Control-Expose-Headers":"X-Music-Preview, X-Music-Quality, Content-Range, Accept-Ranges",
       "X-Music-Quality":streamQuality(item),
       "X-Music-Preview":isPreview(item)?"yes":"unknown",
       "Cache-Control":"private, no-store", "X-Content-Type-Options":"nosniff"
@@ -334,7 +340,7 @@ function streamQuality(item) {
 async function issueTicket(url, item, origin) {
   const token = crypto.randomUUID();
   const ttl = Math.max(1, Math.min(900, Number(item.expi) || 600));
-  const ref = {url:authorizedStream(item.url).href, type:String(item.type||""), size:Number(item.size)||0, expires:Date.now()+ttl*1000};
+  const ref = {url:authorizedStream(item.url).href, type:String(item.type||""), level:streamQuality(item), size:Number(item.size)||0, expires:Date.now()+ttl*1000};
   await caches.default.put(ticketKey(url,token),new Response(JSON.stringify(ref),{headers:{"Cache-Control":"max-age="+ttl}}));
   return Response.json({ticket:token,quality:streamQuality(item),preview:isPreview(item)},{headers:{"Access-Control-Allow-Origin":origin,"Cache-Control":"no-store"}});
 }
@@ -370,6 +376,13 @@ async function alternateQuality(id, cookie, level, timeout=3000) {
   } finally { clearTimeout(timer); }
 }
 
+// A URL or an HTTP success alone does not identify a playable recording.
+function matchingSource(data,id){
+  const item=Array.isArray(data)?data.find(row=>String(row?.id)===String(id)):data;
+  if(!item?.url||String(item.id)!==String(id)||(item.code!=null&&Number(item.code)!==200))return null;
+  try{authorizedStream(item.url);return item}catch(_){return null}
+}
+
 async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
   const ids = JSON.stringify([id]);
   const seen = new Map();
@@ -378,57 +391,68 @@ async function compatiblePlayback(id, cookie, origin, reply, ticketUrl) {
   const mediaResults=[];
   let denied=false;
   let reason = "";
+  // Return the URLs we did obtain before the client gives up on the entire
+  // recovery request. One stalled CDN must not consume five separate timeouts.
+  const until=Date.now()+9000;
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),9000);
   // Start both lookups together. Keep the existing preference and stream
   // immediately when the first candidate succeeds.
   const alternatives = new Map(["exhigh","higher"].map(level=>
     [level,alternateQuality(id,cookie,level,6500)]));
-  for (const [path, params] of [
-    ["exhigh", null],
-    ["higher", null],
-    ["song/enhance/player/url", {ids, br:128000}],
-    ["song/enhance/player/url/v1", {ids, level:"standard", encodeType:"mp3"}],
-    ["song/url/v1", {id, level:"standard", encodeType:"mp3"}]
-  ]) {
-    let quality = params===null ? path : "standard";
-    try {
-      const choice = params===null ? await alternatives.get(path) : null;
-      if (choice?.loginError) throw choice.loginError;
-      if (choice?.status) { mediaResults.push(quality+" "+choice.status); continue; }
-      const result = choice ? {data:choice.item} : await neteaseApiRequest(path, params, cookie);
-      const item = Array.isArray(result.data) ? result.data.find(row=>String(row?.id)===String(id)) || result.data[0] : result.data;
-      if (!item?.url || (item.id && String(item.id)!==String(id)) || (item.code && Number(item.code)!==200)) continue;
-      const actual = streamQuality(item);
-      if (actual && actual!==quality) quality+="→"+actual;
-      const href = authorizedStream(item.url).href;
-      if (seen.has(href)) {
-        if (choice) mediaResults.push(quality+" 與 "+seen.get(href)+" 同址");
-        continue;
+  try {
+    for (const [path, params] of [
+      ["exhigh", null],
+      ["higher", null],
+      ["song/enhance/player/url", {ids, br:128000}],
+      ["song/enhance/player/url/v1", {ids, level:"standard", encodeType:"mp3"}],
+      ["song/url/v1", {id, level:"standard", encodeType:"mp3"}]
+    ]) {
+      if(controller.signal.aborted||Date.now()>=until)break;
+      let quality = params===null ? path : "standard";
+      try {
+        const choice = params===null ? await alternatives.get(path) : null;
+        if (choice?.loginError) throw choice.loginError;
+        if (choice?.status) { mediaResults.push(quality+" "+choice.status); continue; }
+        const result = choice ? {data:choice.item} : await neteaseApiRequest(path, params, cookie,controller.signal);
+        const item = matchingSource(result.data,id);
+        if (!item) continue;
+        const actual = streamQuality(item);
+        if (actual && actual!==quality) quality+="→"+actual;
+        const href = authorizedStream(item.url).href;
+        if (seen.has(href)) {
+          if (choice) mediaResults.push(quality+" 與 "+seen.get(href)+" 同址");
+          continue;
+        }
+        seen.set(href,quality);
+        if (isPreview(item)) {
+          previews.add(href);
+          continue;
+        }
+        // The CDN status for a server fetch does not describe a browser fetch.
+        // Only offer exact-track, account-issued URLs from this request.
+        directUrls.add(href);
+        let media = await loadAuthorizedMedia(item,origin,ticketUrl?"bytes=0-1":"",until);
+        if (ticketUrl && typeof media !== "string" && media.status === 206) {
+          await media.body.cancel();
+          try { return await issueTicket(ticketUrl,item,origin); }
+          catch (_) { media=await loadAuthorizedMedia(item,origin,"",until); }
+        }else if(ticketUrl&&typeof media==="string"&&
+            (/HTTP (400|405|416)$/.test(media)||media==="音源分段資訊不完整")){
+          // A source without byte ranges can still be a valid bounded audio file.
+          media=await loadAuthorizedMedia(item,origin,"",until);
+        }
+        if (typeof media !== "string") return media;
+        mediaResults.push(quality+" "+(media.match(/HTTP [0-9]{3}/)?.[0]||"未取得音訊"));
+        if (media==="音源伺服器回傳 HTTP 403") denied=true;
+        reason = media;
+      } catch (error) {
+        if (Number(error.upstreamCode) === 301) throw error;
+        if (params===null) mediaResults.push(quality+" 取音失敗");
+        if (!reason) reason = "網易雲音源連線失敗";
       }
-      seen.set(href,quality);
-      if (isPreview(item) && String(item.id) === String(id)) {
-        previews.add(authorizedStream(item.url).href);
-        continue;
-      }
-      // The CDN status for a server fetch does not describe a browser fetch.
-      // Only offer exact-track, account-issued URLs from this request.
-      if (String(item.id) === String(id) && (!item.code || Number(item.code) === 200))
-        directUrls.add(authorizedStream(item.url).href);
-      const media = await loadAuthorizedMedia(item, origin, ticketUrl ? "bytes=0-1" : "");
-      if (ticketUrl && typeof media !== "string" && media.status === 206) {
-        await media.body.cancel();
-        try { return await issueTicket(ticketUrl,item,origin); }
-        catch (_) { return await compatiblePlayback(id,cookie,origin,reply,null); }
-      }
-      if (typeof media !== "string") return media;
-      mediaResults.push(quality+" "+(media.match(/HTTP [0-9]{3}/)?.[0]||"未取得音訊"));
-      if (media==="音源伺服器回傳 HTTP 403") denied=true;
-      reason = media;
-    } catch (error) {
-      if (Number(error.upstreamCode) === 301) throw error;
-      if (params===null) mediaResults.push(quality+" 取音失敗");
-      if (!reason) reason = "網易雲音源連線失敗";
     }
-  }
+  } finally { clearTimeout(timer); }
   const failure = reply({error:reason || "網易雲未提供這個版本的可播放音源",
     denied, mediaResults, directUrls:[...directUrls], previewUrls:[...previews], stage:"server-media"},502,origin);
   failure.headers.set("Cache-Control","private, no-store");
@@ -572,7 +596,7 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
           level: "standard",
           encodeType: "mp3"
         }, cookie);
-        item = Array.isArray(modern.data) ? modern.data[0] : modern.data;
+        item = matchingSource(modern.data,id);
       } catch (error) {
         playbackError = error;
         if (Number(error && error.upstreamCode) === 301) throw error;
@@ -584,10 +608,8 @@ export async function handleNeteaseMusicRequest(request, env, url, origin, reply
             level: "standard",
             encodeType: "mp3"
           }, cookie);
-          const legacyItem = Array.isArray(legacy.data) ? legacy.data[0] : legacy.data;
-          if (legacyItem?.url && (!legacyItem.id || String(legacyItem.id)===String(id)) &&
-              (!legacyItem.code || Number(legacyItem.code)===200) && (!item?.url || (legacyItem.url !== item.url && !isPreview(legacyItem)))) {
-            authorizedStream(legacyItem.url);
+          const legacyItem = matchingSource(legacy.data,id);
+          if (legacyItem && (!item || (legacyItem.url !== item.url && !isPreview(legacyItem)))) {
             item = legacyItem;
           }
         } catch (error) {

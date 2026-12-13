@@ -20,6 +20,7 @@
   let appWindow=null,mainEl=null,playerSlot=null;
   let globalHost=null,globalStage=null,islandButton=null;
   let playerNode=null,audioElement=null,playerSongId='',playerIsPlaying=false;
+  let neteaseFrame=null, lookup=null;
   let draftSong=null,pickerSongId='',activeTab='home',activePlaylistId='';
   let dbPromise=null,loaded=false,lastSavedTime=0;
   // Two sanitized snapshots, in memory only. Never store a signed URL or session data.
@@ -29,7 +30,7 @@
     const meta=result?.diagnostic||{};
     const report={track,title:song.title,album:song.albumName,artist:song.artist,
       host:meta.host,format:meta.format,fee:meta.fee,code:meta.code,quality:result?.level,
-      trial:result?.preview?'有':'未標示',catalog:song.durationMs,events:[]};
+      trial:result?.preview?'有':'未標示',catalog:song.durationMs,events:result?.miss?['初次取址未成功']:[]};
     recentPlays=[report,...recentPlays.filter(row=>row.track!==track)].slice(0,2);
     return report;
   }
@@ -215,6 +216,8 @@
     return state;
   }
   function persist(){
+    // The phone can go into the background before Music has ever been opened.
+    if(!loaded)return;
     state.updatedAt=Date.now();
     const snapshot=JSON.parse(JSON.stringify(state));
     try{localStorage.setItem(LOCAL_KEY,JSON.stringify(snapshot))}catch(_){}
@@ -292,18 +295,22 @@
     await loadNeteaseSession();
     return neteaseCookieMemory;
   }
-  async function neteaseRequest(action,payload,cookieOverride){
+  async function neteaseRequest(action,payload,cookieOverride,signal){
     const cookie=String(cookieOverride||await getNeteaseCookie()||'');
     if(!cookie)throw new Error('請先連接你的網易雲音樂帳號');
     if(!apiBase)throw new Error('音樂服務尚未設定，請重新整理後再試');
     const response=await fetch(apiBase.replace(/\/+$/,'')+'/music/netease/'+encodeURIComponent(action),{
       method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'omit',
-      ...(['song-url','status'].includes(action)&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(action==='status'?6000:12000)}:{}),
+      signal:signal||(['song-url','status','track-options'].includes(action)&&typeof AbortSignal.timeout==='function'?AbortSignal.timeout(action==='status'?6000:12000):undefined),
       body:JSON.stringify(Object.assign({},payload||{},{cookie:cookie}))
     });
     let result={};
     try{result=await response.json()}catch(_){}
-    if(!response.ok||!result||result.ok===false||result.error)throw new Error(String(result&&result.error||'網易雲服務暫時無法連線'));
+    if(!response.ok||!result||result.ok===false||result.error){
+      const error=new Error(String(result&&result.error||'網易雲服務暫時無法連線'));
+      error.status=response.status;
+      throw error;
+    }
     return result;
   }
   function neteaseAccountHtml(){
@@ -675,8 +682,61 @@
     if(state.currentSongId===songId)stopPlayer();
     persist();renderMain();
   }
+  // Only NetEase media uses this document. Keep the main phone's policy intact
+  // and leave the playing element in place when moving the controls to the island.
+  function ensureNeteaseFrame(){
+    if(neteaseFrame?.isConnected)return;
+    const frame=document.createElement('iframe');
+    frame.hidden=true;
+    frame.title='網易雲音訊';
+    frame.allow='autoplay';
+    frame.srcdoc='<!doctype html><meta name="referrer" content="no-referrer"><body></body>';
+    document.body.appendChild(frame);
+    neteaseFrame=frame;
+  }
+  function newNeteaseAudio(){
+    const doc=neteaseFrame?.contentDocument;
+    const owner=doc?.body&&doc.querySelector('meta[name="referrer"]')?doc:document;
+    const audio=owner.createElement('audio');
+    audio.hidden=true;
+    audio.playsInline=true;
+    audio.preload='auto';
+    if(owner!==document)owner.body.appendChild(audio);
+    return audio;
+  }
+  function disposeAudio(audio){
+    if(!audio)return;
+    clearTimeout(audio.streamTimer);
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+    audio.remove();
+  }
+  function startLookup(song){
+    const audio=newNeteaseAudio();
+    // Start the requested element during the actual tap, before IndexedDB or
+    // the network can consume the user activation. Never play a dummy clip.
+    try{audio.play()?.catch(()=>{})}catch(_){}
+    const request={id:song.id,audio,controller:new AbortController()};
+    request.timer=setTimeout(()=>{
+      if(lookup===request)toast('正在連接網易雲…',3000);
+    },700);
+    lookup=request;
+    return request;
+  }
+  function finishLookup(request,keep=false){
+    if(!request||request!==lookup)return;
+    lookup=null;
+    clearTimeout(request.timer);
+    clearTimeout(request.deadline);
+    if(!keep){
+      request.controller.abort();
+      disposeAudio(request.audio);
+    }
+  }
   let playVersion=0, pendingAudio=null, activeBlob='';
   function cancelLoad(){
+    finishLookup(lookup);
     clearTimeout(audioElement?.streamTimer);
     playVersion++;
     if(pendingAudio)pendingAudio.abort();
@@ -770,6 +830,7 @@
       const code=audio.error?.code;
       const message=reason||({2:'音源傳輸中斷',3:'裝置無法解碼這個音檔',4:'瀏覽器無法讀取此音源'})[code]||'播放失敗';
       audio.dataset.failed='1';
+      if(audio.report)audio.report.route='未能播放';
       audio.refreshControls?.();
       note.textContent=message+' · 按 ↻ 重試或 ↗ 到原平台收聽';
     };
@@ -782,6 +843,23 @@
     const controller=new AbortController();
     pendingAudio=controller;
     const current=()=>version===playVersion&&audio===audioElement;
+    const track=String(extractId(song.link,'netease')||'');
+    // If transport fails, NetEase can still serve its own public rendition.
+    // Never put credentials in the media URL or retry an expired login.
+    function useSources(list,serverFailure){
+      if(!current())return;
+      clearTimeout(timer);
+      if(pendingAudio===controller)pendingAudio=null;
+      if(/^\d{1,24}$/.test(track)){
+        audio.publicSource='https://music.163.com/song/media/outer/url?id='+track+'.mp3';
+        list.delete(audio.publicSource);
+      }
+      audio.directQueue=[...list].sort((a,b)=>Number(!!audio.previewLinks?.has(a))-Number(!!audio.previewLinks?.has(b)));
+      if(audio.publicSource&&audio.publicSource!==audio.initialDirect)audio.directQueue.push(audio.publicSource);
+      audio.directCount=audio.initialDirect?1:0;
+      audio.serverFailure=serverFailure;
+      tryDirect();
+    }
     // One attempt per distinct source. Do not send the
     // NetEase login cookie to the CDN or persist signed links in the library.
     function tryDirect(){
@@ -798,6 +876,7 @@
       const count=++audio.directCount;
       const active=()=>version===playVersion&&audio===audioElement&&audio.directCount===count;
       audio.removeAttribute('crossorigin');
+      delete audio.dataset.failed;
       audio.checkedClip=false;audio.clipSummary='';
       audio.publicPlaying=src===audio.publicSource;
       audio.isPreview=audio.previewLinks?.has(src)||false;
@@ -821,7 +900,8 @@
       clearTimeout(timer);
       timer=setTimeout(()=>{
         controller.abort();
-        if(current())failed('音源載入逾時');
+        if(current()&&audio.report)audio.report.server='載入逾時';
+        useSources(new Set(),'載入逾時');
       },ms);
     }
     arm(12000);
@@ -847,27 +927,16 @@
             if(u.protocol==='https:'&&!u.port&&/^(?:[a-z0-9-]+\.)*music\.(?:126\.net|163\.com)$/.test(u.hostname))
               distinct.add(candidate);
           }
-          // Hand only the track ID to the public media endpoint. The browser
-          // follows NetEase's own response without a server-issued CDN link.
-          const track=String(extractId(song.link,'netease')||'');
-          const publicAllowed=/^\d{1,24}$/.test(track)&&(info.denied===true||info.error==='音源伺服器回傳 HTTP 403');
-          if(publicAllowed){
-            audio.publicSource='https://music.163.com/song/media/outer/url?id='+track+'.mp3';
-            distinct.delete(audio.publicSource);
-          }
-          audio.directQueue=[...distinct].sort((a,b)=>Number(audio.previewLinks.has(a))-Number(audio.previewLinks.has(b)));
-          if(publicAllowed)audio.directQueue.push(audio.publicSource);
-          audio.directCount=1;
-          audio.serverFailure=(String(info.error).match(/HTTP \d{3}/)||[])[0]||'失敗';
-          clearTimeout(timer);
-          pendingAudio=null;
-          tryDirect();
+          useSources(distinct,(String(info.error).match(/HTTP \d{3}/)||[])[0]||'無法取得音訊');
           return;
         }
         if(stream&&response.ok&&/^[a-f0-9-]{36}$/.test(info.ticket||'')){
           audio.isPreview=info.preview===true;
           audio.route='帳號串流'+(['standard','higher','exhigh'].includes(info.quality)?' · '+info.quality:'');
           src=apiBase+'/music/netease/stream?ticket='+info.ticket;
+        }else if(response.status>=500){
+          useSources(new Set(),'HTTP '+response.status);
+          return;
         }else{
           reason=response.status===401?'網易雲登入已失效，請重新連接':
             String(info.error||('音樂服務回傳 HTTP '+response.status)).slice(0,80);
@@ -928,14 +997,21 @@
       audio.src=src;
       audio.load();
       note.textContent='正在緩衝…';
-      await audio.play();
+      const activeSrc=audio.src;
+      await audio.play().catch(e=>{
+        if(!current()||activeSrc!==audio.src||audio.error||e.name==='AbortError')return;
+        if(e.name==='NotAllowedError'){
+          clearTimeout(audio.streamTimer);
+          note.textContent='請按 ▶ 開始播放';
+        }else recoverAudio(audio,song,node);
+      });
     }catch(e){
-      if(current()&&(!pendingAudio||pendingAudio===controller)){
-        if(e.name==='NotAllowedError'&&!audio.error)note.textContent='請按 ▶ 開始播放';
-        else if(controller.signal.aborted)failed('音源載入逾時');
-        else if(e.name==='AbortError')return;
-        else if(audio.error||e.name==='NotSupportedError')failed(reason||'裝置無法讀取音檔');
-        else failed(reason||'音樂服務連線中斷');
+      if(current()&&!controller.signal.aborted&&(!pendingAudio||pendingAudio===controller)){
+        if(reason)failed(reason);
+        else if(pendingAudio===controller){
+          if(audio.report)audio.report.server='連線中斷';
+          useSources(new Set(),'連線中斷');
+        }else if(e.name!=='AbortError')failed('裝置無法讀取音檔');
       }
     }finally{clearTimeout(timer);if(pendingAudio===controller)pendingAudio=null}
   }
@@ -1022,7 +1098,7 @@
         const u=new URL(src);
         if(u.protocol!=='https:'||u.port||!/(^|\.)music\.(126\.net|163\.com)$/.test(u.hostname))continue;
         if(!valid())return;
-        const probe=document.createElement('audio');
+        const probe=audio.ownerDocument.createElement('audio');
         const matches=await new Promise(resolve=>{
           const finish=ok=>{
             if(audio.report)audio.report.probe=ok?'曲長相符':probe.error?'媒體錯誤 '+probe.error.code:Number.isFinite(probe.duration)?'長度 '+Math.round(probe.duration)+' 秒':'逾時';
@@ -1063,13 +1139,15 @@
     findLonger().catch(()=>{if(audio.report)audio.report.probe="查詢失敗"}); // Keep the playing clip if this optional check fails.
   }
 
-  function buildPlayerCard(song,kind,audioSrc,preview=false,sourceInfo){
+  function buildPlayerCard(song,kind,audioSrc,preview=false,sourceInfo,prepared){
     const node=document.createElement('section');node.className='music-player-card';
     const head=document.createElement('div');head.className='music-player-head';
     head.innerHTML=coverHtml(song,40)+'<div class="music-song-info"><div class="music-song-title">'+esc(song.title)+'</div><div class="music-song-artist">'+esc(song.artist||PROVIDERS[song.provider]||'未知歌手')+'</div></div><button type="button" data-music-action="open-original" data-song-id="'+esc(song.id)+'" aria-label="開啟原平台">↗</button>';
     const media=document.createElement('div');media.className='music-player-media';
     if(kind==='audio'){
-      const audio=document.createElement('audio');audio.controls=true;audio.preload='auto';audio.playsInline=true;audio.setAttribute('aria-label','播放 '+song.title);audio.src=audioSrc||song.previewUrl;
+      const audio=prepared||document.createElement('audio');
+      audio.controls=true;audio.preload='auto';audio.playsInline=true;audio.setAttribute('aria-label','播放 '+song.title);
+      if(audioSrc)audio.src=audioSrc;
       if(song.provider==='netease'){
         audio.report=beginComparison(song,sourceInfo);
         const compare=document.createElement('button');
@@ -1077,12 +1155,13 @@
         compare.onclick=openComparison;
         head.insertBefore(compare,head.lastElementChild);
       }
-      audio.initialDirect=audio.src;
+      audio.initialDirect=audioSrc?audio.src:'';
       audio.isPreview=preview;
       audio.isLocal=!!sourceInfo?.local;
       audio.route=audio.isLocal?(sourceInfo.temporary?'本機音檔（本次）':'本機音檔'):'帳號直連';
-      media.appendChild(audio);audioElement=audio;addNowPlaying(node,head,media,audio,song);
-      if(song.provider==='netease'&&!audio.isLocal){
+      if(audio.ownerDocument===document)media.appendChild(audio);
+      audioElement=audio;addNowPlaying(node,head,media,audio,song);
+      if(song.provider==='netease'&&!audio.isLocal&&audioSrc){
         audio.streamTimer=setTimeout(()=>{
           if(audio===audioElement&&!audio.dataset.retried&&audio.readyState<2&&!pendingAudio){
             audio.pause();
@@ -1107,6 +1186,7 @@
         if(audio!==audioElement)return;
         clearTimeout(audio.streamTimer);
         delete audio.dataset.failed;
+        audio.refreshControls();
         if(song.provider==='netease'){
           const seconds=Math.round(audio.duration);
           if(audio.report){
@@ -1116,7 +1196,9 @@
           }
           const duration=Number.isFinite(seconds)&&seconds>0?' · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'';
           const shortPublic=Number.isFinite(seconds)&&seconds>0&&seconds<=91;
-          const label=audio.isPreview?' · 試聽':audio.publicPlaying?' · 可能僅供試聽':'';
+          const catalog=Number(song.durationMs)||0;
+          const shorter=catalog&&Number.isFinite(seconds)&&seconds>0&&catalog>seconds*1000+Math.max(2500,catalog*.015);
+          const label=audio.isPreview||(!audio.isLocal&&shorter)?' · 試聽':audio.publicPlaying&&!catalog?' · 可能僅供試聽':'';
           const summary=audio.route+label+duration;
           note.textContent=audio.clipSummary||summary+' · 點進度條查看歌詞';
           if(!audio.isLocal&&(audio.isPreview||audio.publicPlaying||shortPublic)){
@@ -1214,7 +1296,7 @@
   }
   function stopPlayer(){
     cancelLoad();releaseBlob();
-    if(audioElement){try{audioElement.pause();audioElement.removeAttribute('src');audioElement.load()}catch(_){}}
+    disposeAudio(audioElement);
     if(playerNode)playerNode.remove();
     playerNode=null;audioElement=null;playerSongId='';playerIsPlaying=false;
     state.currentSongId='';state.currentTime=0;clearMediaSession();persist();
@@ -1223,6 +1305,7 @@
   }
   async function playSong(songId,selection=null){
     const song=findSong(songId);if(!song)return;
+    if(!selection&&lookup?.id===song.id)return;
     if(!selection&&pendingAudio&&playerSongId===song.id&&!pendingAudio.signal.aborted){
       toast('音源載入中，無需重複點擊');return;
     }
@@ -1238,6 +1321,7 @@
       }
       return;
     }
+    const request=song.provider==='netease'&&!selection?startLookup(song):null;
     let kind='',audioSrc='',preview=false,sourceInfo;
     const localKey=song.provider==='netease'?fileKey(song):'';
     const local=selection?.blob||(localKey?await localTrack(localKey).catch(()=>null):null);
@@ -1248,21 +1332,28 @@
     }else if(song.provider==='netease'){
       const cookie=await getNeteaseCookie();
       if(version!==playVersion)return;
-      if(!cookie){toast('請先連接你的網易雲音樂帳號',3500);return}
+      if(!cookie){finishLookup(request);toast('請先連接你的網易雲音樂帳號',3500);return}
+      const neteaseId=extractId(song.link,'netease');
+      if(!/^\d{1,24}$/.test(neteaseId)){
+        finishLookup(request);toast('找不到這首歌的網易雲編號',3500);return;
+      }
       try{
-        const neteaseId=extractId(song.link,'netease');
-        if(!neteaseId)throw new Error('找不到這首歌的網易雲編號');
-        const result=await neteaseRequest('song-url',{songId:neteaseId},cookie);
+        if(request)request.deadline=setTimeout(()=>request.controller.abort(),8500);
+        const result=await neteaseRequest('song-url',{songId:neteaseId},cookie,request?.controller.signal);
         if(version!==playVersion)return;
         sourceInfo=result;
         preview=result.preview===true;
         audioSrc=safeAudioUrl(result.url);
-        if(!audioSrc)throw new Error(result.error||'網易雲沒有提供這首歌可播放的音源');
+        if(!audioSrc||!/^https:\/\/(?:[a-z0-9-]+\.)*music\.(126\.net|163\.com)\//i.test(audioSrc))throw new Error('無可用直連音源');
         kind='audio';
       }catch(error){
         if(version!==playVersion)return;
-        toast(error.message||'網易雲播放連線失敗，請稍後再試',5000);
-        return;
+        if(error.status>=400&&error.status<500){
+          finishLookup(request);toast(error.message,5000);return;
+        }
+        // The credentialed stream can succeed even when direct URL resolution
+        // fails. Keep the same recording and the original tapped element.
+        audioSrc='';preview=false;sourceInfo={miss:true};kind='audio';
       }
     }else if(song.previewUrl){
       kind='audio';audioSrc=song.previewUrl;
@@ -1275,25 +1366,36 @@
       if(!opened)toast('請允許開啟原平台頁面');
       return;
     }
+    finishLookup(request,true);
     releaseBlob();
     if(sourceInfo?.local){activeBlob=URL.createObjectURL(local);audioSrc=activeBlob}
     const resumeTime=!selection&&state.currentSongId===song.id?state.currentTime:0;
-    if(audioElement){try{audioElement.pause()}catch(_){}}
+    disposeAudio(audioElement);
     if(playerNode)playerNode.remove();
     audioElement=null;playerIsPlaying=false;
     state.currentSongId=song.id;state.currentTime=resumeTime;
     state.recent=[song.id].concat(state.recent.filter(function(id){return id!==song.id})).slice(0,50);
     persist();
-    playerNode=buildPlayerCard(song,kind,audioSrc,preview,sourceInfo);playerSongId=song.id;
+    playerNode=buildPlayerCard(song,kind,audioSrc,preview,sourceInfo,request?.audio);playerSongId=song.id;
     const inMusicApp=!!(appWindow&&appWindow.classList.contains('visible')&&appWindow.classList.contains('music-window'));
     if(inMusicApp)attachPlayer();else detach();
-    if(kind==='audio'){
+    if(sourceInfo?.miss){
+      recoverAudio(audioElement,song,playerNode);
+    }else if(kind==='audio'){
       try{
         audioElement.load();
         const started=audioElement;
+        const initial=started.src;
         const playPromise=started.play();
         if(playPromise&&typeof playPromise.catch==='function')playPromise.catch(function(error){
-          if(started!==audioElement||started.error||error.name==='AbortError')return;
+          if(started!==audioElement||started.src!==initial||started.error||error.name==='AbortError')return;
+          if(error.name==='NotAllowedError'){
+            clearTimeout(started.streamTimer);
+            playerNode.querySelector('.music-player-note').textContent='請按 ▶ 開始播放';
+          }else if(song.provider==='netease'&&!started.isLocal){
+            if(!pendingAudio)recoverAudio(started,song,playerNode);
+            return;
+          }
           playerIsPlaying=false;updateSongRowButtons();updateIsland();
           const message=error&&error.name==='NotAllowedError'?'音源已取得，但 Safari 需要你再按一次歌曲旁或播放器內的播放鍵':'音源已取得，但瀏覽器未能開始播放，請按播放器內的播放鍵';
           toast(message,5000);
@@ -1411,6 +1513,7 @@
     }
   }
   async function renderApp(target,options){
+    ensureNeteaseFrame();
     appWindow=target;
     apiBase=String(options&&options.apiBase||apiBase||'').replace(/\/+$/,'');
     appWindow.classList.add('music-window');
