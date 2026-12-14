@@ -1,3 +1,4 @@
+import { novelTurn } from "./novel-simulator.js";
 import { relayEndpoints, validRelayKey } from "../assets/relay-url.js";
 import { listRelayModels, adaptRelayParameters, relayTestError } from "./relay.js";
 import { marketSearch } from "./market-search.js";
@@ -5994,6 +5995,12 @@ export default {
     }
     const apiConfig = sanitizePlayerApiConfig(body.apiConfig);
     if (!apiConfig) return reply({ error: "請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key 和模型名稱。" }, 401, origin);
+    if (body.novelSimulator != null) {
+      if (origin !== ALLOWED_ORIGIN) return reply({error:"Forbidden"},403,origin);
+      return novelTurn(body.novelSimulator, messages => requestPlayerCompletion(apiConfig, apiConfig.model, messages, {
+        maxTokens:body.novelSimulator?.book==="years"?6500:3800, jsonMode:true, signal:AbortSignal.timeout(125000)
+      }), convertToTraditionalTaiwan, (data,status)=>reply(data,status,origin));
+    }
     if(body.roleFriendChat===true){
       try{return reply(await roleFriendReplies(body,apiConfig),200,origin);}
       catch(error){return reply({error:error.message},502,origin);}
