@@ -5998,7 +5998,7 @@ export default {
     if (body.novelSimulator != null) {
       if (origin !== ALLOWED_ORIGIN) return reply({error:"Forbidden"},403,origin);
       return novelTurn(body.novelSimulator, messages => requestPlayerCompletion(apiConfig, apiConfig.model, messages, {
-        maxTokens:body.novelSimulator?.book==="years"?6500:3800, jsonMode:true, signal:AbortSignal.timeout(125000)
+        maxTokens:body.novelSimulator.book==="years"?6500:body.novelSimulator.book==="priest"?4800:3800, jsonMode:true, signal:AbortSignal.timeout(125000)
       }), convertToTraditionalTaiwan, (data,status)=>reply(data,status,origin));
     }
     if(body.roleFriendChat===true){
