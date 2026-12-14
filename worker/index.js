@@ -1,3 +1,5 @@
+import { relayEndpoints, validRelayKey } from "../assets/relay-url.js";
+import { listRelayModels, adaptRelayParameters, relayTestError } from "./relay.js";
 import { marketSearch } from "./market-search.js";
 import { sharedAlbums } from "./shared-albums.js";
 import "../assets/line-proactive-corpus.js";
@@ -1239,22 +1241,9 @@ function sanitizePlayerApiConfig(raw) {
   } else if (provider === "openai") {
     endpoint = "https://api.openai.com/v1/chat/completions";
   } else {
-    const baseUrl = typeof raw.baseUrl === "string" ? raw.baseUrl.trim().slice(0, 500) : "";
-    try {
-      const parsed = new URL(baseUrl);
-      const host = parsed.hostname.toLowerCase();
-      const privateHost = host === "localhost" || host.endsWith(".local") || host.endsWith(".internal") ||
-        host === "0.0.0.0" || host === "::1" || /^127\./.test(host) || /^10\./.test(host) ||
-        /^192\.168\./.test(host) || /^169\.254\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host);
-      if (parsed.protocol !== "https:" || parsed.username || parsed.password || privateHost) return null;
-      parsed.hash = "";
-      parsed.search = "";
-      endpoint = /\/chat\/completions\/?$/i.test(parsed.pathname)
-        ? parsed.toString().replace(/\/$/, "")
-        : parsed.toString().replace(/\/$/, "") + "/chat/completions";
-    } catch (_) {
-      return null;
-    }
+    const relay = relayEndpoints(raw.baseUrl);
+    if (!relay || !validRelayKey(raw.apiKey?.trim())) return null;
+    endpoint = relay.chat;
   }
   return { provider, apiKey, model, visionModel, endpoint, ttsApiKey, ttsVoiceId, ttsProvider, ttsBaseUrl, ttsModel, ttsSpeed };
 }
@@ -1378,6 +1367,7 @@ async function requestPlayerCompletion(apiConfig, model, messages, options = {})
   const init = {
     method: "POST",
     headers,
+    ...(apiConfig.provider === "custom" ? {redirect:"manual"} : {}),
     body: JSON.stringify(payload)
   };
   let response = null;
@@ -1389,6 +1379,11 @@ async function requestPlayerCompletion(apiConfig, model, messages, options = {})
       const delayMs = 700;
       console.warn("Player AI provider network request failed; retrying once after", delayMs, "ms", error?.name || "UnknownError");
       await new Promise(resolve => setTimeout(resolve, delayMs));
+      continue;
+    }
+    if (attempt === 0 && apiConfig.provider === "custom" && await adaptRelayParameters(response, payload)) {
+      init.body = JSON.stringify(payload);
+      await response.body?.cancel().catch(() => {});
       continue;
     }
     if (attempt === 0 && await rejectedSystemLayout(response, payload.messages)) {
@@ -5910,6 +5905,11 @@ export default {
       }
     }
 
+    if (request.method === "POST" && url.pathname === "/models") {
+      if (origin !== ALLOWED_ORIGIN) return reply({error:"Forbidden"}, 403, origin);
+      return listRelayModels(request, (body, status) => reply(body, status, origin));
+    }
+
     if (request.method === "POST" && url.pathname === "/test-api") {
       let testBody;
       try { testBody = await request.json(); }
@@ -5919,7 +5919,13 @@ export default {
       try {
         const upstream = await requestPlayerCompletion(apiConfig, apiConfig.model, [
           { role: "user", content: "Reply with exactly: OK" }
-        ], { maxTokens: 12, temperature: 0.1 });
+        ], apiConfig.provider === "custom"
+          ? {maxTokens:64, temperature:0.1, signal:AbortSignal.timeout(30000)}
+          : {maxTokens:12, temperature:0.1});
+        if (apiConfig.provider === "custom" && !upstream.ok) {
+          await upstream.body?.cancel().catch(() => {});
+          return reply({error:relayTestError(upstream.status), upstreamStatus:upstream.status}, 502, origin);
+        }
         const result = await upstream.json().catch(() => ({}));
         if (!upstream.ok) {
           const rawError = result && result.error;
@@ -5941,9 +5947,10 @@ export default {
           }, 502, origin);
         }
         const answer = result && result.choices && result.choices[0] && result.choices[0].message;
-        if (!answer) return reply({ error: "API 已連線，但沒有返回標準聊天回覆格式。" }, 502, origin);
+        if (!answer || (apiConfig.provider === "custom" && !(typeof answer.content === "string" && answer.content.trim()))) return reply({ error: "已連線但沒有收到聊天文字，請確認這個模型支援聊天" }, 502, origin);
         return reply({ ok: true, provider: apiConfig.provider, model: apiConfig.model }, 200, origin);
       } catch (error) {
+        if (apiConfig.provider === "custom") return reply({error:"中轉站沒有回應，請確認 API 網址或稍後再試"}, 502, origin);
         return reply({ error: error && error.message ? error.message.slice(0, 240) : "API 連線失敗，請檢查地址與網路。" }, 502, origin);
       }
     }

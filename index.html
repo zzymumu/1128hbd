@@ -10,6 +10,8 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./assets/1128-home-icon-20261213.png">
 <meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="assets/relay-settings.css?v=1">
+<script type="module" src="assets/relay-settings.js?v=1"></script>
 <script type="module" src="assets/voice-memos.js?v=20261213a"></script>
 <script src="assets/line-proactive-corpus.js?v=6"></script>
 <script src="assets/line-proactive-daily.js?v=3"></script>
@@ -3313,6 +3315,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     return {apiConfig,uploadedDocuments,uploadedSimulatorMode:uploadedDocuments.length>0};
   }
   function playerApiFormConfig(){
+    if(!$("#playerApiForm")?.prepareService?.(showToast))return null;
     return normalizePlayerApiSettings({
       provider:$("#playerApiProvider")?.value||"deepseek",
       apiKey:$("#playerApiKey")?.value||"",
@@ -3419,45 +3422,43 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
       '本分頁最近 '+rows.length+' 次有回報的文字私聊，依輸入量計算<br>未命中率目標低於 30%</div>';
   }
   function renderAISettings(){
+    if(!window.RelaySettings){showToast("模型設定尚未載入，請重新整理再試");return}
     const config=loadPlayerApiSettings();
     const configured=!!(config.apiKey&&config.model);
-    const body='<div class="line-story-page"><div class="line-story-intro"><strong>使用自己的 AI API</strong><p>每位玩家可以設定自己的模型與 API Key。聊天費用由玩家自己的服務商帳戶計算，不會使用網站管理者的模型 Key。</p><div class="line-story-current">目前狀態：<strong>'+(configured?"已設定自己的 API":"尚未設定 API")+'</strong></div></div><form class="line-story-form" id="playerApiForm"><section class="line-story-section"><div class="line-story-section-title">01 · 模型服務</div><label class="line-story-label" for="playerApiProvider">API 服務商</label><select class="line-story-select" id="playerApiProvider"><option value="deepseek" '+(config.provider==="deepseek"?"selected":"")+'>DeepSeek</option><option value="openai" '+(config.provider==="openai"?"selected":"")+'>OpenAI</option><option value="custom" '+(config.provider==="custom"?"selected":"")+'>自訂 OpenAI 相容接口</option></select><label class="line-story-label" for="playerApiBaseUrl">API Base URL（自訂服務商使用）</label><input class="line-story-input" id="playerApiBaseUrl" value="'+lineEscape(config.baseUrl)+'" placeholder="https://api.example.com/v1" '+(config.provider!=="custom"?"readonly":"")+'><label class="line-story-label" for="playerApiModel">模型名稱</label><input class="line-story-input" id="playerApiModel" maxlength="120" value="'+lineEscape(config.model)+'" placeholder="'+(config.provider==="deepseek"?"deepseek-v4-pro":"填寫服務商提供的模型 ID")+'" required><label class="line-story-label" for="playerApiVisionModel">圖片理解模型（選填）</label><input class="line-story-input" id="playerApiVisionModel" maxlength="120" value="'+lineEscape(config.visionModel)+'" placeholder="留空則沿用上面的模型"><label class="line-story-label" for="playerApiKey">API Key</label><div style="display:flex;gap:8px;align-items:center"><input class="line-story-input" style="flex:1;min-width:0" id="playerApiKey" type="password" autocomplete="off" value="'+lineEscape(config.apiKey)+'" placeholder="貼上自己的 API Key" required><button type="button" class="line-story-reset" data-ai-api-action="toggle-key">顯示</button></div></section><section class="line-story-section"><div class="line-story-section-title">02 · 自己的語音服務（選填）</div><label class="line-story-label" for="playerTtsProvider">語音服務商</label><select class="line-story-select" id="playerTtsProvider"><option value="gulugulu" '+(config.ttsProvider==="gulugulu"?"selected":"")+'>GuluGulu／FuwaFuwa</option><option value="minimax" '+(config.ttsProvider==="minimax"?"selected":"")+'>MiniMax</option></select><label class="line-story-label" for="playerTtsApiKey">語音 API Key</label><input class="line-story-input" id="playerTtsApiKey" type="password" autocomplete="off" value="'+lineEscape(config.ttsApiKey)+'" placeholder="填入所選語音服務商的 API Key"><label class="line-story-label" for="playerTtsVoiceId">語音音色 ID／Voice ID</label><input class="line-story-input" id="playerTtsVoiceId" value="'+lineEscape(config.ttsVoiceId)+'" placeholder="填入自己帳戶中的 voice ID"><label class="line-story-label" for="playerTtsBaseUrl">MiniMax 服務區域</label><select class="line-story-select" id="playerTtsBaseUrl"><option value="https://api.minimax.io" '+(config.ttsBaseUrl==="https://api.minimax.io"?"selected":"")+'>海外站（api.minimax.io）</option><option value="https://api.minimaxi.com" '+(config.ttsBaseUrl==="https://api.minimaxi.com"?"selected":"")+'>中國站（api.minimaxi.com）</option><option value="https://api-uw.minimax.io" '+(config.ttsBaseUrl==="https://api-uw.minimax.io"?"selected":"")+'>美國西部（api-uw.minimax.io）</option></select><label class="line-story-label" for="playerTtsModel">MiniMax 語音模型</label><input class="line-story-input" id="playerTtsModel" value="'+lineEscape(config.ttsModel)+'" placeholder="speech-2.8-turbo"><label class="line-story-label" for="playerTtsSpeed">語速（MiniMax 0.5–2.0）</label><input class="line-story-input" id="playerTtsSpeed" type="number" min="0.5" max="2" step="0.05" value="'+lineEscape(String(config.ttsSpeed))+'"><p class="line-story-note">GuluGulu 與 MiniMax 可切換使用；語音 Key、音色 ID 與文字聊天 API 相互獨立。</p></section><div class="line-story-actions"><button class="line-story-save" type="submit">儲存 API 設定</button><button class="line-story-reset" type="button" data-ai-api-action="test">檢查連線</button></div><button type="button" class="line-story-reset" style="height:40px" data-ai-api-action="clear">清除本機 API 設定</button><div class="line-story-note">安全說明：API Key 只保存在這台裝置的瀏覽器本機；發送聊天時會透過 1128 的 Worker 暫時轉送到你選擇的服務商，不會寫入 GitHub 或保存為 Worker 設定。請使用可撤銷、可限額的專用 API Key。自訂接口需使用 HTTPS 和 OpenAI 相容的 Chat Completions 格式。圖片聊天需選擇支援視覺輸入的模型。</div></form></div>';
+    const body='<div class="line-story-page"><div class="line-story-intro"><strong>使用自己的 AI API</strong><p>選擇 DeepSeek、OpenAI 或中轉站，使用自己的 API Key。費用由妳選擇的服務商計算</p><div class="line-story-current"><span data-active-model></span></div></div><form class="line-story-form" id="playerApiForm"><section class="line-story-section"><div class="line-story-section-title">01 · 模型服務</div><div data-model-service></div></section><section class="line-story-section"><div class="line-story-section-title">02 · 自己的語音服務（選填）</div><label class="line-story-label" for="playerTtsProvider">語音服務商</label><select class="line-story-select" id="playerTtsProvider"><option value="gulugulu" '+(config.ttsProvider==="gulugulu"?"selected":"")+'>GuluGulu／FuwaFuwa</option><option value="minimax" '+(config.ttsProvider==="minimax"?"selected":"")+'>MiniMax</option></select><label class="line-story-label" for="playerTtsApiKey">語音 API Key</label><input class="line-story-input" id="playerTtsApiKey" type="password" autocomplete="off" value="'+lineEscape(config.ttsApiKey)+'" placeholder="填入所選語音服務商的 API Key"><label class="line-story-label" for="playerTtsVoiceId">語音音色 ID／Voice ID</label><input class="line-story-input" id="playerTtsVoiceId" value="'+lineEscape(config.ttsVoiceId)+'" placeholder="填入自己帳戶中的 voice ID"><label class="line-story-label" for="playerTtsBaseUrl">MiniMax 服務區域</label><select class="line-story-select" id="playerTtsBaseUrl"><option value="https://api.minimax.io" '+(config.ttsBaseUrl==="https://api.minimax.io"?"selected":"")+'>海外站（api.minimax.io）</option><option value="https://api.minimaxi.com" '+(config.ttsBaseUrl==="https://api.minimaxi.com"?"selected":"")+'>中國站（api.minimaxi.com）</option><option value="https://api-uw.minimax.io" '+(config.ttsBaseUrl==="https://api-uw.minimax.io"?"selected":"")+'>美國西部（api-uw.minimax.io）</option></select><label class="line-story-label" for="playerTtsModel">MiniMax 語音模型</label><input class="line-story-input" id="playerTtsModel" value="'+lineEscape(config.ttsModel)+'" placeholder="speech-2.8-turbo"><label class="line-story-label" for="playerTtsSpeed">語速（MiniMax 0.5–2.0）</label><input class="line-story-input" id="playerTtsSpeed" type="number" min="0.5" max="2" step="0.05" value="'+lineEscape(String(config.ttsSpeed))+'"><p class="line-story-note">語音 Key 和音色 ID 與聊天模型分開設定，留空也可以文字聊天</p></section><div class="line-story-actions"><button class="line-story-save" type="submit">儲存 API 設定</button><button class="line-story-reset" type="button" data-ai-api-action="test">檢查連線</button></div><button type="button" class="line-story-reset" style="height:40px" data-ai-api-action="clear">清除本機 API 設定</button><div class="line-story-note">設定保存在這台裝置的瀏覽器。1128 會透過專用伺服器將請求轉送到妳選擇的服務商，建議使用可限額、可撤銷的專用 Key。檢查連線會送出簡短測試訊息，可能產生費用</div></form></div>';
     appWindow.innerHTML=appShell("AI 模型設定",body,'<button class="nav-action" data-ai-api-action="back">設定</button>');
     if(config.provider==="deepseek"&&configured){
-      appWindow.querySelector(".line-story-intro")?.insertAdjacentHTML("beforeend",lineCacheSummary());
+      appWindow.querySelector(".line-story-intro")?.insertAdjacentHTML("beforeend",'<div data-ds-cache>'+lineCacheSummary()+'</div>');
     }
-    $("#playerApiProvider")?.addEventListener("change",()=>{
-      const provider=$("#playerApiProvider").value;
-      const base=$("#playerApiBaseUrl"),model=$("#playerApiModel");
-      if(provider==="deepseek"){base.value="https://api.deepseek.com";base.readOnly=true;if(!model.value)model.value="deepseek-v4-pro"}
-      else if(provider==="openai"){base.value="https://api.openai.com/v1";base.readOnly=true}
-      else{base.value="";base.readOnly=false}
-    });
+    const form=$("#playerApiForm");
+    form.prepareService=window.RelaySettings.mount(form,config,normalizePlayerApiSettings,(apiConfig,signal)=>
+      fetch(LINE_API_URL.replace(/\/chat$/,"/models"),{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({apiConfig}),signal,redirect:"error"}));
   }
   async function testPlayerApiConnection(){
     const config=playerApiFormConfig();
+    if(!config)return;
     if(!config.apiKey||!config.model){showToast("請先填入 API Key 和模型名稱");return}
-    if(config.provider==="custom"&&!config.baseUrl){showToast("請填入自訂 API Base URL");return}
     const button=appWindow.querySelector('[data-ai-api-action="test"]');
     if(button){button.disabled=true;button.textContent="檢查中…"}
     try{
-      const response=await fetch(LINE_API_URL.replace(/\/chat$/,"/test-api"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({apiConfig:config})});
+      const {provider,baseUrl,apiKey,model}=config;
+      const response=await fetch(LINE_API_URL.replace(/\/chat$/,"/test-api"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({apiConfig:{provider,baseUrl,apiKey,model}}),redirect:"error"});
       let data={};try{data=await response.json()}catch(_){}
-      if(!response.ok)throw new Error(data.error||"API 連線失敗，請檢查設定");
+      if(!button?.isConnected||$("#playerApiProvider").value!==provider||$("#playerApiKey").value.trim()!==apiKey||
+        $("#playerApiBaseUrl").value!==baseUrl||$("#playerApiModel").value.trim()!==model)return;
+      if(!response.ok||data.ok!==true)throw new Error(data.error||"API 連線失敗，請檢查設定");
       showToast("連線成功！模型："+(data.model||config.model));
     }catch(error){showToast(error.message||"API 連線失敗，請稍後再試")}
     finally{if(button){button.disabled=false;button.textContent="檢查連線"}}
   }
   function savePlayerApiSettings(){
     const config=playerApiFormConfig();
+    if(!config)return;
     if(!config.apiKey||!config.model){showToast("請填入 API Key 和模型名稱");return}
-    if(config.provider==="custom"){
-      try{const url=new URL(config.baseUrl);if(url.protocol!=="https:"||url.username||url.password)throw new Error()}
-      catch(_){showToast("自訂 API 地址必須是有效的 HTTPS URL");return}
-    }
     const previous=loadPlayerApiSettings();
     if(!savePlayerApiSettingsRecord(config))return;
-    if(["provider","apiKey","model","visionModel"].some(key=>config[key]!==previous[key])){
+    if(["provider","baseUrl","apiKey","model","visionModel"].some(key=>config[key]!==previous[key])){
       clearLineUsage();
     }
     renderAISettings();
