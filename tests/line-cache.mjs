@@ -26,14 +26,14 @@ const user = content => ({role:'user',content});
 const msgs = (n=100, text='今天去哪') => [...history(fixture.slice(0,n),600,90000,text),user(text)];
 const system = req => req.messages.filter(m=>m.role==='system').map(m=>m.content).join('');
 const turns = req => req.messages.filter(m=>m.role!=='system');
-let runs, log, failure, usage;
+let runs, log, failure, usage, received, repair=false;
 const saved = {fetch:globalThis.fetch, info:console.info};
 console.info = (title, data) => { if (title.includes('completion received')) log=data };
 globalThis.fetch = async (url,init) => {
   const req = JSON.parse(init.body);
   runs.push(req);
   if (failure && runs.length===1) return Response.json({error:{message:failure}}, {status:400});
-  const content = req.response_format ? '{"messages":[{"speaker":"masa","text":"走啊"}]}' : '好啊，走';
+  const content = repair && runs.length===1 ? '（低頭笑了）' : req.response_format ? '{"messages":[{"speaker":"masa","text":"走啊"}]}' : '好啊，走';
   return Response.json({choices:[{message:{content},finish_reason:'stop'}],usage});
 };
 async function send(body={},error='') {
@@ -41,8 +41,9 @@ async function send(body={},error='') {
   const res=await worker.fetch(new Request('https://example.test/chat',{method:'POST',
     headers:{Origin:'https://zzymumu.github.io','Content-Type':'application/json'},
     body:JSON.stringify({...base,messages:msgs(),...body})}),{});
-  assert.equal(res.status,200,await res.text());
-  assert.equal(runs.length,error?2:1);
+  received=await res.json();
+  assert.equal(res.status,200,received.error);
+  assert.equal(runs.length,error||repair?2:1);
   return runs.at(-1);
 }
 
@@ -57,9 +58,15 @@ try {
   assert.equal(first.thinking.type,lead==='chen'?'enabled':'disabled');
   if (lead==='chen') assert.equal(first.reasoning_effort,'high');
   assert.equal(log.cacheMissRatePercent,null);
+  assert.equal(received.cacheUsage,undefined);
+  usage={prompt_tokens:1000,prompt_cache_hit_tokens:500,prompt_cache_miss_tokens:250};
+  await send();
+  assert.equal(received.cacheUsage,undefined);
+  assert.equal(log.cacheMissRatePercent,null);
   usage={prompt_tokens:1000,prompt_cache_hit_tokens:875,prompt_cache_miss_tokens:125};
   const changed=await send({messages:msgs(102),historyRecallContext:'今晚改去夜市',
     currentTime:{date:'2026-12-14',time:'12:17'},memories:[{category:'shared',text:'不喝牛奶'}]});
+  assert.deepEqual(received.cacheUsage,{hit:875,miss:125});
   assert.equal(log.cacheMissRatePercent,12.5);
   assert.equal(log.cacheHitRatePercent,87.5);
   assert.deepEqual(first.messages.slice(0,65),changed.messages.slice(0,65));
@@ -68,6 +75,23 @@ try {
   assert.match(system(changed),/今晚改去夜市/);
   assert.match(system(changed),/不喝牛奶/);
   assert.doesNotMatch(system(changed),/昨天約好去看海|咖啡無糖/);
+  // Same story, changing public context, clock, retrieved memories and voice.
+  // Neither the character instructions nor the old exchanges should change.
+  const activity=await send({messages:msgs(104,'還記得附中吉他社嗎'),groupContext:'瑪莎：等一下見',
+    voomContext:'別的留言',currentTime:{date:'2026-12-14',time:'13:33'},
+    proactiveVoiceEligible:true,historyRecallContext:'週末要去海邊'});
+  assert.deepEqual(first.messages.slice(0,97),activity.messages.slice(0,97));
+  assert.match(system(activity),/等一下見/);
+  assert.match(system(activity),/別的留言/);
+  assert.match(system(activity),/週末要去海邊/);
+  assert.doesNotMatch(system(activity),/我們在二樓|大家去公園|昨天約好去看海/);
+  assert.equal(activity.thinking.type,'disabled');
+  assert.equal(activity.messages.at(-1).content,'還記得附中吉他社嗎');
+  repair=true;
+  const retry=await send();
+  assert.deepEqual(retry.messages.slice(0,-2),runs[0].messages);
+  assert.deepEqual(received.cacheUsage,{hit:1750,miss:250});
+  repair=false;
   const other=await send({storySettings:{...base.storySettings,currentStoryYear:2008},
     characterId:'stone',groupContext:'新群聊',voomContext:'另一篇',historyRecallContext:''});
   assert.match(system(other),/目前故事年份 2008/);
@@ -103,6 +127,76 @@ try {
   const photo=fixture.slice(0,610);
   photo[0]=user([{type:'image_url',image_url:{url:'data:image/png;base64,AAAA'}}]);
   assert.deepEqual(history(photo,600,90000,'哈囉'),history(photo,600,90000));
+  // Dense chat must include the entire original 90k window verbatim. The
+  // optional leading pairs stay real, in order, and never exceed 4500 chars.
+  const denseChat=fixture.map((m,i)=>({...m,content:String(i)+'x'.repeat(i%2?665:112)}));
+  let normalMoves=0,cacheMoves=0,prevNormal,prevCached;
+  for(let n=680;n<=728;n+=2){
+    const raw=denseChat.slice(0,n);
+    const normal=history(raw,600,90000,'這一輪');
+    const cached=history(raw,600,90000,'這一輪',true);
+    assert.deepEqual(cached.slice(-normal.length),normal);
+    assert.deepEqual(JSON.parse(JSON.stringify(cached)),raw.slice(-cached.length));
+    assert.equal(cached[0].role,'user');
+    const length=list=>list.reduce((sum,m)=>sum+m.content.length,0);
+    assert.ok(length(cached)-length(normal)<=4500);
+    assert.ok(length(cached)+3<=94500);
+    if(n>680){
+      normalMoves+=Number(normal[0].content!==prevNormal);
+      cacheMoves+=Number(cached[0].content!==prevCached);
+    }
+    prevNormal=normal[0].content;prevCached=cached[0].content;
+    if(n===680||n===728){
+      const messages=[...cached,user('這一輪')];
+      const upstream=await send({messages});
+      assert.deepEqual(turns(upstream),JSON.parse(JSON.stringify(messages)));
+    }
+  }
+  assert.ok(cacheMoves<normalMoves/3);
+  assert.deepEqual(history(fixture,600,90000,'你好',true),history(fixture,600,90000,'你好'));
+  const exact=[...Array.from({length:12},(_,i)=>({role:i%2?'assistant':'user',content:'字'.repeat(7800)})),user('好'.repeat(900))];
+  await send({messages:exact});
+  for(const changes of [{messages:[...exact.slice(0,-1),user('好'.repeat(901))]},
+     {channelMode:'instagram',messages:exact},{apiConfig:{...base.apiConfig,provider:'openai'},messages:exact}]){
+    runs=[];
+    const denied=await worker.fetch(new Request('https://example.test/chat',{method:'POST',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({...base,...changes})}),{});
+    assert.equal(denied.status,400);assert.equal(runs.length,0);
+  }
+  const imageChat=fixture.slice(0,620);
+  imageChat[66]=user([{type:'text',text:'舊照片'},{type:'image_url',image_url:{url:'data:image/png;base64,AAAA',detail:'low'}}]);
+  function withImage(n){
+    return [...history(imageChat.slice(0,n),600,90000,'圖片還在',true),user('圖片還在')];
+  }
+  // If the 601st input is an image, it must stay outside the normal window.
+  const edge=fixture.slice(0,610);
+  edge[10]=imageChat[66];
+  assert.deepEqual(JSON.parse(JSON.stringify(history(edge,600,90000,'哈囉',true))),fixture.slice(12,610));
+  const visionConfig={...base.apiConfig,visionModel:'deepseek-flash'};
+  const previousPhoto=await send({messages:withImage(602),apiConfig:visionConfig});
+  const nextPhoto=await send({messages:withImage(604),apiConfig:visionConfig,voomContext:'有留言'});
+  assert.equal(nextPhoto.model,visionConfig.visionModel);
+  assert.deepEqual(previousPhoto.messages.slice(0,577),nextPhoto.messages.slice(0,577));
+  assert.deepEqual(turns(nextPhoto),JSON.parse(JSON.stringify(withImage(604))));
+  assert.equal(turns(nextPhoto).filter(m=>Array.isArray(m.content)).length,1);
+
+  // Count tokens, not a mean of per-request percentages. Unknowns never
+  // become misses. Store no chats, player identifiers, model secrets or replies.
+  const storage=new Map();
+  const meter=runInNewContext(html.slice(html.indexOf('  const lineCacheKey='),
+    html.indexOf('  function renderAISettings('))+';({recordLineUsage,lineCacheSummary,recentLineUsage})',{
+    PLAYER_API_STORAGE_KEY:'1128-test',sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
+  });
+  for(const invalid of [undefined,null,{hit:-1,miss:2},{hit:0,miss:0},{miss:30}])meter.recordLineUsage(invalid);
+  assert.equal(meter.recentLineUsage().length,0);
+  meter.recordLineUsage({hit:0,miss:100});
+  meter.recordLineUsage({hit:810,miss:90,text:'聊天內容',apiKey:'never-save'});
+  assert.match(meter.lineCacheSummary(),/19\.0%/);
+  assert.doesNotMatch([...storage.values()].join(''),/never-save|聊天內容/);
+  for(let i=0;i<20;i++)meter.recordLineUsage({hit:70,miss:30});
+  assert.equal(meter.recentLineUsage().length,20);
+  assert.match(meter.lineCacheSummary(),/30\.0%/);
+
   const author=lead==='chen'?'ashin':lead;
   const note={apiConfig:base.apiConfig,roleFriendChat:true,gameMode:'shared-notes',
     members:[{id:author,name:lead==='chen'?'陳信宏':'溫尚翊'}],

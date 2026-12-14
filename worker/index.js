@@ -8,6 +8,7 @@ const MODEL = "deepseek-v4-pro";
 const MAX_IMAGES_PER_CONTEXT = 50;
 const MAX_CHAT_HISTORY_MESSAGES = 600;
 const MAX_CHAT_HISTORY_CHARS = 90_000;
+const LINE_DM_OVERFLOW_CHARS = 4_500;
 
 function cleanText(value, max = 4000) {
   return String(value ?? "")
@@ -935,15 +936,16 @@ function orderSelectedMemories(items) {
 function isDeepSeekLineTurn(config, body) {
   return config.provider === "deepseek" && (!body.channelMode || body.channelMode === "line")
     && !body.voiceReplyMode && !body.gameShopPay && !body.requestSongRecommendation && !body.friendRequest
-    && Array.isArray(body.messages) && body.messages.every(m => typeof m?.content === "string");
+    && Array.isArray(body.messages) && typeof body.messages.at(-1)?.content === "string"
+    && body.messages.every(m => typeof m?.content === "string" || (body.characterId !== "group" && Array.isArray(m?.content)));
 }
 
-// Keep the last exchanges together, including the newest user message verbatim.
-// Only move the boundary in blocks of 32 messages, so a stable turn can reuse
-// the whole input. Both instruction sections stay system messages.
+// A previous picture is still part of the conversation. Leave its content,
+// model and validation intact. Keep a full exchange next to the new user turn,
+// and avoid moving the system boundary on every send.
 function linePromptMessages(complete, prefix, messages, useCache) {
-  const blockSize = 32;
-  const keepRecent = 8;
+  const keepRecent = 2;
+  const blockSize = messages.length - 1 - keepRecent < 32 ? 16 : 32;
   const boundary = Math.floor((messages.length - 1 - keepRecent) / blockSize) * blockSize;
   if (!useCache || boundary < blockSize || messages[boundary - 1]?.role !== "assistant"
     || messages[boundary]?.role !== "user" || !complete.startsWith(prefix) || complete.length === prefix.length) {
@@ -970,7 +972,9 @@ function promptCacheStats(usage) {
   const count = value => typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
   const hit = count(usage.prompt_cache_hit_tokens ?? usage.prompt_tokens_details?.cached_tokens);
   const miss = count(usage.prompt_cache_miss_tokens);
-  const valid = Number.isSafeInteger(hit) && hit >= 0 && Number.isSafeInteger(miss) && miss >= 0;
+  const reported = count(usage.prompt_tokens);
+  const valid = Number.isSafeInteger(hit) && hit >= 0 && Number.isSafeInteger(miss) && miss >= 0
+    && Number.isSafeInteger(hit + miss) && (reported == null || reported === hit + miss);
   const total = valid ? hit + miss : 0;
   return {
     promptCacheHitTokens: valid ? hit : null,
@@ -978,6 +982,19 @@ function promptCacheStats(usage) {
     cacheHitRatePercent: total ? Math.round(hit / total * 1000) / 10 : null,
     cacheMissRatePercent: total ? Math.round(miss / total * 1000) / 10 : null
   };
+}
+
+// Only send counts for fully reported turns. A format repair is part of the
+// same turn and its input must also count toward the observed miss rate.
+function lineCacheUsage(reports) {
+  let hit = 0, miss = 0;
+  for (const usage of reports) {
+    const stats = promptCacheStats(usage || {});
+    if (stats.cacheMissRatePercent === null) return {};
+    hit += stats.promptCacheHitTokens;
+    miss += stats.promptCacheMissTokens;
+  }
+  return {cacheUsage: {hit, miss}};
 }
 
 function singleSystemLayout(messages) {
@@ -2342,8 +2359,8 @@ function buildCharacterAgePrompt(settings) {
   ].join("\n");
 }
 
-function buildEraBackgroundPrompt(settings, characterId, query, stableOrder = false) {
-  if (!settings || !["modern", "campus"].includes(settings.storyWorld)) return "";
+function buildEraSections(settings, characterId, query, stableOrder, split) {
+  if (!settings || !["modern", "campus"].includes(settings.storyWorld)) return {};
   const year = settings.currentStoryYear;
   const period = year <= 2000 ? "1992-2000" : year <= 2010 ? "2001-2010" : year <= 2020 ? "2011-2020" : year <= 2025 ? "2021-2025" : "2026";
   const eligible = datedStoryMemories.filter(([since, owner]) => since <= year && (owner === "band" || characterId === "group" || owner === characterId));
@@ -2402,19 +2419,33 @@ function buildEraBackgroundPrompt(settings, characterId, query, stableOrder = fa
     "- 玩家在「世界觀與共同背景」欄位額外填寫的內容，是這條故事線的補充設定；若與自動背景衝突，優先遵守玩家明確指定的平行世界改動，但仍尊重其餘年代規則。",
     "- 只使用有根據的公開經歷；不要捏造真實人物未公開的私生活、感情或內心秘密。玩家自訂的虛構關係只屬於本遊戲平行世界。"
   ];
-  return [
+  const background = [
     "",
     "【故事起點 " + settings.storyPeriod + " 年｜目前 " + year + " 年】",
     ...common,
     ...(eras[period] || eras["2026"]),
-    campusLife,
+  ];
+  const guidance = [
     "【依年份與角色歸屬篩選的個人記憶與公開團史】",
     "以下是依所選年份、角色歸屬與本輪話題檢索出的相關作者資料，不是完整年表。未列出的事件不代表不存在，但本輪未提供的細節不可自行補造。每則只在該事件已發生後，才是參與者的回憶；未定月份的事件，在同一年內須有劇情確認已發生才回顧。回憶別年不會推進現在的劇情。",
     "每位發言者只把自己的經歷說成第一人稱。團史以當時的實際陣容為準。群聊每換一位發言者就切換視角。團員的學校、社團、組團與加入時間不可互相混淆；玩家與任何團員是否相識，仍只依玩家設定或已演出的劇情。",
     "年份只決定角色走過哪些事。玩家的相識時間、是否到場、當時和誰在一起，只依玩家設定或已演出的劇情。即使是戀人，也可以今天才第一次聽他說起某段往事。團員彼此的認識時間與陣容也必須按各自年份判斷，不能把五個人當成同時進入附中或同時加入樂團。",
-    ...memories.map(([, , memory]) => memory),
-    ...rules
-  ].join("\n");
+  ];
+  if (!split) {
+    return {inline: [...background, campusLife, ...guidance, ...memories.map(row => row[2]), ...rules].join("\n")};
+  }
+  // Selection already prioritizes this year's events before search results.
+  // Keep every selected row exactly once. Campus topics and older matches
+  // can change on each turn, so they must not precede the conversation.
+  const current = memories.filter(row => row[0] === year);
+  const earlier = memories.filter(row => row[0] !== year);
+  const fixed = [...background, ...guidance, ...current.map(row => row[2]), ...rules].join("\n");
+  const recall = [
+    campusLife,
+    earlier.length ? "【本輪話題相關的過往團史與個人經歷】" : "",
+    ...earlier.map(row => row[2])
+  ].filter(Boolean).join("\n");
+  return {fixed, recall};
 }
 
 function buildEraEconomyPrompt(settings, characterId) {
@@ -5965,8 +5996,11 @@ export default {
       : groupMode ? buildGroupCharacterPersonaPrompt() + GROUP_CHAT_PROMPT : characterId === "monster" ? buildMonsterCharacterPrompt(promptQuery) : characterId === "masa" ? MASA_CHARACTER_PROMPT : (INDIVIDUAL_MEMBER_PROMPTS[characterId] || INDIVIDUAL_MEMBER_PROMPTS.ashin);
     const storySettings = sanitizeStorySettings(body.storySettings);
     const cacheLine = isDeepSeekLineTurn(apiConfig, body);
-    const eraBackgroundPrompt = hasUploadedSimulator || ashinPrivateChat ? ""
-      : buildEraBackgroundPrompt(storySettings, characterId, promptQuery, cacheLine);
+    const directCache = cacheLine && !groupMode;
+    // Mixed histories keep their existing memory ranking and numbering.
+    const stableMemories = cacheLine && body.messages.every(m => typeof m.content === "string");
+    const era = hasUploadedSimulator || ashinPrivateChat ? {}
+      : buildEraSections(storySettings, characterId, promptQuery, stableMemories, directCache);
     const storyMode = !groupMode && !friendRequestMode && (!body.channelMode || body.channelMode === "date") && !body.gameShopPay && !body.requestSongRecommendation && storySettings.outputMode === "story" && !voiceReplyRequested && !ashinPrivateChat;
     const lineTransferPrompt = characterId === "monster" && !voiceReplyRequested ? [
       "【LINE 模擬轉帳功能】",
@@ -5992,7 +6026,7 @@ export default {
       "玩家本輪指定的轉帳金額是 NT$ " + requestedLineTransferAmount + "。如果你本輪決定完成轉帳，卡片標記必須使用這個完整金額，不得改成 1 元或其他玩笑數字。",
       "只把玩家明確指定的金額當成轉帳金額；其他玩笑、比喻或無關數字都不能覆蓋它。"
     ].join("\n") : "";
-    const memories = uploadedDocuments.length || characterId === "masa" ? [] : sanitizeMemories(body.memories, promptQuery, cacheLine);
+    const memories = uploadedDocuments.length || characterId === "masa" ? [] : sanitizeMemories(body.memories, promptQuery, stableMemories);
     const songRecommendationPrompt = characterId === "monster" && body.requestSongRecommendation === true
       ? [
           "【本輪歌曲推薦任務】",
@@ -6020,7 +6054,7 @@ export default {
     const currentDatePrompt = hasUploadedSimulator || characterId === "masa" ? "" : makeCurrentDatePrompt(cacheStableCurrentTime(body.currentTime));
     const voomPrompt = buildVoomContextPrompt(body.voomContext);
     const dynamicSystemPrompt = [
-      cacheLine ? eraBackgroundPrompt : currentDatePrompt,
+      cacheLine ? era.inline : currentDatePrompt,
       hasUploadedSimulator || (!groupMode && characterId !== "monster") ? "" : buildMemoryPrompt(memories),
       hasUploadedSimulator
         ? (!gamePaymentTurn && characterId === "monster" && !groupMode ? lineTransferPendingPrompt : "")
@@ -6031,11 +6065,11 @@ export default {
       hasUploadedSimulator || !groupMode ? songRecommendationPrompt : "",
       !hasUploadedSimulator && groupMode ? groupFriendRequestPrompt : "",
       cacheLine ? "" : groupSharedContextPrompt,
-      cacheLine ? "" : eraBackgroundPrompt,
+      cacheLine ? "" : era.inline,
       hasUploadedSimulator || characterId !== "monster" ? "" : makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested),
       hasUploadedSimulator || characterId !== "monster" ? "" : voiceCallPrompt,
       cacheLine ? currentDatePrompt : voomPrompt,
-      buildInteractionSurfacePrompt(body.channelMode, groupMode),
+      directCache ? "" : buildInteractionSurfacePrompt(body.channelMode, groupMode),
       buildRealTimeTonePrompt(cacheStableCurrentTime(body.currentTime), body.channelMode, groupMode),
       buildHistoryRecallPrompt(body.historyRecallContext),
       commerceContextPrompt
@@ -6132,7 +6166,7 @@ export default {
       ? '多人場景每輪通常 2 至 5 個自然短段，敘事與台詞依現場節奏交錯；目標約 280 至 420 字，快速互動可更短，情境需要最多 520 字，不要湊字或堆砌形容詞。至少一段敘事，並包含一個具體身體動作及一個不同的可見神態；每輪至少讓兩位同行角色透過動作、神態或台詞參與，但不必人人開口。旁白以角色姓名稱呼角色，玩家用「妳」。輸出 JSON 物件，paragraphs 陣列依閱讀順序，每段有 kind（narration 或 dialogue）與 text；每個 dialogue 段另含 speaker（同行角色 ID）和 speakerName（該角色在生效設定中的姓名），不得替未同行角色發言。台詞不加引號。物件另含 actionText 和 expressionText，分別逐字摘錄旁白中描寫角色具體動作、可見神態的兩個不同短語，兩者都必須能在 narration 原文找到。另含 relationshipUpdates 物件：sceneSummary 為本輪實際發生的簡短摘要；characters 陣列中每位同行角色各有一筆 characterId、bond、feeling、jealousy、notableMemory、unresolved、nextTime；dynamics 陣列記錄本輪實際可見的角色間互動，欄位為 between（兩個同行角色 ID）、summary、event。只記錄本輪文本能支持的事實與情緒，欄位沒有變化時留空字串，不得推測未說出口的秘密或永久改寫關係。'
       : '每輪通常以 2 至 4 個自然短段呈現（敘事與台詞分段，先後依現場節奏；安靜時可以只有敘事段）。目標約 220 至 320 字，快速接話可更短，情境需要最多 380 字；不要湊字、重複前文或堆砌形容詞。至少一段敘事，且敘事必須同時包含一個符合人設的具體身體動作，以及一個與之相連但不同的可見神態，不能只寫心理或情緒判斷。旁白以角色姓名稱呼角色，不用角色第一人稱「我」敘事；玩家用「妳」。輸出 JSON 物件，paragraphs 陣列依閱讀順序，每段有 kind（narration 或 dialogue）與 text，台詞不加引號。物件另含 actionText 和 expressionText，分別逐字摘錄旁白中描寫角色具體動作、可見神態的兩個不同短語；兩者都必須能在 narration 原文找到，不可相同，也不可使用抽象心理詞。另含 relationshipUpdates 物件：sceneSummary 為本輪實際發生的簡短摘要；characters 陣列中該角色一筆 characterId、bond、feeling、jealousy、notableMemory、unresolved、nextTime。只記錄本輪文本能支持的事實與情緒，欄位沒有變化時留空字串，不得推測未說出口的秘密或永久改寫關係。';
     const staticSystemPrompt = systemPrompt + storyWritingPrompt
-      + (commerceContextPrompt ? "\n" + COMMERCE_PERSONA_PRIORITY_PROMPT : "")
+      + (!directCache && commerceContextPrompt ? "\n" + COMMERCE_PERSONA_PRIORITY_PROMPT : "")
       + uploadedDocumentsPrompt;
     const voomPostDynamicPrompt = body.channelMode === "voom" && body.voomOriginalPost === true
       ? "本輪以當前角色本人身份主動發布一則公開 VOOM 動態。使用角色自己的口吻，採用故事年份、人設與當地時間，話題來自自己的生活。直接輸出貼文，不寫留言、回覆、私訊、轉帳或其他指令標記。"
@@ -6153,23 +6187,33 @@ export default {
       "- 保留阿信自然、溫柔、帶台灣口語的說話方式；氣泡長短依對話節奏變化，不要每次固定數量，也不要因此改變你們的關係進度。",
       "- 只傳你自己會說的訊息，不替玩家發言，不要加旁白或訊息編號。"
     ].join("\n") : "";
+    const stickerRule = datePrompt ? "" : "聊天紀錄裡的貼圖說明只供你記得傳過哪些貼圖。回覆時不要照抄、模仿或編造這些說明，貼圖會由 LINE 另外顯示。";
+    const identityGuard = buildCharacterIdentityGuard(
+      friendRequestMode ? friendRequestTargetId : body.channelMode === "date" && dateParticipantIds.length > 1 ? "group" : characterId,
+      (groupMode && !friendRequestMode) || (body.channelMode === "date" && dateParticipantIds.length > 1),
+      body.channelMode === "date" ? dateParticipantIds : []
+    );
     const linePrefix = staticSystemPrompt + [
       buildCharacterAgePrompt(body.storySettings),
-      cacheLine ? groupSharedContextPrompt : "",
-      cacheLine ? voomPrompt : ""
+      era.fixed,
+      directCache ? buildInteractionSurfacePrompt(body.channelMode, groupMode) : "",
+      directCache ? ashinPrivateBubblePrompt : "",
+      directCache ? stickerRule : "",
+      directCache ? identityGuard : "",
+      cacheLine && groupMode ? voomPrompt : ""
     ].filter(Boolean).join("\n\n");
     const finalSystemPrompt = linePrefix + "\n\n" + [
       voomPostDynamicPrompt,
       dateSceneDynamicPrompt,
+      directCache ? groupSharedContextPrompt : "",
+      directCache ? voomPrompt : "",
       dynamicSystemPrompt,
-      ashinPrivateBubblePrompt,
-      datePrompt ? "" : "聊天紀錄裡的貼圖說明只供你記得傳過哪些貼圖。回覆時不要照抄、模仿或編造這些說明，貼圖會由 LINE 另外顯示。",
+      directCache ? "" : ashinPrivateBubblePrompt,
+      directCache ? "" : stickerRule,
+      directCache && commerceContextPrompt ? COMMERCE_PERSONA_PRIORITY_PROMPT : "",
+      era.recall,
       uploadedSimulatorPriorityPrompt,
-      buildCharacterIdentityGuard(
-        friendRequestMode ? friendRequestTargetId : body.channelMode === "date" && dateParticipantIds.length > 1 ? "group" : characterId,
-        (groupMode && !friendRequestMode) || (body.channelMode === "date" && dateParticipantIds.length > 1),
-        body.channelMode === "date" ? dateParticipantIds : []
-      )
+      directCache ? "" : identityGuard
     ].filter(Boolean).join("\n\n");
 
     const rawMessages = Array.isArray(body.messages)
@@ -6179,6 +6223,7 @@ export default {
       return reply({ error: "沒有收到可用的聊天訊息，請重新傳送。" }, 400, origin);
     }
 
+    const historyCharLimit = MAX_CHAT_HISTORY_CHARS + (directCache ? LINE_DM_OVERFLOW_CHARS : 0);
     const messages = [];
     let imageCount = 0;
     let totalChars = 0;
@@ -6232,7 +6277,7 @@ export default {
         return reply({ error: "訊息內容格式不正確，請重新傳送。" }, 400, origin);
       }
 
-      if (totalChars > MAX_CHAT_HISTORY_CHARS) {
+      if (totalChars > historyCharLimit) {
         return reply({ error: "這段聊天記錄太長了。" }, 400, origin);
       }
       messages.push({ role: item.role, content });
@@ -6247,6 +6292,8 @@ export default {
     const selectedModel = hasImages ? (apiConfig.visionModel || apiConfig.model) : apiConfig.model;
 
     const generationMessages = datePrompt ? dateManuscriptMessages(messages) : messages;
+    const promptMessages = linePromptMessages(finalSystemPrompt, linePrefix, generationMessages, directCache);
+    const inputReports = [];
     const providerRequestStartedAt = Date.now();
     try {
       const deepSeekController = new AbortController();
@@ -6255,7 +6302,7 @@ export default {
       let upstream, result;
       try {
         upstream = await requestPlayerCompletion(apiConfig, selectedModel,
-          linePromptMessages(finalSystemPrompt, linePrefix, generationMessages, cacheLine), { maxTokens: datePrompt ? (dateParticipantIds.length > 1 ? 2500 : 1800) : gamePaymentTurn ? 220 : friendRequestMode ? 180 : groupMode ? 420 : voiceReplyMode ? 140 : characterId === "monster" ? 360 : 220, temperature: 0.9, signal: deepSeekController.signal, jsonMode: Boolean(datePrompt) });
+          promptMessages, { maxTokens: datePrompt ? (dateParticipantIds.length > 1 ? 2500 : 1800) : gamePaymentTurn ? 220 : friendRequestMode ? 180 : groupMode ? 420 : voiceReplyMode ? 140 : characterId === "monster" ? 360 : 220, temperature: 0.9, signal: deepSeekController.signal, jsonMode: Boolean(datePrompt) });
         if (!upstream.ok) {
           const retryableDateFailure = Boolean(datePrompt && [408, 425, 500, 502, 503, 504].includes(upstream.status));
           return reply({
@@ -6266,6 +6313,7 @@ export default {
         }
         result = await upstream.json();
         const usage = result && result.usage ? result.usage : {};
+        if (directCache) inputReports.push(usage);
         const usageDetails = usage.completion_tokens_details || {};
         console.info("1128 AI completion received", {
           provider: apiConfig.provider,
@@ -6372,13 +6420,13 @@ export default {
       if (!voiceReplyMode && !storyMode && finalText.split(/\r?\n/).some(isStageDirectionLine)) {
         try {
           const repair = await requestPlayerCompletion(apiConfig, selectedModel, [
-            { role: "system", content: systemPrompt },
-            ...messages,
+            ...(directCache ? promptMessages : [{ role: "system", content: systemPrompt }, ...messages]),
             { role: "assistant", content: finalText },
             { role: "user", content: characterId === "masa" ? "重寫上一則回覆。刪除所有第三人稱旁白、動作、表情、心理活動和括號動作，只留下你會直接傳給好朋友的 LINE 訊息。不要解釋，不要描述自己，直接輸出訊息。" : "重寫上一則回覆。刪除所有第三人稱旁白、動作、表情、心理活動和括號動作，只留下你會直接傳給玩家的 LINE 訊息。不要解釋，不要描述自己，直接輸出訊息。" }
           ], { maxTokens: 220, temperature: 0.65 });
           if (repair.ok) {
             const repairedResult = await repair.json();
+            if (directCache) inputReports.push(repairedResult.usage);
             const repairedText = repairedResult?.choices?.[0]?.message?.content;
             if (typeof repairedText === "string" && repairedText.trim()) {
               finalText = stripLineStickerEcho(repairedText).trim() || finalText;
@@ -6426,6 +6474,7 @@ export default {
 
       return reply({
         reply: traditionalReply,
+        ...(directCache ? lineCacheUsage(inputReports) : {}),
         storyMode,
         model: selectedModel,
         voiceMessages,

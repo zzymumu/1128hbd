@@ -3327,11 +3327,46 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
       ttsSpeed:$("#playerTtsSpeed")?.value||"0.9"
     });
   }
+  const lineCacheKey=PLAYER_API_STORAGE_KEY+":dm-usage-v1";
+  function validLineUsage(entry){
+    return Number.isSafeInteger(entry?.hit)&&entry.hit>=0&&Number.isSafeInteger(entry.miss)&&entry.miss>=0
+      &&Number.isSafeInteger(entry.hit+entry.miss)&&entry.hit+entry.miss>0;
+  }
+  function recentLineUsage(){
+    try{
+      const rows=JSON.parse(sessionStorage.getItem(lineCacheKey)||"[]");
+      return Array.isArray(rows)?rows.slice(-20).filter(validLineUsage):[];
+    }catch{return []}
+  }
+  function recordLineUsage(entry){
+    if(!validLineUsage(entry))return;
+    const rows=recentLineUsage().slice(-19);
+    rows.push({hit:entry.hit,miss:entry.miss});
+    try{sessionStorage.setItem(lineCacheKey,JSON.stringify(rows))}catch{}
+  }
+  function lineCacheSummary(){
+    const rows=recentLineUsage();
+    if(!rows.length)return '<p>DeepSeek 私聊快取尚無資料，收到有用量回報的 LINE 文字私聊後顯示</p>';
+    const hit=rows.reduce((n,item)=>n+item.hit,0),miss=rows.reduce((n,item)=>n+item.miss,0);
+    const fmt=n=>n.toLocaleString("zh-TW");
+    const last=rows.at(-1);
+    const percent=100*miss/(hit+miss);
+    const rate=percent<30&&percent>=29.95?"&lt;30":percent.toFixed(1);
+    return '<div class="line-story-note" style="margin:12px 0 0;padding:10px 0 0;border-top:1px solid #d8e0e8;color:#505e6d;font-size:12px;line-height:1.65;font-variant-numeric:tabular-nums">'+
+      '<strong>DeepSeek 私聊快取</strong><br>'+
+      '<strong style="color:'+(percent<30?'#14724b':'#a34d12')+'">未命中 '+rate+'%</strong>　目標低於 30%<br>'+
+      '已命中 '+fmt(hit)+'　未命中 '+fmt(miss)+' tokens<br>'+
+      '上次未命中 '+fmt(last.miss)+' / '+fmt(last.hit+last.miss)+' tokens<br>'+
+      '本分頁最近 '+rows.length+' 次有回報的 LINE 文字私聊，依輸入量計算</div>';
+  }
   function renderAISettings(){
     const config=loadPlayerApiSettings();
     const configured=!!(config.apiKey&&config.model);
     const body='<div class="line-story-page"><div class="line-story-intro"><strong>使用自己的 AI API</strong><p>每位玩家可以設定自己的模型與 API Key。聊天費用由玩家自己的服務商帳戶計算，不會使用網站管理者的模型 Key。</p><div class="line-story-current">目前狀態：<strong>'+(configured?"已設定自己的 API":"尚未設定 API")+'</strong></div></div><form class="line-story-form" id="playerApiForm"><section class="line-story-section"><div class="line-story-section-title">01 · 模型服務</div><label class="line-story-label" for="playerApiProvider">API 服務商</label><select class="line-story-select" id="playerApiProvider"><option value="deepseek" '+(config.provider==="deepseek"?"selected":"")+'>DeepSeek</option><option value="openai" '+(config.provider==="openai"?"selected":"")+'>OpenAI</option><option value="custom" '+(config.provider==="custom"?"selected":"")+'>自訂 OpenAI 相容接口</option></select><label class="line-story-label" for="playerApiBaseUrl">API Base URL（自訂服務商使用）</label><input class="line-story-input" id="playerApiBaseUrl" value="'+lineEscape(config.baseUrl)+'" placeholder="https://api.example.com/v1" '+(config.provider!=="custom"?"readonly":"")+'><label class="line-story-label" for="playerApiModel">模型名稱</label><input class="line-story-input" id="playerApiModel" maxlength="120" value="'+lineEscape(config.model)+'" placeholder="'+(config.provider==="deepseek"?"deepseek-v4-pro":"填寫服務商提供的模型 ID")+'" required><label class="line-story-label" for="playerApiVisionModel">圖片理解模型（選填）</label><input class="line-story-input" id="playerApiVisionModel" maxlength="120" value="'+lineEscape(config.visionModel)+'" placeholder="留空則沿用上面的模型"><label class="line-story-label" for="playerApiKey">API Key</label><div style="display:flex;gap:8px;align-items:center"><input class="line-story-input" style="flex:1;min-width:0" id="playerApiKey" type="password" autocomplete="off" value="'+lineEscape(config.apiKey)+'" placeholder="貼上自己的 API Key" required><button type="button" class="line-story-reset" data-ai-api-action="toggle-key">顯示</button></div></section><section class="line-story-section"><div class="line-story-section-title">02 · 自己的語音服務（選填）</div><label class="line-story-label" for="playerTtsProvider">語音服務商</label><select class="line-story-select" id="playerTtsProvider"><option value="gulugulu" '+(config.ttsProvider==="gulugulu"?"selected":"")+'>GuluGulu／FuwaFuwa</option><option value="minimax" '+(config.ttsProvider==="minimax"?"selected":"")+'>MiniMax</option></select><label class="line-story-label" for="playerTtsApiKey">語音 API Key</label><input class="line-story-input" id="playerTtsApiKey" type="password" autocomplete="off" value="'+lineEscape(config.ttsApiKey)+'" placeholder="填入所選語音服務商的 API Key"><label class="line-story-label" for="playerTtsVoiceId">語音音色 ID／Voice ID</label><input class="line-story-input" id="playerTtsVoiceId" value="'+lineEscape(config.ttsVoiceId)+'" placeholder="填入自己帳戶中的 voice ID"><label class="line-story-label" for="playerTtsBaseUrl">MiniMax 服務區域</label><select class="line-story-select" id="playerTtsBaseUrl"><option value="https://api.minimax.io" '+(config.ttsBaseUrl==="https://api.minimax.io"?"selected":"")+'>海外站（api.minimax.io）</option><option value="https://api.minimaxi.com" '+(config.ttsBaseUrl==="https://api.minimaxi.com"?"selected":"")+'>中國站（api.minimaxi.com）</option><option value="https://api-uw.minimax.io" '+(config.ttsBaseUrl==="https://api-uw.minimax.io"?"selected":"")+'>美國西部（api-uw.minimax.io）</option></select><label class="line-story-label" for="playerTtsModel">MiniMax 語音模型</label><input class="line-story-input" id="playerTtsModel" value="'+lineEscape(config.ttsModel)+'" placeholder="speech-2.8-turbo"><label class="line-story-label" for="playerTtsSpeed">語速（MiniMax 0.5–2.0）</label><input class="line-story-input" id="playerTtsSpeed" type="number" min="0.5" max="2" step="0.05" value="'+lineEscape(String(config.ttsSpeed))+'"><p class="line-story-note">GuluGulu 與 MiniMax 可切換使用；語音 Key、音色 ID 與文字聊天 API 相互獨立。</p></section><div class="line-story-actions"><button class="line-story-save" type="submit">儲存 API 設定</button><button class="line-story-reset" type="button" data-ai-api-action="test">檢查連線</button></div><button type="button" class="line-story-reset" style="height:40px" data-ai-api-action="clear">清除本機 API 設定</button><div class="line-story-note">安全說明：API Key 只保存在這台裝置的瀏覽器本機；發送聊天時會透過 1128 的 Worker 暫時轉送到你選擇的服務商，不會寫入 GitHub 或保存為 Worker 設定。請使用可撤銷、可限額的專用 API Key。自訂接口需使用 HTTPS 和 OpenAI 相容的 Chat Completions 格式。圖片聊天需選擇支援視覺輸入的模型。</div></form></div>';
     appWindow.innerHTML=appShell("AI 模型設定",body,'<button class="nav-action" data-ai-api-action="back">設定</button>');
+    if(config.provider==="deepseek"&&configured){
+      appWindow.querySelector(".line-story-intro")?.insertAdjacentHTML("beforeend",lineCacheSummary());
+    }
     $("#playerApiProvider")?.addEventListener("change",()=>{
       const provider=$("#playerApiProvider").value;
       const base=$("#playerApiBaseUrl"),model=$("#playerApiModel");
@@ -3361,7 +3396,11 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
       try{const url=new URL(config.baseUrl);if(url.protocol!=="https:"||url.username||url.password)throw new Error()}
       catch(_){showToast("自訂 API 地址必須是有效的 HTTPS URL");return}
     }
+    const previous=loadPlayerApiSettings();
     if(!savePlayerApiSettingsRecord(config))return;
+    if(["provider","apiKey","model","visionModel"].some(key=>config[key]!==previous[key])){
+      try{sessionStorage.removeItem(lineCacheKey)}catch{}
+    }
     renderAISettings();
     scheduleLineIncomingCall();
     scheduleLineDailyNote();
@@ -3371,6 +3410,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   function clearPlayerApiSettings(){
     if(!window.confirm("要清除這台裝置儲存的 API Key 和模型設定嗎？聊天記錄與人設不會受到影響。"))return;
     try{localStorage.removeItem(PLAYER_API_STORAGE_KEY)}catch(_){}
+    try{sessionStorage.removeItem(lineCacheKey)}catch{}
     renderAISettings();
     scheduleLineIncomingCall();
     scheduleLineDailyNote();
@@ -5681,7 +5721,7 @@ function lineParseTransferAmount(value){
     })();
     return lineHistoryLoading;
   }
-  function buildLineApiHistory(sourceMessages,maxMessages,maxChars,deepSeekText){
+  function buildLineApiHistory(sourceMessages,maxMessages,maxChars,deepSeekText,keepOverflow=false){
     const grouped=[];
     const historyMessages=Array.isArray(sourceMessages)?sourceMessages:lineState.messages;
     const messageLimit=Number.isFinite(Number(maxMessages))?Math.max(2,Math.min(600,Math.floor(Number(maxMessages)))):600;
@@ -5696,16 +5736,21 @@ function lineParseTransferAmount(value){
     const selected=[];
     let start=Math.max(0,grouped.length-messageLimit);
     let totalChars=0;
-    // Keep the same first turn across a block of sends. Only extend text
-    // history, by at most 15 messages, without raising the character limit.
-    if(typeof deepSeekText==="string"&&messageLimit===600){
-      const merge=grouped.at(-1)?.role==="user";
+    // Align the message limit with up to 15 older text messages. An image
+    // inside the ordinary window stays in place. Never add an older image.
+    const merge=grouped.at(-1)?.role==="user";
+    const cacheTurn=typeof deepSeekText==="string"&&messageLimit===600&&(!merge||typeof grouped.at(-1).content==="string");
+    if(cacheTurn){
       const first=Math.max(0,grouped.length+(merge?0:1)-messageLimit);
       const aligned=first-first%16;
-      if(grouped.slice(aligned).every(item=>typeof item.content==="string"&&item.content.length<=8000)){
+      if(grouped.slice(aligned,first).every(item=>typeof item.content==="string"&&item.content.length<=8000)){
         start=aligned;
-        totalChars=deepSeekText.length+(merge?2:0);
+      }else if(keepOverflow){
+        // The pending user turn occupies a slot too. Respect the original
+        // 600-message cut when an older photo is right on that boundary.
+        start=first;
       }
+      totalChars=deepSeekText.length+(merge?2:0);
     }
     for(let i=grouped.length-1;i>=start;i--){
       const item=grouped[i];
@@ -5716,7 +5761,25 @@ function lineParseTransferAmount(value){
       selected.unshift(item);
       totalChars+=size;
     }
+    const hitCharLimit=grouped.length-selected.length>start;
     if(selected.length&&selected[0].role!=="user")selected.shift();
+    if(keepOverflow&&cacheTurn&&hitCharLimit&&charLimit===90000&&selected.length){
+      // Start with the entire normal window. Keep complete, just-displaced
+      // exchanges from the same chat until their combined size exceeds 4500.
+      // Count pairs from the beginning so new turns do not move old boundaries.
+      const first=grouped.length-selected.length;
+      let anchor=grouped[0].role==="user"?0:1,extra=0;
+      for(let i=anchor;i<first;i+=2){
+        const a=grouped[i].content,b=grouped[i+1].content;
+        if(typeof a!=="string"||typeof b!=="string"||a.length>8000||b.length>8000||extra+a.length+b.length>4500){
+          anchor=i+2;
+          extra=0;
+        }else extra+=a.length+b.length;
+      }
+      anchor=Math.max(anchor,start);
+      if(grouped[anchor]?.role==="assistant")anchor++;
+      if(anchor<first)selected.unshift(...grouped.slice(anchor,first));
+    }
     return selected;
   }
   function buildLineHistoryRecallContext(sourceMessages,query,scopeLabel,fallbackSpeaker,recentWindow){
@@ -9375,7 +9438,7 @@ function linePageHtml(){
       const requestContext=await lineApiRequestContext();
       const currentContent=lineApiContent(pending);
       const cacheText=requestContext.apiConfig.provider==="deepseek"&&!pending.requestSongRecommendation&&!pending.commerce?.gameShop?.ask;
-      const messages=buildLineApiHistory(chatRef.messages,600,90000,cacheText?currentContent:undefined);
+      const messages=buildLineApiHistory(chatRef.messages,600,90000,cacheText?currentContent:undefined,true);
       if(messages.length&&messages[messages.length-1].role==="user"){
         const last=messages[messages.length-1];
         last.content=mergeLineApiContent(last.content,currentContent);
@@ -9399,6 +9462,7 @@ function linePageHtml(){
       const response=await lineChatFetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,gameShopPay:pending.commerce?.gameShop?.ask===true,characterId:sendCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memories:sendCharacterId==="monster"?lineMonsterMemoriesForPrompt():[],groupContext:buildLineGroupSharedContext(),historyRecallContext:historyRecallContext,voomContext:await lineVoomContextForPrompt(),storySettings:sendCharacterId==="monster"?{...lineStorySettingsForApi(),outputMode:payload.requestSongRecommendation?"line":lineStorySettingsForApi().outputMode}:lineStorySettingsForApi(),ashinRelationshipStatus:sendCharacterId==="ashin"?lineAshinRelationshipStatus:undefined,proactiveVoiceEligible:sendCharacterId==="monster"&&lineCanSendProactiveVoice()&&Math.random()<0.1,requestSongRecommendation:sendCharacterId==="monster"&&payload.requestSongRecommendation===true,hasPendingLineTransfer})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
+      if(requestContext.apiConfig.provider==="deepseek")recordLineUsage(data?.cacheUsage);
       data=cleanLineAssistantResponse(data);
       if(data.stickerContextOnly){
         // The player's message was already saved. Do not create a blank bubble or a failed send.
