@@ -5681,7 +5681,7 @@ function lineParseTransferAmount(value){
     })();
     return lineHistoryLoading;
   }
-  function buildLineApiHistory(sourceMessages,maxMessages,maxChars){
+  function buildLineApiHistory(sourceMessages,maxMessages,maxChars,deepSeekText){
     const grouped=[];
     const historyMessages=Array.isArray(sourceMessages)?sourceMessages:lineState.messages;
     const messageLimit=Number.isFinite(Number(maxMessages))?Math.max(2,Math.min(600,Math.floor(Number(maxMessages)))):600;
@@ -5694,8 +5694,20 @@ function lineParseTransferAmount(value){
       else grouped.push({role:message.role,content:content});
     });
     const selected=[];
+    let start=Math.max(0,grouped.length-messageLimit);
     let totalChars=0;
-    for(let i=grouped.length-1;i>=Math.max(0,grouped.length-messageLimit);i--){
+    // Keep the same first turn across a block of sends. Only extend text
+    // history, by at most 15 messages, without raising the character limit.
+    if(typeof deepSeekText==="string"&&messageLimit===600){
+      const merge=grouped.at(-1)?.role==="user";
+      const first=Math.max(0,grouped.length+(merge?0:1)-messageLimit);
+      const aligned=first-first%16;
+      if(grouped.slice(aligned).every(item=>typeof item.content==="string"&&item.content.length<=8000)){
+        start=aligned;
+        totalChars=deepSeekText.length+(merge?2:0);
+      }
+    }
+    for(let i=grouped.length-1;i>=start;i--){
       const item=grouped[i];
       const size=typeof item.content==="string"
         ? item.content.length
@@ -9360,15 +9372,16 @@ function linePageHtml(){
       linePendingMessage=pending;lineStickerPanelOpen=false;linePhotoPickerOpen=false;lineForceScrollBottom=true;shouldRenderOnFinish=true;
       if(activeApp==="line")renderLine();
 
-      const messages=buildLineApiHistory(chatRef.messages,600,90000);
+      const requestContext=await lineApiRequestContext();
       const currentContent=lineApiContent(pending);
+      const cacheText=requestContext.apiConfig.provider==="deepseek"&&!pending.requestSongRecommendation&&!pending.commerce?.gameShop?.ask;
+      const messages=buildLineApiHistory(chatRef.messages,600,90000,cacheText?currentContent:undefined);
       if(messages.length&&messages[messages.length-1].role==="user"){
         const last=messages[messages.length-1];
         last.content=mergeLineApiContent(last.content,currentContent);
       }else{
         messages.push({role:"user",content:currentContent});
       }
-      const requestContext=await lineApiRequestContext();
       const historyRecallContext=[
         buildLineHistoryRecallContext(chatRef.messages,pending.content,"一對一私訊",lineDisplayNameFor(sendCharacterId),600),
         buildLineHistoryRecallContext(lineGroupMessages,pending.content,"五月天群聊","五月天團員"),
