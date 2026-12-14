@@ -2577,9 +2577,9 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   <link rel="stylesheet" href="assets/line-ui.css?v=20261213g">
   <link rel="stylesheet" href="assets/iphone.css?v=20261213-3">
   <script src="assets/iphone.js?v=20261214maps2"></script>
-  <link rel="stylesheet" href="assets/novel-simulator.css?v=4">
-  <script src="assets/novel-books.js?v=2"></script>
-  <script src="assets/novel-simulator.js?v=4"></script>
+  <link rel="stylesheet" href="assets/novel-simulator.css?v=5">
+  <script src="assets/novel-books.js?v=3"></script>
+  <script src="assets/novel-simulator.js?v=5"></script>
   <link rel="stylesheet" href="assets/story-book.css?v=20261214sb1">
   <script src="assets/story-book.js?v=20261214save1"></script>
   <link rel="stylesheet" href="assets/photos.css?v=20261213b">
@@ -15762,6 +15762,7 @@ function bshopProductCard(id,item){
       if(!window.NovelSimulator){goHome();showToast("劇本殺尚未載入，請重新整理");return}
       window.NovelSimulator.open(appWindow,{
         db:StoryPhone.indexedDB,dbName:"1128hbd-novel-simulator-v1",
+        preferences:StoryPhone.localStorage,toast:showToast,
         visible:()=>activeApp==="simulator"&&!StoryPhone.leaving,
         home:goHome,settings:()=>{renderApp("settings");renderAISettings()},
         extract:file=>extractLineStoryDocumentText(file,true),
