@@ -180,13 +180,78 @@ try {
   assert.deepEqual(turns(nextPhoto),JSON.parse(JSON.stringify(withImage(604))));
   assert.equal(turns(nextPhoto).filter(m=>Array.isArray(m.content)).length,1);
 
+  // Immersive stories keep every line and every fresh memory. In a stable
+  // scene even crossing the next 4-turn block must preserve the whole input.
+  const storySettings={...base.storySettings,outputMode:'story',storyWorld:'custom',
+    playerName:'小河',currentPlot:'原本的故事在海邊'};
+  const chapter=(n,receipt={v:1},options={})=>send({storySettings,lineStoryCache:receipt,
+    messages:fixture.slice(0,n+1),...options});
+  const scene=await chapter(104);
+  const receipt=received.lineStoryCache;
+  assert.equal(received.storyMode,true);
+  assert.equal(receipt.change,'first');
+  assert.equal(receipt.boundary,96);
+  assert.equal(scene.lineStoryCache,undefined);
+  assert.doesNotMatch(JSON.stringify(receipt),/小河|海邊|在老地方喔|offline-only/);
+  assert.deepEqual(turns(scene),fixture.slice(0,105));
+  const continuation=await chapter(106,receipt);
+  assert.deepEqual(continuation.messages.slice(0,scene.messages.length),scene.messages);
+  assert.equal(received.lineStoryCache.change,'append');
+  assert.equal(received.lineStoryCache.boundary,receipt.boundary);
+  const nextReceipt=received.lineStoryCache;
+  const newMemory=await chapter(108,nextReceipt,{historyRecallContext:'後來約在車站碰面'});
+  assert.equal(received.lineStoryCache.change,'context');
+  assert.equal(received.lineStoryCache.boundary,104);
+  assert.match(system(newMemory),/後來約在車站碰面/);
+  assert.doesNotMatch(system(newMemory),/昨天約好去看海/);
+  assert.deepEqual(turns(newMemory),fixture.slice(0,109));
+  const b=await chapter(108,nextReceipt,{storySettings:{...storySettings,playerName:'海星',currentPlot:'另一條線在台北'}});
+  assert.equal(received.lineStoryCache.change,'settings');
+  assert.match(system(b),/海星/);
+  assert.doesNotMatch(system(b),/小河|原本的故事在海邊/);
+  assert.doesNotMatch(system(scene),/海星|另一條線在台北/);
+  const common=scene.messages[0].content.split('小河')[0];
+  assert.ok(common.includes('沉浸式私聊的寫法')&&b.messages[0].content.startsWith(common));
+  const moved=await chapter(108,nextReceipt,{messages:fixture.slice(2,109)});
+  assert.equal(received.lineStoryCache.change,'start');
+  assert.deepEqual(turns(moved),fixture.slice(2,109));
+  const revision=fixture.slice(0,109);
+  revision[42]=user('訂正舊對話');
+  const corrected=await chapter(108,nextReceipt,{messages:revision});
+  assert.equal(received.lineStoryCache.change,'context');
+  assert.deepEqual(turns(corrected),revision);
+  const invalidLayout=await chapter(108,{...nextReceipt,boundary:9999});
+  assert.equal(received.lineStoryCache.change,'first');
+  assert.deepEqual(turns(invalidLayout),fixture.slice(0,109));
+  assert.equal(system(invalidLayout),system(scene));
+  await chapter(108,receipt,{messages:withImage(604),apiConfig:visionConfig});
+  assert.equal(received.lineStoryCache,undefined);
+  assert.equal(runs[0].model,visionConfig.visionModel);
+  assert.deepEqual(turns(runs[0]),JSON.parse(JSON.stringify(withImage(604))));
+  await send({storySettings,lineStoryCache:receipt,messages:fixture.slice(0,109)},'system role not supported here');
+  assert.equal(received.lineStoryCache.change,'fallback');
+  assert.equal(received.lineStoryCache.boundary,0);
+  assert.equal(system(runs[0]),system(runs[1]));
+  assert.deepEqual(turns(runs[0]),turns(runs[1]));
+  for(const options of [{storySettings:base.storySettings},{channelMode:'instagram'},
+    {apiConfig:{...base.apiConfig,provider:'openai'}},{uploadedSimulatorMode:true,uploadedDocuments:[{name:'人設',text:'測試設定'}]}]){
+    await chapter(106,receipt,options);
+    assert.equal(received.lineStoryCache,undefined);
+  }
+
   // Count tokens, not a mean of per-request percentages. Unknowns never
   // become misses. Store no chats, player identifiers, model secrets or replies.
-  const storage=new Map();
+  const storage=new Map([['1128-test:dm-usage-v1','[{"hit":0,"miss":50000}]']]);
+  let branch=null;
+  const context={
+    PLAYER_API_STORAGE_KEY:'1128-test',STORY_BRANCH_KEY:'branch',
+    lineActiveCharacterId:lead,lineStore:{storySettings},lineDisplayNameFor:id=>id,lineEscape:s=>s,
+    localStorage:{getItem:k=>k==='branch'?branch:null},
+    sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}
+  };
   const meter=runInNewContext(html.slice(html.indexOf('  const lineCacheKey='),
-    html.indexOf('  function renderAISettings('))+';({recordLineUsage,lineCacheSummary,recentLineUsage})',{
-    PLAYER_API_STORAGE_KEY:'1128-test',sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
-  });
+    html.indexOf('  function renderAISettings('))+
+    ';({recordLineUsage,lineCacheSummary,recentLineUsage,lineUsageScope,moveLineUsage,clearLineUsage,lineStoryLayouts})',context);
   for(const invalid of [undefined,null,{hit:-1,miss:2},{hit:0,miss:0},{miss:30}])meter.recordLineUsage(invalid);
   assert.equal(meter.recentLineUsage().length,0);
   meter.recordLineUsage({hit:0,miss:100});
@@ -196,6 +261,42 @@ try {
   for(let i=0;i<20;i++)meter.recordLineUsage({hit:70,miss:30});
   assert.equal(meter.recentLineUsage().length,20);
   assert.match(meter.lineCacheSummary(),/30\.0%/);
+
+  // Original story gets a branch id on the first fork. Follow that id,
+  // never transfer usage to the new story, and capture the sender before await.
+  meter.moveLineUsage('main','save-A');
+  branch='save-B';
+  const scopeB=meter.lineUsageScope();
+  assert.equal(meter.recentLineUsage().length,0);
+  assert.match(meter.lineCacheSummary(),/還沒有用量回報/);
+  branch='save-A';
+  meter.recordLineUsage({hit:300,miss:700},scopeB,receipt);
+  assert.equal(meter.recentLineUsage().length,20);
+  assert.equal(meter.lineStoryLayouts.has(meter.lineUsageScope().key),false);
+  branch='save-B';
+  assert.match(meter.lineCacheSummary(),/未命中 70\.0%/);
+  assert.match(meter.lineCacheSummary(),/沉浸式劇情/);
+  assert.doesNotMatch([...storage.values()].join(''),new RegExp(receipt.stamp+'|'+receipt.head+'|'+receipt.first));
+  context.lineActiveCharacterId='stone';
+  assert.equal(meter.recentLineUsage().length,0);
+  context.lineActiveCharacterId=lead;
+  context.lineStore.storySettings={outputMode:'line'};
+  assert.equal(meter.recentLineUsage().length,0);
+  context.lineStore.storySettings=storySettings;
+  meter.recordLineUsage({hit:9700,miss:300},scopeB,nextReceipt);
+  assert.match(meter.lineCacheSummary(),/未命中 9\.1%/);
+  assert.match(meter.lineCacheSummary(),/70\.0% → 3\.0%/);
+  assert.match(meter.lineCacheSummary(),/查看這 2 次明細/);
+  meter.recordLineUsage(undefined,scopeB);
+  assert.equal(meter.lineStoryLayouts.has(scopeB.key),false);
+  assert.equal(meter.recentLineUsage().length,2);
+  meter.clearLineUsage();
+  assert.equal(meter.recentLineUsage().length,0);
+  assert.equal(meter.lineStoryLayouts.size,0);
+  context.sessionStorage.getItem=()=>{throw Error('storage blocked')};
+  context.sessionStorage.setItem=()=>{throw Error('storage blocked')};
+  meter.recordLineUsage({hit:100,miss:50});
+  assert.equal(meter.recentLineUsage().length,0);
 
   const author=lead==='chen'?'ashin':lead;
   const note={apiConfig:base.apiConfig,roleFriendChat:true,gameMode:'shared-notes',

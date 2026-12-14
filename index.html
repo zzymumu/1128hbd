@@ -3327,37 +3327,96 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
       ttsSpeed:$("#playerTtsSpeed")?.value||"0.9"
     });
   }
-  const lineCacheKey=PLAYER_API_STORAGE_KEY+":dm-usage-v1";
+  // v1 pooled unrelated stories and can't be attributed after a switch.
+  const lineCacheKey=PLAYER_API_STORAGE_KEY+":dm-usage-v2";
+  const lineStoryLayouts=new Map();
+  const lineCacheChanges={
+    first:"這次沒有前一輪可比對",
+    append:"前一輪送出的內容完整保留",
+    settings:"模型或故事設定有變動",
+    start:"帶入的第一則舊對話有變動",
+    context:"設定與首則對話相同，後段有更新",
+    fallback:"已依服務端要求合併指令"
+  };
+  function lineUsageScope(characterId=lineActiveCharacterId){
+    let branch="main";
+    try{branch=localStorage.getItem(STORY_BRANCH_KEY)||branch}catch{}
+    const mode=lineStore.storySettings?.outputMode==="story"&&characterId!=="ashin"?"story":"line";
+    return {key:branch+"|"+characterId+"|"+mode,characterId,mode};
+  }
   function validLineUsage(entry){
     return Number.isSafeInteger(entry?.hit)&&entry.hit>=0&&Number.isSafeInteger(entry.miss)&&entry.miss>=0
       &&Number.isSafeInteger(entry.hit+entry.miss)&&entry.hit+entry.miss>0;
   }
-  function recentLineUsage(){
+  function lineUsageBook(){
     try{
-      const rows=JSON.parse(sessionStorage.getItem(lineCacheKey)||"[]");
-      return Array.isArray(rows)?rows.slice(-20).filter(validLineUsage):[];
-    }catch{return []}
+      const book=JSON.parse(sessionStorage.getItem(lineCacheKey)||"[]");
+      return new Map(book.filter(row=>Array.isArray(row)&&typeof row[0]==="string"&&Array.isArray(row[1])));
+    }catch{return new Map()}
   }
-  function recordLineUsage(entry){
+  function saveLineUsageBook(book){
+    // At most 30 branches plus main, five contacts, two modes. Store counts
+    // and coarse change flags only. Never write request fingerprints to disk.
+    try{sessionStorage.setItem(lineCacheKey,JSON.stringify([...book].slice(-310)))}catch{}
+  }
+  function moveLineUsage(from,to){
+    if(!from||!to||from===to)return;
+    const book=lineUsageBook();
+    for(const table of [book,lineStoryLayouts]){
+      for(const [key,rows] of [...table]){
+        if(!key.startsWith(from+"|"))continue;
+        table.delete(key);
+        table.set(to+key.slice(from.length),rows);
+      }
+    }
+    saveLineUsageBook(book);
+  }
+  function clearLineUsage(){
+    lineStoryLayouts.clear();
+    try{sessionStorage.removeItem(lineCacheKey)}catch{}
+  }
+  function recentLineUsage(scope=lineUsageScope(),book=lineUsageBook()){
+    return (book.get(scope.key)||[]).slice(-20).filter(validLineUsage);
+  }
+  function recordLineUsage(entry,scope=lineUsageScope(),receipt){
+    const track=receipt?.v===1&&[receipt.head,receipt.first,receipt.stamp].every(s=>typeof s==="string"&&/^[a-f0-9]{32}$/.test(s))
+      &&Number.isSafeInteger(receipt.count)&&Number.isSafeInteger(receipt.boundary);
+    if(track){
+      const {v,head,first,stamp,count,boundary}=receipt;
+      lineStoryLayouts.set(scope.key,{v,head,first,stamp,count,boundary});
+      if(lineStoryLayouts.size>310)lineStoryLayouts.delete(lineStoryLayouts.keys().next().value);
+    }else lineStoryLayouts.delete(scope.key);
     if(!validLineUsage(entry))return;
-    const rows=recentLineUsage().slice(-19);
-    rows.push({hit:entry.hit,miss:entry.miss});
-    try{sessionStorage.setItem(lineCacheKey,JSON.stringify(rows))}catch{}
+    const book=lineUsageBook(),rows=recentLineUsage(scope,book).slice(-19);
+    const change=track&&typeof receipt.change==="string"&&Object.hasOwn(lineCacheChanges,receipt.change)?receipt.change:"";
+    rows.push({hit:entry.hit,miss:entry.miss,...(change?{change}:{})});
+    book.delete(scope.key);
+    book.set(scope.key,rows);
+    saveLineUsageBook(book);
   }
   function lineCacheSummary(){
-    const rows=recentLineUsage();
-    if(!rows.length)return '<p>DeepSeek 私聊快取尚無資料，收到有用量回報的 LINE 文字私聊後顯示</p>';
+    const scope=lineUsageScope(),rows=recentLineUsage(scope);
+    const title="目前故事線 · "+lineEscape(lineDisplayNameFor(scope.characterId))+" · "+(scope.mode==="story"?"沉浸式劇情":"日常聊天");
+    if(!rows.length)return '<p>DeepSeek 私聊快取<br>'+title+'<br>這組私聊還沒有用量回報</p>';
     const hit=rows.reduce((n,item)=>n+item.hit,0),miss=rows.reduce((n,item)=>n+item.miss,0);
     const fmt=n=>n.toLocaleString("zh-TW");
     const last=rows.at(-1);
     const percent=100*miss/(hit+miss);
-    const rate=percent<30&&percent>=29.95?"&lt;30":percent.toFixed(1);
+    const rate=n=>n<30&&n>=29.95?"&lt;30":n.toFixed(1);
+    const series=rows.slice(-5).map(r=>rate(100*r.miss/(r.hit+r.miss))+"%").join(" → ");
+    const note=row=>Object.hasOwn(lineCacheChanges,row.change)?lineCacheChanges[row.change]:"";
+    const detail=rows.length<2?"":'<details style="margin:5px 0"><summary style="cursor:pointer;color:#215681">查看這 '+rows.length+' 次明細（新到舊）</summary>'+
+      rows.slice().reverse().map(row=>'<div style="padding:5px 0;border-bottom:1px solid #d8e0e8">'+
+        '未命中 '+rate(100*row.miss/(row.hit+row.miss))+'%　'+fmt(row.miss)+' / '+fmt(row.hit+row.miss)+' tokens'+
+        (note(row)?'<br>'+note(row):'')+'</div>').join("")+'</details>';
     return '<div class="line-story-note" style="margin:12px 0 0;padding:10px 0 0;border-top:1px solid #d8e0e8;color:#505e6d;font-size:12px;line-height:1.65;font-variant-numeric:tabular-nums">'+
-      '<strong>DeepSeek 私聊快取</strong><br>'+
-      '<strong style="color:'+(percent<30?'#14724b':'#a34d12')+'">未命中 '+rate+'%</strong>　目標低於 30%<br>'+
+      '<strong>DeepSeek 私聊快取</strong><br>'+title+'<br>'+
+      '<strong style="color:'+(percent<30?'#14724b':'#a34d12')+'">未命中 '+rate(percent)+'%</strong>　命中 '+(100-percent).toFixed(1)+'%<br>'+
       '已命中 '+fmt(hit)+'　未命中 '+fmt(miss)+' tokens<br>'+
       '上次未命中 '+fmt(last.miss)+' / '+fmt(last.hit+last.miss)+' tokens<br>'+
-      '本分頁最近 '+rows.length+' 次有回報的 LINE 文字私聊，依輸入量計算</div>';
+      (rows.length>1?'最近未命中率（舊到新）<br>'+series+'<br>':'')+
+      (note(last)?'最近一次比對 · '+note(last)+'<br>':'')+detail+
+      '本分頁最近 '+rows.length+' 次有回報的文字私聊，依輸入量計算<br>未命中率目標低於 30%</div>';
   }
   function renderAISettings(){
     const config=loadPlayerApiSettings();
@@ -3399,7 +3458,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     const previous=loadPlayerApiSettings();
     if(!savePlayerApiSettingsRecord(config))return;
     if(["provider","apiKey","model","visionModel"].some(key=>config[key]!==previous[key])){
-      try{sessionStorage.removeItem(lineCacheKey)}catch{}
+      clearLineUsage();
     }
     renderAISettings();
     scheduleLineIncomingCall();
@@ -3410,7 +3469,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   function clearPlayerApiSettings(){
     if(!window.confirm("要清除這台裝置儲存的 API Key 和模型設定嗎？聊天記錄與人設不會受到影響。"))return;
     try{localStorage.removeItem(PLAYER_API_STORAGE_KEY)}catch(_){}
-    try{sessionStorage.removeItem(lineCacheKey)}catch{}
+    clearLineUsage();
     renderAISettings();
     scheduleLineIncomingCall();
     scheduleLineDailyNote();
@@ -9419,6 +9478,7 @@ function linePageHtml(){
   async function sendLinePayload(payload){
     if(lineSending)return;
     const sendCharacterId=lineActiveCharacterId;
+    const usageScope=lineUsageScope(sendCharacterId);
     let pending=null,chatRef=null,pendingInHistory=false,replyReceived=false,shouldRenderOnFinish=false;
     lineSending=true;
     try{
@@ -9439,6 +9499,8 @@ function linePageHtml(){
       const currentContent=lineApiContent(pending);
       const cacheText=requestContext.apiConfig.provider==="deepseek"&&!pending.requestSongRecommendation&&!pending.commerce?.gameShop?.ask;
       const messages=buildLineApiHistory(chatRef.messages,600,90000,cacheText?currentContent:undefined,true);
+      const lineStoryCache=cacheText&&usageScope.mode==="story"&&!requestContext.uploadedSimulatorMode&&typeof currentContent==="string"
+        ?lineStoryLayouts.get(usageScope.key)||{v:1}:undefined;
       if(messages.length&&messages[messages.length-1].role==="user"){
         const last=messages[messages.length-1];
         last.content=mergeLineApiContent(last.content,currentContent);
@@ -9459,10 +9521,13 @@ function linePageHtml(){
       if(memoryCaptured)showToast(lineLeadName()+"已把這件事記進共同記憶");
       linePendingMessage=null;
 
-      const response=await lineChatFetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,gameShopPay:pending.commerce?.gameShop?.ask===true,characterId:sendCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memories:sendCharacterId==="monster"?lineMonsterMemoriesForPrompt():[],groupContext:buildLineGroupSharedContext(),historyRecallContext:historyRecallContext,voomContext:await lineVoomContextForPrompt(),storySettings:sendCharacterId==="monster"?{...lineStorySettingsForApi(),outputMode:payload.requestSongRecommendation?"line":lineStorySettingsForApi().outputMode}:lineStorySettingsForApi(),ashinRelationshipStatus:sendCharacterId==="ashin"?lineAshinRelationshipStatus:undefined,proactiveVoiceEligible:sendCharacterId==="monster"&&lineCanSendProactiveVoice()&&Math.random()<0.1,requestSongRecommendation:sendCharacterId==="monster"&&payload.requestSongRecommendation===true,hasPendingLineTransfer})});
+      const response=await lineChatFetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,lineStoryCache,gameShopPay:pending.commerce?.gameShop?.ask===true,characterId:sendCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memories:sendCharacterId==="monster"?lineMonsterMemoriesForPrompt():[],groupContext:buildLineGroupSharedContext(),historyRecallContext:historyRecallContext,voomContext:await lineVoomContextForPrompt(),storySettings:sendCharacterId==="monster"?{...lineStorySettingsForApi(),outputMode:payload.requestSongRecommendation?"line":lineStorySettingsForApi().outputMode}:lineStorySettingsForApi(),ashinRelationshipStatus:sendCharacterId==="ashin"?lineAshinRelationshipStatus:undefined,proactiveVoiceEligible:sendCharacterId==="monster"&&lineCanSendProactiveVoice()&&Math.random()<0.1,requestSongRecommendation:sendCharacterId==="monster"&&payload.requestSongRecommendation===true,hasPendingLineTransfer})});
       let data={};try{data=await response.json()}catch{}
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
-      if(requestContext.apiConfig.provider==="deepseek")recordLineUsage(data?.cacheUsage);
+      if(requestContext.apiConfig.provider==="deepseek"){
+        // An unavailable local meter cannot turn a successful reply into a failed send.
+        try{recordLineUsage(data?.cacheUsage,usageScope,data?.lineStoryCache)}catch{}
+      }
       data=cleanLineAssistantResponse(data);
       if(data.stickerContextOnly){
         // The player's message was already saved. Do not create a blank bubble or a failed send.
@@ -17406,7 +17471,10 @@ function bshopProductCard(id,item){
       rows.push(bookBranchProgress(record,bookBranchTarget(active,saved)));
     }
     await bookWriteSlots(rows);
-    if(branch)localStorage.setItem(STORY_BRANCH_KEY,record.id);
+    if(branch){
+      localStorage.setItem(STORY_BRANCH_KEY,record.id);
+      moveLineUsage(active.id,rows[1].id);
+    }
   }
   async function bookRestore(id,switching){
     bookRequireIdle();
@@ -17432,6 +17500,7 @@ function bshopProductCard(id,item){
         const next=records.find(r=>r.branchOf&&r.branchOf===origin)?.id||origin;
         if(next&&next!=="main"&&records.some(r=>r.id===next&&r.branch!==false&&!r.auto))localStorage.setItem(STORY_BRANCH_KEY,next);
         else localStorage.removeItem(STORY_BRANCH_KEY);
+        moveLineUsage(previous.id,snapshot.branchId);
       }
     }catch(e){throw Error((e.message||"讀檔失敗")+"，原進度已保留在自動備份")}
   }

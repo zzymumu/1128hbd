@@ -943,11 +943,11 @@ function isDeepSeekLineTurn(config, body) {
 // A previous picture is still part of the conversation. Leave its content,
 // model and validation intact. Keep a full exchange next to the new user turn,
 // and avoid moving the system boundary on every send.
-function linePromptMessages(complete, prefix, messages, useCache) {
+function linePromptMessages(complete, prefix, messages, useCache, storyBoundary) {
   const keepRecent = 2;
   const blockSize = messages.length - 1 - keepRecent < 32 ? 16 : 32;
-  const boundary = Math.floor((messages.length - 1 - keepRecent) / blockSize) * blockSize;
-  if (!useCache || boundary < blockSize || messages[boundary - 1]?.role !== "assistant"
+  const boundary = storyBoundary ?? Math.floor((messages.length - 1 - keepRecent) / blockSize) * blockSize;
+  if (!useCache || boundary <= 0 || boundary > messages.length - 1 - keepRecent || messages[boundary - 1]?.role !== "assistant"
     || messages[boundary]?.role !== "user" || !complete.startsWith(prefix) || complete.length === prefix.length) {
     return [{role: "system", content: complete}, ...messages];
   }
@@ -957,6 +957,46 @@ function linePromptMessages(complete, prefix, messages, useCache) {
     {role: "system", content: complete.slice(prefix.length)},
     ...messages.slice(boundary)
   ];
+}
+
+// Each 1128 story reply can be several paragraphs. On a changing recall,
+// leave 1–4 exchanges after the live context instead of as many as 16.
+// When the entire previous input still matches, preserve its exact layout
+// so even the last user message can be reused. Always use fresh content.
+async function storyLineLayout(complete, prefix, messages, model, previous) {
+  const count = messages.length;
+  const boundary = Math.max(0, Math.floor((count - 3) / 8) * 8);
+  if (previous?.v !== 1) return {boundary};
+  // The tab holds these opaque markers in memory. No server cache, keys,
+  // story IDs, previous dialogue or provider-specific metadata in the prompt.
+  async function fingerprint(parts) {
+    const data = new TextEncoder().encode(JSON.stringify(parts));
+    const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+    return Array.from(bytes.subarray(0,16), b => b.toString(16).padStart(2,"0")).join("");
+  }
+  try {
+    const head = await fingerprint([model, prefix]);
+    const tail = complete.slice(prefix.length);
+    const input = n => fingerprint([head, tail, messages.slice(0, n)]);
+    const [first, stamp] = await Promise.all([fingerprint([head, messages[0]]), input(count)]);
+    const priorCount = previous.count;
+    const priorBoundary = previous.boundary;
+    const valid = Number.isSafeInteger(priorCount) && priorCount > 0 && priorCount <= MAX_CHAT_HISTORY_MESSAGES + 15
+      && Number.isSafeInteger(priorBoundary) && priorBoundary >= 0 && priorBoundary % 8 === 0
+      && priorBoundary <= Math.max(0, priorCount - 3)
+      && [previous.stamp, previous.head, previous.first].every(value => typeof value === "string" && /^[0-9a-f]{32}$/.test(value));
+    let next = boundary;
+    let change = !valid ? "first" : previous.head !== head ? "settings" : previous.first !== first ? "start" : "context";
+    if (change === "context" && priorCount <= count
+      && previous.stamp === (priorCount === count ? stamp : await input(priorCount))) {
+      next = priorBoundary;
+      change = "append";
+    }
+    return {boundary:next, receipt:{v:1, head, first, stamp, count, boundary:next, change}};
+  } catch {
+    // Layout tracking must never prevent a message from being sent.
+    return {boundary};
+  }
 }
 
 // Reuse the existing retry budget only on a prompt-layout rejection. No
@@ -1353,6 +1393,10 @@ async function requestPlayerCompletion(apiConfig, model, messages, options = {})
     }
     if (attempt === 0 && await rejectedSystemLayout(response, payload.messages)) {
       payload.messages = singleSystemLayout(payload.messages);
+      if (options.storyReceipt) {
+        options.storyReceipt.boundary = 0;
+        options.storyReceipt.change = "fallback";
+      }
       init.body = JSON.stringify(payload);
       await response.body?.cancel().catch(() => {});
       continue;
@@ -6074,11 +6118,16 @@ export default {
       buildHistoryRecallPrompt(body.historyRecallContext),
       commerceContextPrompt
     ].filter(Boolean).join("\n\n");
+    // Keep the shared character card, era and gameplay rules together across
+    // story branches. Apply the active branch's full settings before dialogue.
+    const branchSettingsLast = directCache && storyMode && !hasUploadedSimulator && characterId === "monster";
+    const monsterSettings = !hasUploadedSimulator && characterId === "monster"
+      ? buildStorySettingsPrompt(storySettings, voiceReplyRequested) : "";
     const systemPrompt = hasUploadedSimulator
       ? baseSystemPrompt
       : (groupMode
         ? buildGroupRelationshipPriorityPrompt(storySettings) + "\n\n" + baseSystemPrompt + buildGroupStorySettingsPrompt(storySettings)
-        : characterId === "monster" ? baseSystemPrompt + buildStorySettingsPrompt(storySettings, voiceReplyRequested)
+        : characterId === "monster" ? baseSystemPrompt + (branchSettingsLast ? "" : monsterSettings)
           : ashinPrivateChat ? baseSystemPrompt.replace(
               "玩家與怪獸的關係以本輪收到的故事設定為準。你已經知道玩家和怪獸目前的關係及關係歷史，尊重這段關係；你和玩家是熟識的團員朋友，可以自然關心、開玩笑、分享日常，但不要擅自把友情改成戀愛或製造感情競爭。",
               "你知道玩家與怪獸的關係是他們彼此的背景，不是你和玩家的關係；在你和玩家的一對一 LINE 私聊中，關係獨立依照阿信專屬進度與你們的互動自然發展，允許玩家主動撩你，也可以在合適時回撩，不要拿玩家與怪獸的關係當成阻礙。"
@@ -6199,6 +6248,7 @@ export default {
       directCache ? buildInteractionSurfacePrompt(body.channelMode, groupMode) : "",
       directCache ? ashinPrivateBubblePrompt : "",
       directCache ? stickerRule : "",
+      branchSettingsLast ? monsterSettings : "",
       directCache ? identityGuard : "",
       cacheLine && groupMode ? voomPrompt : ""
     ].filter(Boolean).join("\n\n");
@@ -6292,7 +6342,11 @@ export default {
     const selectedModel = hasImages ? (apiConfig.visionModel || apiConfig.model) : apiConfig.model;
 
     const generationMessages = datePrompt ? dateManuscriptMessages(messages) : messages;
-    const promptMessages = linePromptMessages(finalSystemPrompt, linePrefix, generationMessages, directCache);
+    const storyLayout = directCache && storyMode && !hasUploadedSimulator
+      ? await storyLineLayout(finalSystemPrompt, linePrefix, generationMessages, selectedModel, hasImages ? null : body.lineStoryCache)
+      : {};
+    const promptMessages = linePromptMessages(finalSystemPrompt, linePrefix, generationMessages, directCache, storyLayout.boundary);
+    if (storyLayout.receipt && promptMessages.length === generationMessages.length + 1) storyLayout.receipt.boundary = 0;
     const inputReports = [];
     const providerRequestStartedAt = Date.now();
     try {
@@ -6302,7 +6356,7 @@ export default {
       let upstream, result;
       try {
         upstream = await requestPlayerCompletion(apiConfig, selectedModel,
-          promptMessages, { maxTokens: datePrompt ? (dateParticipantIds.length > 1 ? 2500 : 1800) : gamePaymentTurn ? 220 : friendRequestMode ? 180 : groupMode ? 420 : voiceReplyMode ? 140 : characterId === "monster" ? 360 : 220, temperature: 0.9, signal: deepSeekController.signal, jsonMode: Boolean(datePrompt) });
+          promptMessages, { maxTokens: datePrompt ? (dateParticipantIds.length > 1 ? 2500 : 1800) : gamePaymentTurn ? 220 : friendRequestMode ? 180 : groupMode ? 420 : voiceReplyMode ? 140 : characterId === "monster" ? 360 : 220, temperature: 0.9, signal: deepSeekController.signal, jsonMode: Boolean(datePrompt), storyReceipt:storyLayout.receipt });
         if (!upstream.ok) {
           const retryableDateFailure = Boolean(datePrompt && [408, 425, 500, 502, 503, 504].includes(upstream.status));
           return reply({
@@ -6475,6 +6529,7 @@ export default {
       return reply({
         reply: traditionalReply,
         ...(directCache ? lineCacheUsage(inputReports) : {}),
+        ...(storyLayout.receipt ? {lineStoryCache:storyLayout.receipt} : {}),
         storyMode,
         model: selectedModel,
         voiceMessages,
