@@ -5995,6 +5995,7 @@ export default {
     }
     const apiConfig = sanitizePlayerApiConfig(body.apiConfig);
     if (!apiConfig) return reply({ error: "請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key 和模型名稱。" }, 401, origin);
+    // The simulator resolves built-in titles from the catalogue, even for older saves.
     if (body.novelSimulator != null) {
       if (origin !== ALLOWED_ORIGIN) return reply({error:"Forbidden"},403,origin);
       return novelTurn(body.novelSimulator, messages => requestPlayerCompletion(apiConfig, apiConfig.model, messages, {
