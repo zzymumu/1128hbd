@@ -5995,7 +5995,7 @@ export default {
     }
     const apiConfig = sanitizePlayerApiConfig(body.apiConfig);
     if (!apiConfig) return reply({ error: "請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key 和模型名稱。" }, 401, origin);
-    // Novel prose preferences are scoped to the simulator. No LINE context or writing cues enter character setup.
+    // Novel retries use the state before the turn, isolated from LINE and player story profiles.
     if (body.novelSimulator != null) {
       if (origin !== ALLOWED_ORIGIN) return reply({error:"Forbidden"},403,origin);
       return novelTurn(body.novelSimulator, messages => requestPlayerCompletion(apiConfig, apiConfig.model, messages, {
