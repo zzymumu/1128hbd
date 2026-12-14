@@ -10,7 +10,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./assets/1128-home-icon-20261213.png">
 <meta name="mobile-web-app-capable" content="yes">
-<script src="assets/story-phone.js?v=1"></script>
+<script src="assets/story-phone.js?v=2"></script>
 <link rel="stylesheet" href="assets/relay-settings.css?v=1">
 <script type="module" src="assets/relay-settings.js?v=1"></script>
 <script type="module" src="assets/voice-memos.js?v=20261213a"></script>
@@ -2578,7 +2578,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   <link rel="stylesheet" href="assets/iphone.css?v=20261213-3">
   <script src="assets/iphone.js?v=20261214maps2"></script>
   <link rel="stylesheet" href="assets/story-book.css?v=20261214sb1">
-  <script src="assets/story-book.js?v=20261214phone1"></script>
+  <script src="assets/story-book.js?v=20261214save1"></script>
   <link rel="stylesheet" href="assets/photos.css?v=20261213b">
   <link rel="stylesheet" href="assets/photo-sharing.css?v=20261213b">
   <script defer src="assets/photo-sharing.js?v=20261213b"></script>
@@ -17129,8 +17129,8 @@ function bshopProductCard(id,item){
   // Only a successful switch in this tab returns directly to the new desktop.
   // Ordinary launches and refreshes still use the original lock screen.
   window.addEventListener("DOMContentLoaded",()=>{
-    const name=StoryPhone.resume();
-    if(!name)return;
+    const resume=StoryPhone.resume();
+    if(!resume)return;
     bookResumeDrafts();
     lockScreen.style.display="none";
     passcodeScreen.classList.remove("visible","unlocking","closing","shake");
@@ -17139,7 +17139,7 @@ function bshopProductCard(id,item){
     updateStatusForWallpaper("home");
     getPhoneJournals()?.wake();
     const boot=document.getElementById("phoneBoot");
-    const announce=()=>showToast("已切換到「"+name+"」");
+    const announce=()=>showToast(resume.backedUp?"上一條故事線已自動存檔":"已切換到「"+resume.name+"」");
     if(!boot||getComputedStyle(boot).visibility==="hidden")announce();
     else boot.addEventListener("animationend",event=>{
       if(event.target===boot)announce();
@@ -17484,6 +17484,23 @@ function bshopProductCard(id,item){
       scheduleLineProactiveMessages();scheduleLineDailyNote();scheduleLineIncomingCall();
     }
   }
+  // Each source story has its own pre-creation save outside the rotating
+  // restore backups. Reusing the slot only replaces it on a successful commit.
+  const bookBeforeNewPrefix="before-new-";
+  function bookExpiredBackups(records){
+    return records.filter(row=>row.auto&&!row.id.startsWith(bookBeforeNewPrefix)).slice(4).map(row=>row.id);
+  }
+  async function bookBackupBeforeNew(snapshot,source,rows=[]){
+    bookRequireIdle();
+    const backup={...snapshot,id:bookBeforeNewPrefix+source.id,name:"開新線前 · "+source.name,
+      auto:true,branch:false,branchId:source.id,sourceStoryId:source.id,sourceStoryName:source.name};
+    try{
+      await bookWriteSlots([backup,...rows]);
+    }catch(error){
+      if(error?.name==="QuotaExceededError")throw Error("空間不足，未能備份，已保留原故事");
+      throw Error("自動存檔失敗，已留在原故事，請重試");
+    }
+  }
   // Write a replacement and prune older backups in one transaction. A failed write keeps every previous save.
   async function bookWriteSlots(rows,prune=[]){
     const db=await openLineStorySaveDB();
@@ -17525,10 +17542,10 @@ function bshopProductCard(id,item){
     const blank={id:next,app:LINE_STORY_SAVE_APP,version:1,branch:true,branchId:next,livePhone:true,
       auto:false,name,sourceStoryName:name,sourceStoryId:"main",storySettings:normalizeLineStorySettings({}),
       createdAt:now,updatedAt:now,stats:{chats:0,voom:0,calls:0,photos:0,documents:0}};
-    await bookWriteSlots([base,blank]);
+    await bookBackupBeforeNew(snapshot,base,[base,blank]);
     StoryPhone.alias(base.id);
     moveLineUsage(active.id,base.id);
-    StoryPhone.enter(next,name);
+    StoryPhone.enter(next,name,{backedUp:true});
   }
   async function bookRestore(id,switching){
     bookRequireIdle();
@@ -17545,7 +17562,7 @@ function bshopProductCard(id,item){
     if(!target)target={id:"save-"+crypto.randomUUID(),name:record.sourceStoryName||record.name,
       branchOf:origin||record.id,createdAt:record.createdAt};
     if(switching&&target.id===base.id)return;
-    await bookWriteSlots([snapshot,base],records.filter(s=>s.auto).slice(4).map(r=>r.id));
+    await bookWriteSlots([snapshot,base],bookExpiredBackups(records));
     StoryPhone.alias(base.id);
     if(!switching||!target.livePhone){
       await lineStorySaveApplySnapshot(record,target.id);
