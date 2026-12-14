@@ -2576,7 +2576,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   <script defer src="assets/music-app.js?v=20261213c"></script>
   <link rel="stylesheet" href="assets/line-ui.css?v=20261213g">
   <link rel="stylesheet" href="assets/iphone.css?v=20261213-3">
-  <script src="assets/iphone.js?v=20261214time1"></script>
+  <script src="assets/iphone.js?v=20261214pier1"></script>
   <link rel="stylesheet" href="assets/novel-simulator.css?v=8">
   <script src="assets/novel-books.js?v=3"></script>
   <script src="assets/novel-simulator.js?v=8"></script>
@@ -2615,7 +2615,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   <script defer src="assets/shop-catalog.js?v=20261213-1"></script>
   <script defer src="assets/shop-ui.js?v=20261213-1"></script>
   <link rel="stylesheet" href="assets/home-screen.css?v=20261214d1">
-  <script defer src="assets/home-screen.js?v=20261214d2"></script>
+  <script defer src="assets/home-screen.js?v=20261214pier"></script>
   <link rel="stylesheet" href="./assets/maps/maps.css?v=1">
   <script defer src="./assets/maps/maps.js?v=1"></script>
 </head>
@@ -2737,6 +2737,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     {id:"simulator",name:"劇本殺",icon:"simulator"},
     {id:"encore",name:"練團室大逃脫",icon:"encore"},
     {id:"flight",name:"飛行棋",icon:"flight"},
+    {id:"seaside-kitchen",name:"海風大排檔",icon:"pier"},
     {id:"drawguess",name:"你畫我猜",icon:"drawguess"},
     {id:"pixel-town",name:"海風小鎮",icon:"pixelTown"},
     {id:"pet-house",name:"寵物",icon:"pet"},
@@ -2775,7 +2776,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     music:"assets/ios18-icons-hd/music.png"
   };
   function iconWrap(app,dock){
-    const artwork=window.systemArtwork?.(app.id)||(["encore","flight","drawguess"].includes(app.id)
+    const artwork=window.systemArtwork?.(app.id)||(["encore","flight","drawguess","seaside-kitchen"].includes(app.id)
       ? '<img class="app-icon-image" src="assets/game-icons/'+app.id+'-toy.webp" alt="" draggable="false" decoding="async">'
       : rasterIcons[app.icon]
       ?'<img src="'+rasterIcons[app.icon]+'" alt="" draggable="false">'
@@ -15785,6 +15786,16 @@ function bshopProductCard(id,item){
       frame.src="./pet-house.html?v=8#"+encodeURIComponent(JSON.stringify({project:"1128",phonePrefix:StoryPhone.prefix,residents}));
       return;
     }
+    if(id==="seaside-kitchen"){
+      appWindow.innerHTML='<div class="app-status-spacer" style="--edge-top:#42b4e8;background:#42b4e8"></div><iframe class="pier-app-frame" title="海風大排檔" style="display:block;width:100%;flex:1;min-height:0;border:0;background:#42b4e8"></iframe><div class="app-homebar" style="--edge-bottom:#ffedba;background:#ffedba"></div>';
+      const frame=appWindow.querySelector(".pier-app-frame");
+      frame.pierKey=StoryPhone.prefix+"seaside-kitchen-v1:1128";
+      frame.pierAvatars=Object.fromEntries(LINE_GROUP_MEMBERS.map(person=>[person.id,person.avatar]));
+      if(/^data:image\/(?:jpeg|png|webp);base64,/.test(lineStore.avatar||""))frame.pierAvatars.player=lineStore.avatar;
+      frame.leavePier=()=>{if(activeApp===id && frame.isConnected)goHome()};
+      frame.src="./seaside-kitchen.html?v=1&embedded=1&project=1128";
+      return;
+    }
     if(id==="pixel-town"){
       appWindow.innerHTML='<div class="app-status-spacer" style="--edge-top:#8ad5ef;background:#8ad5ef"></div><iframe class="town-app-frame" title="海風小鎮" style="display:block;width:100%;flex:1;min-height:0;border:0;background:#b6ddbe"></iframe><div class="app-homebar" style="--edge-bottom:#f4ce94;background:#f4ce94"></div>';
       const residents=drawGameRoster().map(p=>({id:p.id,name:roleLabel(p)||p.name||"角色"}));
@@ -15867,7 +15878,7 @@ function bshopProductCard(id,item){
       return;
     }
   } 
-  function goHome(){appWindow.querySelector(".pet-app-frame,.town-app-frame")?.remove();
+  function goHome(){appWindow.querySelector(".pet-app-frame,.town-app-frame,.pier-app-frame")?.remove();
     window.LineAvatarCrop?.dismiss();window.PhoneWallpaper?.dismiss();
     if(lockedCamera){lockPhone();return}
     // Voice Memos must always be dismissible, even if a stale call flag exists.
@@ -15893,7 +15904,7 @@ function bshopProductCard(id,item){
     updateStatusForWallpaper("home");
   }
   window.__phoneGoHome=()=>goHome();
-  function lockPhone(){appWindow.querySelector(".pet-app-frame,.town-app-frame")?.remove();window.LineAvatarCrop?.dismiss();window.PhoneWallpaper?.dismiss();waitingForGallery=false;lockedCamera=false;window.NovelSimulator?.close();window.DateBook?.unmount();window.PhoneMaps?.close();weatherApp?.close();deviceClock?.unmount();closePhoneNotes();if(disposePhotos){disposePhotos();disposePhotos=null}if(activeApp==="voice-memos")window.VoiceMemoApp?.stop();releasePhoneCamera?.();appWindow.classList.remove("visible");homeScreen.classList.remove("visible");activeApp=null;$("#status").classList.remove("show-time");lockScreen.style.display="block";passcodeScreen.classList.remove("visible");entered="";updateDots();updateStatusForWallpaper("lock")}
+  function lockPhone(){appWindow.querySelector(".pet-app-frame,.town-app-frame,.pier-app-frame")?.remove();window.LineAvatarCrop?.dismiss();window.PhoneWallpaper?.dismiss();waitingForGallery=false;lockedCamera=false;window.NovelSimulator?.close();window.DateBook?.unmount();window.PhoneMaps?.close();weatherApp?.close();deviceClock?.unmount();closePhoneNotes();if(disposePhotos){disposePhotos();disposePhotos=null}if(activeApp==="voice-memos")window.VoiceMemoApp?.stop();releasePhoneCamera?.();appWindow.classList.remove("visible");homeScreen.classList.remove("visible");activeApp=null;$("#status").classList.remove("show-time");lockScreen.style.display="block";passcodeScreen.classList.remove("visible");entered="";updateDots();updateStatusForWallpaper("lock")}
   function launchApp(id){homeScreen.classList.remove("visible");renderApp(id)}
   // Derive list, picker and local search from the same set of accessible rooms.
   const lineCameraGlyph='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4.6 6.6h2.9L9 4.1h6l1.5 2.5h2.9a2.6 2.6 0 0 1 2.5 2.6v8.1a2.6 2.6 0 0 1-2.6 2.6H4.7a2.6 2.6 0 0 1-2.6-2.6V9.2a2.6 2.6 0 0 1 2.5-2.6Z"/><circle cx="12" cy="13" r="4.05"/></svg>';
