@@ -5591,6 +5591,7 @@ async function lineSetDailyPush(db, deviceId, body, respond) {
   let cfg;
   try { cfg = dailyClock.normalize(body.plan); }
   catch { return respond({ error: "無法讀取手機時區或勿擾設定" }, 400); }
+  // The active phone is part of the scheduled payload even if its clock and quiet hours match.
   const config = JSON.stringify(cfg);
   for (let n = 0; n < 4; n++) {
     const now = Date.now(), minute = Math.floor(now/60000)*60000;

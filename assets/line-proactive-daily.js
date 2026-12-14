@@ -114,7 +114,7 @@
     const icon=clean(input.icon,500);
     return {
       enabled:true,zone:input.zone,start:input.start,end:input.end,
-      storyId:hero==="chen"?clean(input.storyId,80)||"default":"",
+      storyId:/^[\w-]{1,80}$/.test(input.storyId||"")?String(input.storyId):"",
       title:clean(input.title,48)||"溫尚翊",
       icon:icon.startsWith("/1128hbd/") ? icon : "",
       stage,focus
