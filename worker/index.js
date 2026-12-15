@@ -1,3 +1,4 @@
+import { bandIds, createRecentProfiles, storyYearLimit } from "./mayday-recent.js";
 import { lineTransferContext, transferInstruction, parseLineTransferMarker } from "./line-transfer.js";
 import { characterBallots, socialPollRequest, socialPollStates } from "./line-polls.js";
 import { dateCast, dateEvidence } from "./date-cast.js";
@@ -1031,7 +1032,7 @@ function storyStartYear(value, legacy) {
   const year = String(value ?? "");
   if (/^\d{4}$/.test(year)) {
     const numericYear = Number(year);
-    if (numericYear >= 1992 && numericYear <= 2026) return year;
+    if (numericYear >= 1992 && numericYear <= storyYearLimit()) return year;
     if (numericYear === 1990 || numericYear === 1991) return "1992";
   }
   return Object.hasOwn(periods, year) ? periods[year] : legacy ? "1992" : "2026";
@@ -2136,7 +2137,7 @@ const datedStoryMemories = [
 // and Water Resources & Environmental Engineering Department history; the 1997 HSNU alumni journal.
 function buildCampusLifeBackgroundPrompt(rawYear, characterId, query) {
   const year = Number(rawYear);
-  if (!Number.isInteger(year) || year < 1991 || year > 2026) return "";
+  if (!Number.isInteger(year) || year < 1991 || year > storyYearLimit()) return "";
   const q = String(query || "");
   const schoolTopic = /師大附中|附中|高中|吉他社|制服|班聯會|高中時|附中生活/.test(q);
   const universityTopic = /大學|校園|科系|課程|作息|課表|社團|學生生活|大學生活/.test(q);
@@ -2340,7 +2341,7 @@ function buildEraSections(settings, characterId, query, stableOrder, split,cast)
 
 function buildEraEconomyPrompt(settings, characterId) {
   const rawYear = Number(settings && settings.currentStoryYear);
-  const year = Number.isInteger(rawYear) && rawYear >= 1992 && rawYear <= 2026 ? rawYear : 2026;
+  const year = Number.isInteger(rawYear) && rawYear >= 1992 && rawYear <= storyYearLimit() ? rawYear : 2026;
   const stage = year <= 1996
     ? "學生與個人前史階段"
     : year <= 1999
@@ -2390,7 +2391,7 @@ function buildEraEconomyPrompt(settings, characterId) {
 
 function buildEraTransferScalePrompt(settings) {
   const rawYear = Number(settings && settings.currentStoryYear);
-  const year = Number.isInteger(rawYear) && rawYear >= 1992 && rawYear <= 2026 ? rawYear : 2026;
+  const year = Number.isInteger(rawYear) && rawYear >= 1992 && rawYear <= storyYearLimit() ? rawYear : 2026;
   let everyday, support, major;
   if (year <= 1996) {
     everyday = "學生能負擔的實際小額，例如 NT$30–200；不要無故假裝有大筆可支配收入。";
@@ -4865,6 +4866,8 @@ async function roleFriendCompletion(apiConfig,system,contextText,image,noteMode)
   try{return JSON.parse(raw.slice(start,end+1))}catch{throw Error("角色回覆格式不完整，請再試一次")}
 }
 
+const recentProfiles = createRecentProfiles("1128hbd");
+
 async function roleFriendReplies(body,apiConfig){
   if(body.gameMode==="draw-guess-ai-draw")return roleFriendDrawCanvas(body,apiConfig);
   const members=(Array.isArray(body.members)?body.members:[]).slice(0,20).filter(m=>m&&typeof m.id==="string"&&/^[\w-]{1,64}$/.test(m.id)&&m.id!=="user").map(m=>({id:m.id,name:String(m.name||"").slice(0,32),persona:String(m.persona||"").slice(0,4000)}));
@@ -4913,6 +4916,7 @@ async function roleFriendReplies(body,apiConfig){
   if(!speakers.length)throw Error("找不到可讀取這則訊息的成員");
   const bubbleLimit=joining||kicking?1:Math.floor(6/speakers.length);
 
+  const speakerUpdates = recentProfiles.forStory(body, sanitizeStorySettings(body.storySettings).currentStoryYear);
   // Never combine private contexts into a shared model request. The model only
   // sees this speaker's history and cannot return messages on someone else's behalf.
   async function replyFor(speaker){
@@ -4945,7 +4949,8 @@ async function roleFriendReplies(body,apiConfig){
     ].filter(Boolean).join("\n");
     const contextText=noteMode?JSON.stringify({執筆要求:transcript.at(-1).text,參考素材:memory}):JSON.stringify(transcript);
     const ownImage=image&&latest&&visible(latest)?image:"";
-    const data=await roleFriendCompletion(apiConfig,system,contextText,ownImage,noteMode);
+    const recent = speaker ? await speakerUpdates([speaker.id]) : "";
+    const data=await roleFriendCompletion(apiConfig,[system,recent].filter(Boolean).join("\n\n"),contextText,ownImage,noteMode);
     if(noteMode){
       const rows=data?.replies,entry=Array.isArray(rows)&&rows.length===1?rows[0]:null;
       if(entry?.speaker!==members[0].id||typeof entry.text!=="string"||!entry.text.trim()||entry.text.length>2000)
@@ -5728,6 +5733,7 @@ export default {
 
     // The LINE account and friend screens check the D1 binding before opening.
     if (request.method === "GET" && url.pathname === "/health") {
+      if (url.searchParams.get("profiles") === "1") return reply(await recentProfiles.status(), 200, origin);
       return reply({ ok: true, service: "1128hbd-line-ai", socialStorageConfigured: !!env.DB }, 200, origin);
     }
 
@@ -6129,6 +6135,9 @@ export default {
     ].filter(Boolean).join("\n\n");
     // Dates have a narrator, not a direct-message speaker. Resolve the whole
     // cast from this story; the first chip only routes the network request.
+    // Append only to the variable part of the prompt, after resolving the actual cast.
+    const profileIds = datePrompt ? dateParticipantIds : groupMode ? (recallSpeakers || bandIds) : [body.characterId || characterId];
+    const publicUpdates = await recentProfiles.forStory(body, dateYear)(profileIds);
     const dateSystem = !datePrompt ? "" : [
       hasUploadedSimulator ? baseSystemPrompt : TAIWAN_LANGUAGE_RULE,
       uploadedDocumentsPrompt,
@@ -6136,12 +6145,14 @@ export default {
       hasUploadedSimulator||!dateHistory ? "" : buildEraSections({...storySettings,storyWorld:storySettings.storyWorld==="entertainment"?"modern":storySettings.storyWorld},characterId,promptQuery,false,false,dateParticipantIds).inline,
       !hasUploadedSimulator&&dateParticipantIds.length===1&&dateParticipantIds[0]==="monster"&&characterId==="monster" ? buildMemoryPrompt(memories) : "",
       dateSceneDynamicPrompt,
+      publicUpdates,
       uploadedSimulatorPriorityPrompt,
       hasUploadedSimulator ? "" : buildCharacterIdentityGuard(dateParticipantIds[0],dateParticipantIds.length>1,dateParticipantIds)
     ].filter(Boolean).join("\n\n");
     const finalSystemPrompt = dateSystem || linePrefix + "\n\n" + [
       voomPostDynamicPrompt,
       dateSceneDynamicPrompt,
+      publicUpdates,
       directCache ? groupSharedContextPrompt : "",
       directCache ? voomPrompt : "",
       dynamicSystemPrompt,

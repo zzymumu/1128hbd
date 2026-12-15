@@ -2578,7 +2578,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   <script src="assets/novel-books.js?v=7"></script>
   <script src="assets/novel-simulator.js?v=12"></script>
   <link rel="stylesheet" href="assets/story-book.css?v=20261215k1">
-  <script src="assets/story-book.js?v=20261215k1"></script>
+  <script src="assets/story-book.js?v=20261215profiles"></script>
   <link rel="stylesheet" href="assets/photos.css?v=20261213b">
   <link rel="stylesheet" href="assets/photo-sharing.css?v=20261213b">
   <script defer src="assets/photo-sharing.js?v=20261213b"></script>
@@ -3301,7 +3301,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     {id:"modern",label:"現代平行世界"},{id:"campus",label:"校園／學生生活"},{id:"entertainment",label:"娛樂圈／音樂產業"},
     {id:"workplace",label:"職場／工作場合"},{id:"fantasy",label:"架空／奇幻世界"},{id:"custom",label:"自訂世界"}
   ];
-  const LINE_STORY_TIMELINES=Array.from({length:35}, (_,index)=>({id:String(1992+index),label:(1992+index)+" 年"}));
+  const LINE_STORY_TIMELINES=Array.from({length:(window.StoryBook?.yearLimit?.()||2026)-1991}, (_,index)=>({id:String(1992+index),label:(1992+index)+" 年"}));
   const LINE_STORY_TONES=[
     {id:"natural",label:"自然生活化"},{id:"slow_burn",label:"慢熱曖昧"},{id:"sweet",label:"甜蜜親近"},
     {id:"dramatic",label:"戲劇張力"},{id:"comedy",label:"輕鬆幽默"},{id:"realistic",label:"寫實克制"},{id:"custom",label:"自訂風格"}
@@ -3984,7 +3984,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
   const year = String(value ?? "");
   if (/^\d{4}$/.test(year)) {
     const numericYear = Number(year);
-    if (numericYear >= 1992 && numericYear <= 2026) return year;
+    if (numericYear >= 1992 && numericYear <= (window.StoryBook?.yearLimit?.()||2026)) return year;
     if (numericYear === 1990 || numericYear === 1991) return "1992";
   }
   return Object.hasOwn(periods, year) ? periods[year] : legacy ? "1992" : "2026";
@@ -4113,7 +4113,7 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
       memories:normalizeLineMemories(saved.memories),
       callSettings:normalizeLineCallSettings(saved.callSettings),
       proactiveSettings:normalizeLineProactiveSettings(saved.proactiveSettings),
-      storySettings:normalizeLineStorySettings(saved.storySettings),
+      storySettings:normalizeLineStorySettings(!Object.keys(saved).length&&!Object.keys(legacy).length?{storyPeriod:String(window.StoryBook?.yearLimit?.()||2026)}:saved.storySettings),
       groupFriendStates:normalizeLineGroupFriendStates(saved.groupFriendStates)
     };
   }
@@ -17805,7 +17805,7 @@ function bshopProductCard(id,item){
     // The new slot deliberately has no fields from the previous phone.
     const now=Date.now(),next=snapshot.id;
     const blank={id:next,app:LINE_STORY_SAVE_APP,version:1,branch:true,branchId:next,livePhone:true,
-      auto:false,name,sourceStoryName:name,sourceStoryId:"main",storySettings:normalizeLineStorySettings({}),
+      auto:false,name,sourceStoryName:name,sourceStoryId:"main",storySettings:normalizeLineStorySettings({storyPeriod:String(window.StoryBook?.yearLimit?.()||2026)}),
       createdAt:now,updatedAt:now,stats:{chats:0,voom:0,calls:0,photos:0,documents:0}};
     await bookBackupBeforeNew(snapshot,base,[base,blank]);
     StoryPhone.alias(base.id);
