@@ -6062,7 +6062,9 @@ export default {
     } catch {
       return reply({ error: "請求格式不正確。" }, 400, origin);
     }
-    if (body.gameCatalog === true) {
+    // Even a malformed simulator request must never enter another prompt builder.
+    const novelRequest = Object.hasOwn(body ?? {}, "novelSimulator");
+    if (!novelRequest && body.gameCatalog === true) {
       const catalogApiConfig = sanitizePlayerApiConfig(body.apiConfig);
       if (!catalogApiConfig) return reply({ error: "請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key 和模型名稱。" }, 401, origin);
       try {
@@ -6078,7 +6080,7 @@ export default {
     // Generate prose and actions together, isolated from LINE. Missing priest choices
     // are filled from story progress without another model call or turn.
     // Retries use the state before the turn, never a second automatic continuation.
-    if (body.novelSimulator != null) {
+    if (novelRequest) {
       if (origin !== ALLOWED_ORIGIN) return reply({error:"Forbidden"},403,origin);
       return novelTurn(body.novelSimulator, messages => requestPlayerCompletion(apiConfig, apiConfig.model, messages, {
         maxTokens:body.novelSimulator.book==="years"?6500:body.novelSimulator.task==="plan"?3800:5500, jsonMode:true, signal:AbortSignal.timeout(125000)
