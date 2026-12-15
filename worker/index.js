@@ -6138,8 +6138,9 @@ export default {
     ].filter(Boolean).join("\n\n");
     // Dates have a narrator, not a direct-message speaker. Resolve the whole
     // cast from this story; the first chip only routes the network request.
-    // Append only to the variable part of the prompt, after resolving the actual cast.
-    const profileIds = datePrompt ? dateParticipantIds : groupMode ? (recallSpeakers || bandIds) : [body.characterId || characterId];
+    // Include the complete public archive for this cast in the dynamic prompt.
+    const profileIds = body.channelMode === "date" ? dateParticipantIds
+      : groupMode ? (recallSpeakers ?? bandIds) : [body.characterId || characterId];
     const publicUpdates = await recentProfiles.forStory(body, dateYear)(profileIds);
     const dateSystem = !datePrompt ? "" : [
       hasUploadedSimulator ? baseSystemPrompt : TAIWAN_LANGUAGE_RULE,
