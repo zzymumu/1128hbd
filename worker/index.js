@@ -5733,7 +5733,10 @@ export default {
 
     // The LINE account and friend screens check the D1 binding before opening.
     if (request.method === "GET" && url.pathname === "/health") {
-      if (url.searchParams.get("profiles") === "1") return reply(await recentProfiles.status(), 200, origin);
+      if (url.searchParams.get("profiles") === "1") {
+        const profiles = await recentProfiles.status();
+        return reply(profiles, profiles.loaded ? 200 : 503, origin);
+      }
       return reply({ ok: true, service: "1128hbd-line-ai", socialStorageConfigured: !!env.DB }, 200, origin);
     }
 
