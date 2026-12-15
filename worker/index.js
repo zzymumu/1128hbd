@@ -5869,6 +5869,11 @@ export default {
 
     if (url.pathname.startsWith("/push/")) return await handleLinePushRequest(request, env, url, origin, (data, status) => reply(data, status, origin));
 
+    // The LINE account and friend screens check the D1 binding before opening.
+    if (request.method === "GET" && url.pathname === "/health") {
+      return reply({ ok: true, service: "1128hbd-line-ai", socialStorageConfigured: !!env.DB }, 200, origin);
+    }
+
     if (url.pathname.startsWith("/social/")) {
       return await handleSocialRequest(request, env, url, origin);
     }
