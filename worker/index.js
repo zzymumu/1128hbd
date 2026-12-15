@@ -1,3 +1,4 @@
+import { dateOptions, dateManuscriptMessages, dateRepair, readDatePassage } from "./date-writing.js";
 import { novelTurn } from "./novel-simulator.js";
 import { relayEndpoints, validRelayKey } from "../assets/relay-url.js";
 import { listRelayModels, adaptRelayParameters, relayTestError } from "./relay.js";
@@ -1317,6 +1318,8 @@ function buildUploadedSimulatorModePrompt(characterId, groupMode, options = {}) 
       lines.push(
         "【多人約會輸出協定】只輸出約會互動小說 JSON paragraphs，不要 Markdown 或額外說明。每個 dialogue 段必須標示 speaker（同行角色 ID）及 speakerName（文件中的正式角色姓名）；旁白與動作描寫依約會系統格式。每位角色只按文件中的設定行動，不得把其他人的性格或經歷混到他身上。"
       );
+    } else if (options.channelMode === "date") {
+      lines.push("【單人約會角色路由】只有妳與本次選擇的「"+selectedName+"」在場，人物依上傳文件設定。使用當面約會的小說格式。");
     } else {
       lines.push(
         "【本輪角色路由】本輪訊息送往「" + selectedName + "」的私聊。角色 ID 只供程式分流，不是人設來源；必須從上傳文件辨認這位角色的正式身份與演繹方式。若文件沒有定義這位角色，先簡短確認，不得套用內建角色卡。"
@@ -2703,81 +2706,6 @@ function buildRealTimeTonePrompt(currentTime, channelMode, groupMode) {
     "- 這是玩家手機的真實本地時鐘，不是故事世界的時間機器。若故事線指定了年份、日期、時代或場景時間，一律以故事設定為準；不得把手機日期／年份帶進歷史故事、改寫時間線或自行推進劇情。手機時鐘只作為當下互動氛圍參考。"
   ].join("\n");
 }
-
-function dateManuscriptMessages(history) {
-  if (!history.length || history.some(item => typeof item.content !== "string")) return history;
-  const earlier = history.slice(0, -1);
-  const manuscript = earlier.filter((item, index) =>
-    !(index === 0 && item.role === "user" && ["接續這段約會。", "從抵達目的地的第一刻寫起，留給我回應。"].includes(item.content))
-  ).map(item => item.role === "assistant" ? item.content : "〔妳之前寫下的動作或話〕" + item.content);
-  const entry = history[history.length - 1].content;
-  const context = manuscript.length ? "〔本章已寫到這裡〕\n" + manuscript.join("\n\n") + "\n\n" : "";
-  return [{role:"user",content:context + "〔妳這一刻的輸入〕\n" + entry}];
-}
-
-function maskDateNarrationPlayerName(text, playerName) {
-  const name = typeof playerName === "string" ? playerName.trim() : "";
-  if (!name || name === "妳" || name.length < 2) return String(text || "");
-  return String(text || "").split(name).join("妳");
-}
-
-function readDatePassage(raw, allowedSpeakerIds = [], playerName = "") {
-  const source = String(raw || "").trim().replace(/^```(?:json)?\s*|\s*```$/gi, "");
-  let scene;
-  try {
-    scene = JSON.parse(source);
-  } catch {
-    return "";
-  }
-  const paragraphs = scene?.paragraphs;
-  if (!Array.isArray(paragraphs) || !paragraphs.length) return "";
-  const speakerNames = {
-    monster: "溫尚翊",
-    ashin: "陳信宏",
-    masa: "瑪莎",
-    stone: "石錦航",
-    guanyou: "劉冠佑"
-  };
-  const multi = allowedSpeakerIds.length > 1;
-  const lines = [];
-  const narration = [];
-  let proseLength = 0, dialogueLength = 0, proseCount = 0;
-  for (const part of paragraphs) {
-    const text = typeof part?.text === "string" ? part.text.trim() : "";
-    if (!text) return "";
-    if (part.kind === "narration" && !/[「」“”"]/.test(text)) {
-      narration.push(text);
-      proseLength += text.length;
-      proseCount++;
-      // 只清理旁白中的玩家姓名；角色 dialogue 段落保留自然稱呼。
-      lines.push(maskDateNarrationPlayerName(text, playerName));
-    } else if (part.kind === "dialogue") {
-      const speakerId = typeof part.speaker === "string" ? part.speaker.trim() : "";
-      let speakerPrefix = "";
-      if (speakerId) {
-        if (!allowedSpeakerIds.includes(speakerId)) return "";
-        const providedName = typeof part.speakerName === "string"
-          ? part.speakerName.replace(/[\r\n「」“”"：:]/g, "").trim().slice(0, 24)
-          : "";
-        const speakerName = providedName || speakerNames[speakerId] || "";
-        if (!speakerName) return "";
-        speakerPrefix = speakerName + "：";
-      } else if (multi) {
-        return "";
-      }
-      dialogueLength += text.length;
-      lines.push(speakerPrefix + "「" + text.replace(/^[「“"]|[」”"]$/g, "") + "」");
-    } else return "";
-  }
-  const excerpts = [scene.actionText, scene.expressionText];
-  if (scene.actionText === scene.expressionText || !excerpts.every(excerpt =>
-    typeof excerpt === "string" && excerpt.trim().length >= 2 && narration.some(text => text.includes(excerpt.trim()))
-  )) return "";
-  const maxParagraphs = multi ? 7 : 5;
-  const maxLength = multi ? 520 : 380;
-  return proseCount >= 1 && proseCount <= 3 && paragraphs.length <= maxParagraphs && proseLength + dialogueLength <= maxLength ? lines.join("\n\n") : "";
-}
-
 
 function readDateRelationshipUpdates(raw, allowedSpeakerIds = []) {
   const source = String(raw || "").trim().replace(/^```(?:json)?\s*|\s*```$/gi, "");
@@ -6137,7 +6065,8 @@ export default {
     const voiceReplyRequested = explicitVoiceRequest || voiceReplyMode;
     const requestedCount = explicitVoiceRequest ? requestedVoiceCount(latestText) : 0;
     const proactiveVoiceEligible = characterId === "monster" && body.proactiveVoiceEligible === true && !explicitVoiceRequest && !(body.storySettings && body.storySettings.outputMode === "story");
-    const baseSystemPrompt = hasUploadedSimulator
+    const dateChannel = body.channelMode === "date";
+    const baseCard = hasUploadedSimulator
       ? buildUploadedSimulatorModePrompt(characterId, groupMode, {
           friendRequestMode,
           friendRequestTargetId,
@@ -6146,9 +6075,16 @@ export default {
           channelMode: body.channelMode,
           dateParticipants: body.dateParticipants,
           requestSongRecommendation: body.requestSongRecommendation === true,
-          allowTransfer: characterId === "monster" && !voiceReplyRequested && body.gameShopPay !== true
+          allowTransfer: !dateChannel && characterId === "monster" && !voiceReplyRequested && body.gameShopPay !== true
         })
       : groupMode ? buildGroupCharacterPersonaPrompt() + GROUP_CHAT_PROMPT : characterId === "monster" ? buildMonsterCharacterPrompt(promptQuery) : characterId === "masa" ? MASA_CHARACTER_PROMPT : (INDIVIDUAL_MEMBER_PROMPTS[characterId] || INDIVIDUAL_MEMBER_PROMPTS.ashin);
+    // Only filter chat delivery rules on built-in cards. Player documents
+    // and all personal history stay intact.
+    const baseSystemPrompt = dateChannel && !hasUploadedSimulator
+      ? characterId==="monster"
+        ? baseCard.split("\n").filter(line=>!/^-(?: 句子長短要像真人聊天| 不寫旁白動作| LINE 對話中絕對不能出現)/.test(line)).join("\n")
+        : removePrivateChannelInstructionsFromPersonaPrompt(baseCard)
+      : baseCard;
     const storySettings = sanitizeStorySettings(body.storySettings);
     const cacheLine = isDeepSeekLineTurn(apiConfig, body);
     const directCache = cacheLine && !groupMode;
@@ -6157,7 +6093,7 @@ export default {
     const era = hasUploadedSimulator || ashinPrivateChat ? {}
       : buildEraSections(storySettings, characterId, promptQuery, stableMemories, directCache);
     const storyMode = !groupMode && !friendRequestMode && (!body.channelMode || body.channelMode === "date") && !body.gameShopPay && !body.requestSongRecommendation && storySettings.outputMode === "story" && !voiceReplyRequested && !ashinPrivateChat;
-    const lineTransferPrompt = characterId === "monster" && !voiceReplyRequested ? [
+    const lineTransferPrompt = !dateChannel && characterId === "monster" && !voiceReplyRequested ? [
       "【LINE 模擬轉帳功能】",
       "- 你可以在一對一 LINE 私訊中，依照當下對話自然地主動轉一筆模擬新台幣給玩家；一般聊天和沉浸式劇情模式都可以使用，這只是遊戲內的虛構互動，不涉及真實金流。",
       "- 不要每輪都轉帳。只在她提到餐費、車費、生活開銷、想買的東西、你想請她，或你確實想用實際行動照顧她等合理情境使用；她明確請你轉帳時，也可以依目前關係和情境決定。",
@@ -6171,12 +6107,12 @@ export default {
       "- 聊天歷史中的既有轉帳卡片描述只是系統背景，不是要傳給玩家的訊息；不要照抄或另發「你曾傳給她一筆 NT$... 的模擬轉帳」等內部摘要，轉帳卡片已負責呈現狀態。",
       "- 不要向玩家解釋標記或系統；不要在語音通話或群聊使用這個功能。"
     ].join("\n") : "";
-    const lineTransferPendingPrompt = hasPendingLineTransfer ? [
+    const lineTransferPendingPrompt = !dateChannel && hasPendingLineTransfer ? [
       "【已有待接收轉帳｜禁止重複轉帳】",
       "玩家目前已經有一筆尚未接收或退回的 LINE 轉帳卡片。這筆卡片仍然有效，不要因為她尚未按接收就再轉一次。",
       "本輪禁止輸出任何 [[LINE_TRANSFER:...]] 標記，也不要聲稱又轉了一筆。正常聊天即可；若她提到這筆款項，自然提醒她可以慢慢決定是否接收或退回。"
     ].join("\n") : "";
-    const lineTransferRequestPrompt = requestedLineTransferAmount > 0 ? [
+    const lineTransferRequestPrompt = !dateChannel && requestedLineTransferAmount > 0 ? [
       "【本輪轉帳金額鎖定】",
       "玩家本輪指定的轉帳金額是 NT$ " + requestedLineTransferAmount + "。如果你本輪決定完成轉帳，卡片標記必須使用這個完整金額，不得改成 1 元或其他玩笑數字。",
       "只把玩家明確指定的金額當成轉帳金額；其他玩笑、比喻或無關數字都不能覆蓋它。"
@@ -6221,7 +6157,7 @@ export default {
       !hasUploadedSimulator && groupMode ? groupFriendRequestPrompt : "",
       cacheLine ? "" : groupSharedContextPrompt,
       cacheLine ? "" : era.inline,
-      hasUploadedSimulator || characterId !== "monster" ? "" : makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested),
+      dateChannel || hasUploadedSimulator || characterId !== "monster" ? "" : makeVoicePrompt(proactiveVoiceEligible, voiceReplyRequested),
       hasUploadedSimulator || characterId !== "monster" ? "" : voiceCallPrompt,
       cacheLine ? currentDatePrompt : voomPrompt,
       directCache ? "" : buildInteractionSurfacePrompt(body.channelMode, groupMode),
@@ -6325,9 +6261,8 @@ export default {
       "【小說節奏】以動作推進場面，必要時加入一個真正影響互動的環境細節，例如光線、聲音、人群、風、溫度或手邊物件；不要羅列景物。台詞照各角色本人口吻，可先說話再敘事，也可以邊做事邊說；允許玩笑、停頓、打斷或短暫沉默，不要句句漂亮、句句深情或每輪反問。避免長篇心理分析、空泛形容詞和堆砌比喻。",
       "不得替妳寫動作、神態、台詞、心情或想法，也不能替妳決定答應、拒絕、靠近、親吻等重要行動；在妳能自然接話或行動的位置停下。"
     ].filter(Boolean).join("\n") : "";
-    const dateFormat = dateParticipantIds.length > 1
-      ? '多人場景每輪通常 2 至 5 個自然短段，敘事與台詞依現場節奏交錯；目標約 280 至 420 字，快速互動可更短，情境需要最多 520 字，不要湊字或堆砌形容詞。至少一段敘事，並包含一個具體身體動作及一個不同的可見神態；每輪至少讓兩位同行角色透過動作、神態或台詞參與，但不必人人開口。旁白以角色姓名稱呼角色，玩家用「妳」。輸出 JSON 物件，paragraphs 陣列依閱讀順序，每段有 kind（narration 或 dialogue）與 text；每個 dialogue 段另含 speaker（同行角色 ID）和 speakerName（該角色在生效設定中的姓名），不得替未同行角色發言。台詞不加引號。物件另含 actionText 和 expressionText，分別逐字摘錄旁白中描寫角色具體動作、可見神態的兩個不同短語，兩者都必須能在 narration 原文找到。另含 relationshipUpdates 物件：sceneSummary 為本輪實際發生的簡短摘要；characters 陣列中每位同行角色各有一筆 characterId、bond、feeling、jealousy、notableMemory、unresolved、nextTime；dynamics 陣列記錄本輪實際可見的角色間互動，欄位為 between（兩個同行角色 ID）、summary、event。只記錄本輪文本能支持的事實與情緒，欄位沒有變化時留空字串，不得推測未說出口的秘密或永久改寫關係。'
-      : '每輪通常以 2 至 4 個自然短段呈現（敘事與台詞分段，先後依現場節奏；安靜時可以只有敘事段）。目標約 220 至 320 字，快速接話可更短，情境需要最多 380 字；不要湊字、重複前文或堆砌形容詞。至少一段敘事，且敘事必須同時包含一個符合人設的具體身體動作，以及一個與之相連但不同的可見神態，不能只寫心理或情緒判斷。旁白以角色姓名稱呼角色，不用角色第一人稱「我」敘事；玩家用「妳」。輸出 JSON 物件，paragraphs 陣列依閱讀順序，每段有 kind（narration 或 dialogue）與 text，台詞不加引號。物件另含 actionText 和 expressionText，分別逐字摘錄旁白中描寫角色具體動作、可見神態的兩個不同短語；兩者都必須能在 narration 原文找到，不可相同，也不可使用抽象心理詞。另含 relationshipUpdates 物件：sceneSummary 為本輪實際發生的簡短摘要；characters 陣列中該角色一筆 characterId、bond、feeling、jealousy、notableMemory、unresolved、nextTime。只記錄本輪文本能支持的事實與情緒，欄位沒有變化時留空字串，不得推測未說出口的秘密或永久改寫關係。';
+    const dateWriting = datePrompt ? dateOptions(body.dateWriting,dateParticipantIds.length>1) : null;
+    if (datePrompt && !dateWriting) return reply({error:"請確認約會文筆與篇幅設定，提示詞限 2,000 字"},400,origin);
     const staticSystemPrompt = systemPrompt + storyWritingPrompt
       + (!directCache && commerceContextPrompt ? "\n" + COMMERCE_PERSONA_PRIORITY_PROMPT : "")
       + uploadedDocumentsPrompt;
@@ -6336,7 +6271,7 @@ export default {
       : "";
     const dateSceneDynamicPrompt = datePrompt ? [
       datePrompt,
-      dateFormat,
+      dateWriting.format,
       "【本幕定位】當前地點是「" + String(body.datePlace || "").slice(0,80) + "」，本幕同行名單只有妳和 " + dateRoster + "。上傳文件決定人設與世界觀；文件範例、群聊、過往約會都不是本次的開場或同行名單。開場要讓讀者從具體動作認出所選場所。夜市從攤位街景寫起，電影院從售票、候場或影廳寫起，其他地點依其本身特徵安排；不要自行改成住宿行程。續寫只承接本章與玩家本輪輸入。摘要和關係更新只記錄本輪正文已發生的事。"
     ].join("\n") : "";
     const uploadedSimulatorPriorityPrompt = hasUploadedSimulator
@@ -6456,7 +6391,7 @@ export default {
     const hasImages = imageCount > 0;
     const selectedModel = hasImages ? (apiConfig.visionModel || apiConfig.model) : apiConfig.model;
 
-    const generationMessages = datePrompt ? dateManuscriptMessages(messages) : messages;
+    const generationMessages = datePrompt ? dateManuscriptMessages(messages,dateWriting) : messages;
     const storyLayout = directCache && storyMode && !hasUploadedSimulator
       ? await storyLineLayout(finalSystemPrompt, linePrefix, generationMessages, selectedModel, hasImages ? null : body.lineStoryCache)
       : {};
@@ -6466,12 +6401,12 @@ export default {
     const providerRequestStartedAt = Date.now();
     try {
       const deepSeekController = new AbortController();
-      const deepSeekTimeoutMs = datePrompt ? 120000 : hasImages ? 45000 : 20000;
+      const deepSeekTimeoutMs = datePrompt ? 150000 : hasImages ? 45000 : 20000;
       const deepSeekTimeoutId = setTimeout(() => deepSeekController.abort(), deepSeekTimeoutMs);
       let upstream, result;
       try {
         upstream = await requestPlayerCompletion(apiConfig, selectedModel,
-          promptMessages, { maxTokens: datePrompt ? (dateParticipantIds.length > 1 ? 2500 : 1800) : gamePaymentTurn ? 220 : friendRequestMode ? 180 : groupMode ? 420 : voiceReplyMode ? 140 : characterId === "monster" ? 360 : 220, temperature: 0.9, signal: deepSeekController.signal, jsonMode: Boolean(datePrompt), storyReceipt:storyLayout.receipt });
+          promptMessages, { maxTokens: datePrompt ? dateWriting.maxTokens : gamePaymentTurn ? 220 : friendRequestMode ? 180 : groupMode ? 420 : voiceReplyMode ? 140 : characterId === "monster" ? 360 : 220, temperature: 0.9, signal: deepSeekController.signal, jsonMode: Boolean(datePrompt), storyReceipt:storyLayout.receipt });
         if (!upstream.ok) {
           const retryableDateFailure = Boolean(datePrompt && [408, 425, 500, 502, 503, 504].includes(upstream.status));
           return reply({
@@ -6503,24 +6438,19 @@ export default {
         return reply({ error: "這則訊息沒有成功送達，再試一次好不好？" }, 502, origin);
       }
       if (datePrompt) {
-        let passage = readDatePassage(text, dateParticipantIds, storySettings.playerName);
+        let passage = readDatePassage(text, dateParticipantIds, storySettings.playerName, dateWriting);
         let relationshipUpdates = readDateRelationshipUpdates(text, dateParticipantIds);
         if (!passage && text?.trim()) {
-          const revision = [
-            { role: "system", content: finalSystemPrompt },
-            ...generationMessages,
-            { role: "assistant", content: text.slice(0, 5000) },
-            { role: "user", content: "重寫同一幕，保留人物、地點、前文連續性與妳剛才的行動。補足符合該角色人設的具體身體動作與可見神態，避開通用微笑、凝視、臉紅等套句；旁白不替妳反應，也不重播前文。" + dateFormat }
-          ];
-          const revised = await requestPlayerCompletion(apiConfig, selectedModel, revision, {maxTokens:1400, jsonMode:true, signal:AbortSignal.timeout(90000)});
+          const revision = dateRepair([{role:"system",content:finalSystemPrompt},...generationMessages],dateWriting);
+          const revised = await requestPlayerCompletion(apiConfig, selectedModel, revision, {maxTokens:dateWriting.maxTokens, jsonMode:true, signal:AbortSignal.timeout(150000)});
           if (revised.ok) {
             const value = (await revised.json()).choices?.[0]?.message?.content;
             const revisedText = Array.isArray(value) ? value.map(part=>part.text || "").join("") : value;
-            passage = readDatePassage(revisedText, dateParticipantIds, storySettings.playerName);
+            passage = readDatePassage(revisedText, dateParticipantIds, storySettings.playerName, dateWriting);
             relationshipUpdates = readDateRelationshipUpdates(revisedText, dateParticipantIds);
           }
         }
-        if (!passage) return reply({error:"這一段未能完成小說敘述，請再試一次", errorCode:"DATE_FORMAT", retryable:false}, 502, origin);
+        if (!passage) return reply({error:"這一幕的篇幅或格式還不完整，妳的輸入已保留，請再試一次", errorCode:"DATE_FORMAT", retryable:false}, 502, origin);
         return reply({reply:convertToTraditionalTaiwan(passage), relationshipUpdates, storyMode:true}, 200, origin);
       }
       if (gamePaymentTurn) {
