@@ -1,3 +1,4 @@
+import { characterBallots, socialPollRequest, socialPollStates } from "./line-polls.js";
 import { dateCast, dateEvidence } from "./date-cast.js";
 import { dateOptions, dateManuscriptMessages, finishDate } from "./date-writing.js";
 import { novelTurn } from "./novel-simulator.js";
@@ -3616,6 +3617,10 @@ async function handleSocialRequest(request, env, url, origin) {
       return reply({ ok: true, conversations }, 200, origin);
     }
 
+    if (path === "/social/polls" && (method === "GET" || method === "POST")) {
+      return await socialPollRequest(db,playerId,method,url,body,(data,status)=>reply(data,status,origin));
+    }
+
     if (method === "GET" && path === "/social/messages") {
       const conversationId = socialCleanText(url.searchParams.get("conversationId"), 80);
       const member = await db.prepare(
@@ -3655,6 +3660,11 @@ async function handleSocialRequest(request, env, url, origin) {
           readTotal: others.length, read: others.length > 0 && readBy === others.length
         };
       });
+      const polls=await socialPollStates(db,conversationId,playerId,rows.results||[]);
+      for(const entry of polls){
+        const message=messages.find(m=>m.id===entry.messageId);
+        if(message)message.pollState={ballots:entry.ballots};
+      }
       return reply({ ok: true, messages }, 200, origin);
     }
 
@@ -6016,6 +6026,14 @@ export default {
       return novelTurn(body.novelSimulator, (messages,maxTokens) => requestPlayerCompletion(apiConfig, apiConfig.model, messages, {
         maxTokens, jsonMode:true, signal:AbortSignal.timeout(maxTokens>6500?160000:125000)
       }), convertToTraditionalTaiwan, (data,status)=>reply(data,status,origin));
+    }
+    if(body.groupPoll){
+      const respond=(data,status)=>reply(data,status,origin);
+      try{
+        const votes=await characterBallots(body.groupPoll,buildGroupCharacterPersonaPrompt,
+          (system,text)=>roleFriendCompletion(apiConfig,system,text,"",true));
+        return respond(votes,200);
+      }catch(error){return respond({error:error.message},502)}
     }
     if(body.roleFriendChat===true){
       try{return reply(await roleFriendReplies(body,apiConfig),200,origin);}
