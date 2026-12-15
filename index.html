@@ -5213,207 +5213,24 @@ html.ios-home-launch :is(.home-wallpaper,.wallpaper){inset:0;height:auto}
     }
   }
 
-  function createLineTransferMessage(raw,time,sourceMessageTime){
-    if(lineActiveCharacterId!=="monster"||!raw||typeof raw!=="object")return null;
-    const amount=Number(raw.amount);
+  // Keep this turn's transfer separate from old chat text, quotes and other players.
+  function lineTransferContext(pending,messages,characterId){
+    const lead=characterId==="monster";
+    const hasPendingLineTransfer=lead&&lineOwnedRows(messages,characterId).some(m=>
+      m.type==="transfer"&&m.transfer&&(m.transfer.status||"pending")==="pending");
+    const enabled=lead&&!hasPendingLineTransfer&&pending.type==="text"&&!pending.requestSongRecommendation;
+    return {hasPendingLineTransfer,lineTransferTurn:enabled?crypto.randomUUID():""};
+  }
+  function createLineTransferMessage(raw,turnId,messages,time,sourceMessageTime){
+    if(!turnId||raw?.turnId!==turnId)return null;
+    const amount=raw.amount;
     if(!Number.isSafeInteger(amount)||amount<=0||amount>999999999)return null;
-    const id="line-transfer-"+Date.now()+"-"+Math.random().toString(36).slice(2,9);
+    const id="line-transfer-"+turnId;
+    if(lineOwnedRows(messages,"monster").some(m=>m.type==="transfer"&&m.transfer&&
+      (m.transfer.id===id||(m.transfer.status||"pending")==="pending")))return null;
     const note=String(raw.note||"").trim().slice(0,80);
     const transfer={id,amount,note,status:"pending",fromCharacterId:"monster",fromName:lineDisplayNameFor("monster"),createdAt:Date.now(),processedAt:0,sourceMessageTime:Number(sourceMessageTime)||0};
     return {role:"assistant",type:"transfer",content:lineDisplayNameFor("monster")+"轉給妳 NT$"+lineFormatTWD(amount)+(note?"（"+note+"）":""),transfer,time:Number(time)||Date.now()};
-  }
-  function lineTransferClaimText(value){
-    const text=String(value||"").replace(/\s+/g," ");
-    if(/(?:沒有|没有|沒|没|尚未|還沒|还没|不會|不会|不想|不要|不用|打算|準備|准备|想|要不要|可以|能不能|等一下|等下|待會|待会|晚點|晚点|之後|之后|下次|再).{0,16}(?:轉帳|转帐|轉賬|转账|轉給|转给|匯款|汇款|匯給|汇给|轉過去|转过去|匯過去|汇过去|轉了|转了|匯了|汇了|轉一筆|转一笔|匯一筆|汇一笔)/.test(text))return false;
-    return /(?:我.{0,8}(?:已經|已经|已|剛剛|刚刚|剛才|刚才)?(?:轉|转|匯|汇|打款)(?:了|好|過去|过去|完成|成功|囉|啦)|我.{0,8}(?:轉|转|匯|汇)(?:了)?一[筆笔](?:了|囉|啦|好)|(?:已經|已经|已|剛剛|刚刚|剛才|刚才)(?:轉帳|转帐|轉賬|转账|轉給(?:妳|你|她)?|转给(?:妳|你|她)?|匯款|汇款|匯給(?:妳|你|她)?|汇给(?:妳|你|她)?)(?:了|好|完成|成功)?|(?:已經|已经|已|剛剛|刚刚|剛才|刚才)(?:轉|转|匯|汇)(?:了)?一[筆笔](?:了|囉|啦|好)?|(?:轉了|转了|匯了|汇了|轉好|转好|匯好|汇好|轉過去了|转过去了|匯過去了|汇过去了)|(?:轉給|转给|匯給|汇给)(?:妳|你|她)(?:了|囉|啦|好)|(?:轉帳|转帐|轉賬|转账|匯款|汇款)(?:已完成|完成|成功)|又(?:轉|转|匯|汇)(?:了)?一[筆笔])/.test(text);
-  }
-  function lineParseChineseTransferAmount(value){
-    const raw=String(value||"").replace(/,/g,"").replace(/\s+/g,"");
-    const digits={"零":0,"〇":0,"一":1,"二":2,"兩":2,"两":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9};
-    const units={"十":10,"百":100,"千":1000,"萬":10000,"万":10000};
-    let total=0,section=0,number=0;
-    for(let index=0;index<raw.length;){
-      if(/[0-9.]/.test(raw[index])){
-        let end=index+1;
-        while(end<raw.length&&/[0-9.]/.test(raw[end]))end++;
-        const parsed=Number(raw.slice(index,end));
-        if(!Number.isFinite(parsed))return 0;
-        number=parsed;index=end;continue;
-      }
-      const char=raw[index];
-      if(Object.prototype.hasOwnProperty.call(digits,char)){number=digits[char];index++;continue}
-      const unit=units[char];if(!unit)return 0;
-      if(unit===10000){section+=number;total+=(section||1)*unit;section=0;number=0}
-      else{section+=(number||(unit===10?1:0))*unit;number=0}
-      index++;
-    }
-    const result=total+section+number;
-    return Number.isSafeInteger(result)&&result>0&&result<=999999999?result:0;
-  }
-function lineParseExplicitTransferAmount(value){
-    const text=String(value||"");
-    const numberToken="(?:(?:[0-9][0-9,]*(?:\\.[0-9]+)?|[零〇一二兩两三四五六七八九]+)(?:[十百千萬万](?:[0-9][0-9,]*(?:\\.[0-9]+)?|[零〇一二兩两三四五六七八九]+)?)*|[十百千萬万]+)";
-    const measureGuard="(?![筆笔次回件個个張张份項项])";
-    const currency="(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?";
-    const transferAction="(?:轉帳|转帐|轉賬|转账|轉給(?:妳|你|她)?|转给(?:妳|你|她)?|轉過去|转过去|轉了|转了|轉好|转好|轉|转|匯款|汇款|匯給(?:妳|你|她)?|汇给(?:妳|你|她)?|匯過去|汇过去|轉過來|转过来|匯過來|汇过来|匯了|汇了|匯好|汇好|匯|汇|打款|打過去|打过去)";
-    const gap="[^0-9零〇一二兩两三四五六七八九十百千萬万]{0,12}";
-    const direct=new RegExp(transferAction+"\\s*"+currency+"\\s*("+numberToken+")"+measureGuard,"gi");
-    const oneBatch=new RegExp("(?:轉|转|匯|汇)(?:了)?一[筆笔]"+gap+currency+"\\s*("+numberToken+")"+measureGuard+"\\s*(?:元|塊錢|塊)?","gi");
-    const reverse=new RegExp("(^|[^0-9零〇一二兩两三四五六七八九十百千萬万])("+numberToken+")"+measureGuard+"\\s*(?:元|塊錢|塊)?\\s*(?:已經|已|剛剛|剛才|剛)?\\s*"+transferAction,"gi");
-    const candidates=[];
-    for(const match of text.matchAll(direct))candidates.push(match[1]);
-    for(const match of text.matchAll(oneBatch))candidates.push(match[1]);
-    for(const match of text.matchAll(reverse))candidates.push(match[2]);
-    for(const raw of candidates){
-      const normalized=String(raw).replace(/,/g,"");
-      const amount=/^\d+$/.test(normalized)?Number(normalized):lineParseChineseTransferAmount(normalized);
-      if(Number.isSafeInteger(amount)&&amount>0&&amount<=999999999)return amount;
-    }
-    return 0;
-  }
-  function lineParseStandaloneTransferAmount(value){
-    const text=String(value||"").trim().replace(/\s+/g," ");
-    const numberToken="(?:(?:[0-9][0-9,]*(?:\\.[0-9]+)?|[零〇一二兩两三四五六七八九]+)(?:[十百千萬万](?:[0-9][0-9,]*(?:\\.[0-9]+)?|[零〇一二兩两三四五六七八九]+)?)*|[十百千萬万]+)";
-    const match=text.match(new RegExp("^(?:(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)\\s*)?("+numberToken+")\\s*(?:元|塊錢|塊|块钱|块|台幣|臺幣)?(?:\\s*(?:就好|就可以|就行|可以|吧|啦|喔|好|好了))?[。！!，,]?$","i"));
-    if(!match)return 0;
-    const raw=String(match[1]).replace(/,/g,"");
-    const amount=/^\d+$/.test(raw)?Number(raw):lineParseChineseTransferAmount(raw);
-    return Number.isSafeInteger(amount)&&amount>0&&amount<=999999999?amount:0;
-  }
-function lineParseTransferAmount(value){
-    const text=String(value||"");
-    const numberToken="(?:(?:[0-9][0-9,]*(?:\\.[0-9]+)?|[零〇一二兩两三四五六七八九]+)(?:[十百千萬万](?:[0-9][0-9,]*(?:\\.[0-9]+)?|[零〇一二兩两三四五六七八九]+)?)*|[十百千萬万]+)";
-    const transferAction="(?:轉帳|转帐|轉賬|转账|轉給(?:妳|你|她)?|转给(?:妳|你|她)?|轉過去|转过去|轉了|转了|轉好|转好|轉|转|匯款|汇款|匯給(?:妳|你|她)?|汇给(?:妳|你|她)?|匯過去|汇过去|轉過來|转过来|匯過來|汇过来|匯了|汇了|匯好|汇好|匯|汇|打款|打過去|打过去)";
-    const gap="[^0-9零〇一二兩两三四五六七八九十百千萬万]{0,12}";
-    const measureGuard="(?![筆笔次回件個个張张份項项])";
-    const patterns=[
-      new RegExp(transferAction+gap+"(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\s*("+numberToken+")"+measureGuard+"\\s*(?:元|塊錢|塊)?","gi"),
-      new RegExp("(?:轉|转|匯|汇)(?:了)?一[筆笔]"+gap+"(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\s*("+numberToken+")"+measureGuard+"\\s*(?:元|塊錢|塊)?","gi"),
-      new RegExp("(?:NT\\$|NTD|TWD|新臺幣|新台幣|台幣|臺幣)?\\s*("+numberToken+")"+measureGuard+"\\s*(?:元|塊錢|塊)?"+gap+"(?:已經|已|剛剛|剛才|剛)?\\s*"+transferAction,"gi")
-    ];
-    const segments=text.split(/[\r\n]+|[。！？!?；;]/u);
-    let lastAmount=0;
-    for(const segment of segments){
-      if(/(?:你曾|妳曾|曾傳給她|曾轉給她|模擬轉帳|模擬轉賬)/.test(segment))continue;
-      let segmentAmount=0;
-      for(const pattern of patterns){
-        const matches=Array.from(segment.matchAll(pattern));
-        if(!matches.length)continue;
-        const raw=String(matches[matches.length-1][1]).replace(/,/g,"");
-        const amount=/^\d+$/.test(raw)?Number(raw):lineParseChineseTransferAmount(raw);
-        if(Number.isSafeInteger(amount)&&amount>0&&amount<=999999999){segmentAmount=amount;break}
-      }
-      if(segmentAmount)lastAmount=segmentAmount;
-    }
-    return lastAmount;
-  }
-  function lineRequestedTransferAmountFromHistory(messages,beforeIndex){
-    const source=Array.isArray(messages)?messages:[];
-    const start=Math.max(0,Number(beforeIndex||0)-16);
-    const history=source.slice(start,Math.max(start,Number(beforeIndex||0)));
-    const contentOf=item=>Array.isArray(item?.content)?item.content.filter(part=>part&&part.type==="text").map(part=>String(part.text||"")).join("\n"):String(item?.content||"");
-    let latestUser=null;
-    for(let i=history.length-1;i>=0;i--){
-      if(history[i]&&history[i].role==="user"){latestUser=history[i];break}
-    }
-    if(latestUser){
-      const direct=lineParseExplicitTransferAmount(contentOf(latestUser))||lineParseTransferAmount(contentOf(latestUser));
-      if(direct)return direct;
-    }
-    for(let i=history.length-1;i>=0;i--){
-      const item=history[i];
-      if(!item||item.role!=="assistant")continue;
-      if(!/(?:要多少|多少(?:錢|钱)|說個數字|说个数字|講個數字|讲个数字|告訴我.*(?:金額|數字)|告诉我.*(?:金额|数字))/.test(contentOf(item)))continue;
-      const answer=history.slice(i+1).find(entry=>entry&&entry.role==="user");
-      if(answer){
-        const text=contentOf(answer);
-        const amount=lineParseStandaloneTransferAmount(text)||lineParseExplicitTransferAmount(text);
-        if(amount)return amount;
-      }
-      break;
-    }
-    return 0;
-  }
-  function backfillMissingLineTransferCards(){
-    const chat=lineStore.chats.monster;
-    if(!chat||!Array.isArray(chat.messages)||!chat.messages.length)return false;
-    const original=chat.messages;
-    const next=[];
-    const linkedTransfers=new Set();
-    let recentAmount=0;
-    let hasPendingTransfer=original.some(item=>item&&item.type==="transfer"&&item.transfer&&String(item.transfer.status||"pending")==="pending");
-    let changed=false;
-    for(let index=0;index<original.length;index++){
-      const message=original[index];
-      if(message&&message.type==="transfer"&&message.transfer){
-        const requestedAmount=lineRequestedTransferAmountFromHistory(original,index);
-        const currentAmount=Number(message.transfer.amount);
-        const correctedAmount=requestedAmount||(currentAmount===1?520:0);
-        const status=String(message.transfer.status||"pending");
-        if(status==="pending"&&Number.isSafeInteger(correctedAmount)&&correctedAmount>0&&currentAmount!==correctedAmount){
-          message.transfer.amount=correctedAmount;
-          const fromName=lineDisplayNameFor(message.transfer.fromCharacterId||"monster");
-          message.content=fromName+"轉給妳 NT$"+lineFormatTWD(correctedAmount)+(message.transfer.note?"（"+String(message.transfer.note).slice(0,80)+"）":"");
-          changed=true;
-        }
-        next.push(message);
-        continue;
-      }
-      next.push(message);
-      if(message&&message.role==="user"){recentAmount=0;continue}
-      if(!message||message.role!=="assistant"||typeof message.content!=="string")continue;
-      const content=message.content;
-      const explicitAmount=lineParseExplicitTransferAmount(content)||lineParseTransferAmount(content);
-      if(explicitAmount)recentAmount=explicitAmount;
-      if(!lineTransferClaimText(content))continue;
-      const sourceTime=Number(message.time)||0;
-      let linkedTransfer=null;
-      if(sourceTime>0){
-        linkedTransfer=original.find(item=>item&&item.type==="transfer"&&item.transfer&&Number(item.transfer.sourceMessageTime)===sourceTime)||null;
-      }
-      if(!linkedTransfer){
-        if(hasPendingTransfer)continue;
-        for(let lookahead=index+1;lookahead<original.length&&lookahead<=index+12;lookahead++){
-          const candidate=original[lookahead];
-          if(candidate&&candidate.role==="user")break;
-          if(candidate&&candidate.type==="transfer"&&candidate.transfer&&!linkedTransfers.has(candidate)){
-            linkedTransfer=candidate;
-            break;
-          }
-        }
-      }
-      if(linkedTransfer){
-        if(linkedTransfers.has(linkedTransfer))continue;
-        linkedTransfers.add(linkedTransfer);
-        const existing=linkedTransfer.transfer;
-        const correctedAmount=explicitAmount||recentAmount;
-        const status=String(existing.status||"pending");
-        if(status==="pending"&&Number.isSafeInteger(correctedAmount)&&correctedAmount>0&&Number(existing.amount)!==correctedAmount){
-          existing.amount=correctedAmount;
-          const fromName=lineDisplayNameFor(existing.fromCharacterId||"monster");
-          linkedTransfer.content=fromName+"轉給妳 NT$"+lineFormatTWD(correctedAmount)+(existing.note?"（"+String(existing.note).slice(0,80)+"）":"");
-          changed=true;
-        }
-        continue;
-      }
-      const amount=explicitAmount||recentAmount||520;
-      const id="line-transfer-backfill-"+(sourceTime||index)+"-"+index;
-      const transfer={
-        id,amount,note:"",status:"pending",fromCharacterId:"monster",
-        fromName:lineDisplayNameFor("monster"),
-        createdAt:sourceTime||Date.now(),processedAt:0,
-        sourceMessageTime:sourceTime
-      };
-      next.push({
-        role:"assistant",type:"transfer",
-        content:lineDisplayNameFor("monster")+"轉給妳 NT$"+lineFormatTWD(amount),
-        transfer,time:sourceTime?sourceTime+1:Date.now()
-      });
-      changed=true;
-      hasPendingTransfer=true;
-    }
-    if(changed)chat.messages=next;
-    return changed;
   }
   function lineTransferCardHtml(message){
     const transfer=message&&message.transfer&&typeof message.transfer==="object"?message.transfer:{};
@@ -5777,9 +5594,6 @@ function lineParseTransferAmount(value){
           lineGroupMessages=normalizeLineGroupMessages(legacyGroup.messages);
           await writeLineHistory(LINE_GROUP_ID,lineGroupMessages);
         }
-        if(!resetAt&&backfillMissingLineTransferCards()){
-          try{await writeLineHistory("monster",lineStore.chats.monster.messages)}catch(error){console.warn("LINE transfer history backfill could not be persisted:",error)}
-        }
         lineHistoryLoaded=true;
         saveLineMetadata();lineUpdateAppUnreadBadge();
         scheduleLineIncomingCall();
@@ -5793,7 +5607,6 @@ function lineParseTransferAmount(value){
           const chat=lineStore.chats[character.id];
           if(chat&&Array.isArray(chat.messages))chat.messages=resetAt?[]:chat.messages.filter(message=>!isLineInternalScaffoldMessage(message));
         });
-        if(!resetAt)backfillMissingLineTransferCards();
         lineGroupMessages=resetAt?[]:normalizeLineGroupMessages(safeReadLineStorage(LINE_GROUP_STORAGE_KEY).messages);
         if(resetAt){try{localStorage.setItem(LINE_GROUP_STORAGE_KEY,JSON.stringify({messages:[]}))}catch(_){}}
         lineHistoryLoaded=true;
@@ -9781,7 +9594,7 @@ function linePageHtml(){
         buildLineHistoryRecallContext(lineOwnedRows(lineGroupMessages,"mayday"),pending.content,"五月天群聊","五月天團員"),
         buildLineCrossSurfaceMemoryContext(sendCharacterId,false,pending.content)
       ].filter(Boolean).join("\n\n").slice(-12000);
-      const hasPendingLineTransfer=sendCharacterId==="monster"&&chatRef.messages.some(item=>item&&item.type==="transfer"&&item.transfer&&String(item.transfer.status||"pending")==="pending");
+      const {lineTransferTurn,hasPendingLineTransfer}=lineTransferContext(pending,chatRef.messages,sendCharacterId);
 
       roleCheckScope(turnOwnerKey);
       chatRef.messages.push(pending);pendingInHistory=true;
@@ -9793,7 +9606,7 @@ function linePageHtml(){
 
       const turnVoom=await lineVoomContextForPrompt();
       roleCheckScope(turnOwnerKey);
-      const response=await lineChatFetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,lineStoryCache,gameShopPay:pending.commerce?.gameShop?.ask===true,characterId:sendCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memories:sendCharacterId==="monster"?lineMonsterMemoriesForPrompt():[],groupContext:buildLineGroupSharedContext(),historyRecallContext:historyRecallContext,voomContext:turnVoom,storySettings:sendCharacterId==="monster"?{...lineStorySettingsForApi(),outputMode:payload.requestSongRecommendation?"line":lineStorySettingsForApi().outputMode}:lineStorySettingsForApi(),ashinRelationshipStatus:sendCharacterId==="ashin"?lineAshinRelationshipStatus:undefined,proactiveVoiceEligible:sendCharacterId==="monster"&&lineCanSendProactiveVoice()&&Math.random()<0.1,requestSongRecommendation:sendCharacterId==="monster"&&payload.requestSongRecommendation===true,hasPendingLineTransfer})});
+      const response=await lineChatFetch(LINE_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...requestContext,lineStoryCache,gameShopPay:pending.commerce?.gameShop?.ask===true,characterId:sendCharacterId,messages:messages,currentTime:getLineDeviceDateTime(),memories:sendCharacterId==="monster"?lineMonsterMemoriesForPrompt():[],groupContext:buildLineGroupSharedContext(),historyRecallContext:historyRecallContext,voomContext:turnVoom,storySettings:sendCharacterId==="monster"?{...lineStorySettingsForApi(),outputMode:payload.requestSongRecommendation?"line":lineStorySettingsForApi().outputMode}:lineStorySettingsForApi(),ashinRelationshipStatus:sendCharacterId==="ashin"?lineAshinRelationshipStatus:undefined,proactiveVoiceEligible:sendCharacterId==="monster"&&lineCanSendProactiveVoice()&&Math.random()<0.1,requestSongRecommendation:sendCharacterId==="monster"&&payload.requestSongRecommendation===true,lineTransferTurn,hasPendingLineTransfer})});
       let data={};try{data=await response.json()}catch{}
       roleCheckScope(turnOwnerKey);
       if(!response.ok)throw new Error(data.error||"訊息暫時沒有送達，請稍後再試");
@@ -9850,7 +9663,7 @@ function linePageHtml(){
       }
       const autoSticker=voiceMessages.length?null:lineAutoStickerForReply(safeReplyText,chatRef.messages,sendCharacterId);
       if(autoSticker)chatRef.messages.push({roleOwner,role:"assistant",...autoSticker,time:now+Math.max(replyParts.length,voiceMessages.length)+0.5});
-      const transferMessage=hasPendingLineTransfer?null:createLineTransferMessage(data.transfer,now+Math.max(replyParts.length,voiceMessages.length)+1,now);
+      const transferMessage=createLineTransferMessage(data.transfer,lineTransferTurn,chatRef.messages,now+Math.max(replyParts.length,voiceMessages.length)+1,now);
       if(transferMessage)chatRef.messages.push({...transferMessage,roleOwner});
       const commercePaymentMessage=lineCreateCommercePaymentMessage(parsedCommercePayment.payment,sendCharacterId,now+Math.max(replyParts.length,voiceMessages.length)+2,chatRef.messages);
       if(commercePaymentMessage)chatRef.messages.push({...commercePaymentMessage,roleOwner});
