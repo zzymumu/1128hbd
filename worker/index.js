@@ -5938,6 +5938,13 @@ export default {
         return respond(votes,200);
       }catch(error){return respond({error:error.message},502)}
     }
+    // Older phones sent the lead's preference for every LINE room. Scope it before building
+    // any prompts (including uploaded stories). Dates and other apps have their own formats.
+    if ((!body.channelMode || body.channelMode === "line") && !body.gameMode &&
+        body.storySettings?.outputMode === "story" &&
+        (body.roleFriendChat === true || (body.characterId || "monster") !== "monster")) {
+      body.storySettings.outputMode = "line";
+    }
     if(body.roleFriendChat===true){
       try{return reply(await roleFriendReplies(body,apiConfig),200,origin);}
       catch(error){return reply({error:error.message},502,origin);}

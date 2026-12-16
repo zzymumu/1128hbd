@@ -131,7 +131,7 @@ test('the actual long Mayday history stays within Worker text and total limits',
   const {runInNewContext}=await import('node:vm');
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   const from=html.indexOf('      const historyLimit=Math.max(0,89960-fixed.length);');
-  const end=html.indexOf('      const requestContext=await lineApiRequestContext();',from);
+  const end=html.indexOf('      const requestContext=await lineApiRequestContext(',from);
   assert.ok(from>0&&end>from);
   const make=ctx=>runInNewContext(html.slice(from,end)+'\ngroupApiMessages',ctx);
   const fixed='【最新訊息】明天去哪裡',previous='舊紀錄'+'排練🎶'.repeat(26000)+'最後排練';
