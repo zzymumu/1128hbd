@@ -10,6 +10,7 @@ import { marketSearch } from "./market-search.js";
 import { sharedAlbums } from "./shared-albums.js";
 import "../assets/line-proactive-corpus.js";
 import "../assets/line-proactive-daily.js";
+import "../assets/line-affection.js";
 import { handleNeteaseMusicRequest } from "./netease-music.js";
 const ALLOWED_ORIGIN = "https://zzymumu.github.io";
 const MODEL = "deepseek-v4-pro";
@@ -6195,6 +6196,8 @@ export default {
       uploadedSimulatorPriorityPrompt,
       hasUploadedSimulator ? "" : buildCharacterIdentityGuard(dateParticipantIds[0],dateParticipantIds.length>1,dateParticipantIds)
     ].filter(Boolean).join("\n\n");
+    const affectionPrompt=globalThis.LineAffection.prompt(body,"monster",hasUploadedSimulator||groupMode);
+    const wantsConfession=!!affectionPrompt&&body.lineAffection==="ask";
     const finalSystemPrompt = dateSystem || linePrefix + "\n\n" + [
       voomPostDynamicPrompt,
       dateSceneDynamicPrompt,
@@ -6208,7 +6211,8 @@ export default {
       era.recall,
       uploadedSimulatorPriorityPrompt,
       directCache ? "" : identityGuard,
-      recallInstruction
+      recallInstruction,
+      affectionPrompt
     ].filter(Boolean).join("\n\n");
 
     const rawMessages = Array.isArray(body.messages)
@@ -6301,7 +6305,7 @@ export default {
       let upstream, result;
       try {
         upstream = await requestPlayerCompletion(apiConfig, selectedModel,
-          promptMessages, { maxTokens: datePrompt ? dateWriting.maxTokens : gamePaymentTurn ? 220 : friendRequestMode ? 180 : groupMode ? 420 : voiceReplyMode ? 140 : characterId === "monster" ? 360 : 220, temperature: 0.9, signal: deepSeekController.signal, jsonMode: Boolean(datePrompt), storyReceipt:storyLayout.receipt });
+          promptMessages, { maxTokens: datePrompt ? dateWriting.maxTokens : gamePaymentTurn ? 220 : friendRequestMode ? 180 : groupMode ? 420 : voiceReplyMode ? 140 : wantsConfession ? 580 : characterId === "monster" ? 360 : 220, temperature: 0.9, signal: deepSeekController.signal, jsonMode: Boolean(datePrompt), storyReceipt:storyLayout.receipt });
         if (!upstream.ok) {
           const retryableDateFailure = Boolean(datePrompt && [408, 425, 500, 502, 503, 504].includes(upstream.status));
           return reply({
@@ -6364,8 +6368,9 @@ export default {
       }
 
       // Remove echoes before parsing actions, checking narration or synthesizing speech.
-      let finalText = stripLineStickerEcho(text).trim();
-      if (!finalText) return reply({ reply: "", stickerContextOnly: true }, 200, origin);
+      const affection=wantsConfession?globalThis.LineAffection.split(text,convertToTraditionalTaiwan):{reply:text};
+      let finalText = stripLineStickerEcho(affection.reply).trim();
+      if (!finalText) return reply({ reply: "", stickerContextOnly: true, lineConfession:affection.confession }, 200, origin);
       let ashinRelationshipUpdate = "";
       if (ashinPrivateChat) {
         const relationshipMarker = finalText.match(/\[\[ASHIN_RELATIONSHIP:(ambiguous|dating)\]\]/i);
@@ -6406,7 +6411,8 @@ export default {
             const repairedText = repairedResult?.choices?.[0]?.message?.content;
             if (typeof repairedText === "string" && repairedText.trim()) {
               // A style-only retry may never introduce a new wallet action.
-              finalText = parseLineTransferMarker(stripLineStickerEcho(repairedText),null).text || finalText;
+              const repaired=wantsConfession?globalThis.LineAffection.split(repairedText,convertToTraditionalTaiwan).reply:repairedText;
+              finalText = parseLineTransferMarker(stripLineStickerEcho(repaired),null).text || finalText;
             }
           }
         } catch {
@@ -6451,6 +6457,7 @@ export default {
 
       return reply({
         reply: traditionalReply,
+        ...(affection.confession?{lineConfession:affection.confession}:{}),
         ...(directCache ? lineCacheUsage(inputReports) : {}),
         ...(storyLayout.receipt ? {lineStoryCache:storyLayout.receipt} : {}),
         storyMode,
