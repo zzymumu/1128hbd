@@ -6145,7 +6145,6 @@ export default {
       directCache ? "" : buildInteractionSurfacePrompt(body.channelMode, groupMode),
       buildRealTimeTonePrompt(cacheStableCurrentTime(body.currentTime), body.channelMode, groupMode),
       buildHistoryRecallPrompt(body.historyRecallContext),
-      !hasUploadedSimulator && !storyMode && !groupMode && !body.channelMode ? globalThis.LineMoments.prompt(characterId,body.lineMoment) : "",
       commerceContextPrompt
     ].filter(Boolean).join("\n\n");
     // Keep the shared character card, era and gameplay rules together across
@@ -6324,7 +6323,9 @@ export default {
       recallInstruction,
       affectionPrompt,
       voom?.prompt,
-      eventCard?lineEventPrompt(false):""
+      eventCard?lineEventPrompt(false):"",
+      !hasUploadedSimulator && !storyMode && !groupMode && (!body.channelMode||body.channelMode==="line")
+        ? globalThis.LineMoments.prompt(characterId,body.lineMoment) : ""
     ].filter(Boolean).join("\n\n");
 
     const rawMessages = Array.isArray(body.messages)
