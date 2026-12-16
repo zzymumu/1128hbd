@@ -4,6 +4,7 @@ import { characterBallots, socialPollRequest, socialPollStates } from "./line-po
 import { dateCast, dateEvidence } from "./date-cast.js";
 import { dateOptions, dateManuscriptMessages, finishDate } from "./date-writing.js";
 import { novelTurn } from "./novel-simulator.js";
+import { xFanTurn } from "./x-fans.js";
 import { relayEndpoints, validRelayKey } from "../assets/relay-url.js";
 import { listRelayModels, adaptRelayParameters, relayTestError } from "./relay.js";
 import { marketSearch } from "./market-search.js";
@@ -5920,6 +5921,12 @@ export default {
       return novelTurn(body.novelSimulator, (messages,maxTokens) => requestPlayerCompletion(apiConfig, apiConfig.model, messages, {
         maxTokens, jsonMode:true, signal:AbortSignal.timeout(maxTokens>6500?160000:125000)
       }), convertToTraditionalTaiwan, (data,status)=>reply(data,status,origin));
+    }
+    if(Object.hasOwn(body,"xFandom")){
+      if(origin!==ALLOWED_ORIGIN)return reply({error:"Forbidden"},403,origin);
+      return xFanTurn(body.xFandom,"怪獸",messages=>requestPlayerCompletion(apiConfig,apiConfig.model,messages,{
+        maxTokens:900,jsonMode:true,signal:AbortSignal.timeout(24000)
+      }),convertToTraditionalTaiwan,(data,status)=>reply(data,status,origin));
     }
     if(body.groupPoll){
       const respond=(data,status)=>reply(data,status,origin);
