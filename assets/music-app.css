@@ -1,6 +1,6 @@
 
 .music-window{background:#f7f7f9!important}
-.music-app-root{display:flex;flex:1;min-height:0;flex-direction:column;background:#f7f7f9;color:#20242a;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif}
+.music-app-root{display:flex;flex:1;min-height:0;flex-direction:column;background:#f7f7f9;color:#20242a;font-family:"Pian Sans",-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif}
 .music-nav{height:54px;flex:0 0 54px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:#f7f7f9;border-bottom:1px solid #e9ebef}
 .music-nav-title{font-size:21px;font-weight:760;letter-spacing:-.5px}
 .music-nav-subtitle{font-size:10px;color:#9aa0a8;margin-top:2px}
@@ -159,7 +159,7 @@
 .music-global-stage .np-track{pointer-events:none}
 .music-player-card .music-player-note{font-size:11px;overflow-wrap:anywhere}
 .music-player-head .np-check{width:auto;min-width:44px;padding:0 7px;border-radius:14px;font-size:12px;color:#ac3359}
-.np-compare{box-sizing:border-box;width:min(94vw,430px);max-height:85vh;max-height:85dvh;overflow:auto;padding:0 15px 12px;border:none;border-radius:20px;color:#25252c;background:#fff;font:13px -apple-system,BlinkMacSystemFont,sans-serif}
+.np-compare{box-sizing:border-box;width:min(94vw,430px);max-height:85vh;max-height:85dvh;overflow:auto;padding:0 15px 12px;border:none;border-radius:20px;color:#25252c;background:#fff;font:13px "Pian Sans",-apple-system,BlinkMacSystemFont,sans-serif}
 .np-compare::backdrop{background:#11182766}
 .np-compare header{position:sticky;top:0;background:white;display:flex;align-items:center;justify-content:space-between;padding:12px 0;font-size:17px}
 .np-compare button{background:none;border:0;color:#ac3359;font-size:15px;padding:8px}
@@ -169,7 +169,7 @@
 .np-compare td:first-of-type{background:#fff6f8}
 .np-compare p{font-size:12px;color:#686873;margin:4px 0 10px}
 .np-files{display:flex;justify-content:space-between;align-items:center;padding:0 12px 7px;gap:6px}
-.np-files button{background:#f9edf1;color:#a62c57;font:600 12px -apple-system,sans-serif;border:0;border-radius:12px;min-height:34px;padding:0 13px}
+.np-files button{background:#f9edf1;color:#a62c57;font:600 12px "Pian Sans",-apple-system,sans-serif;border:0;border-radius:12px;min-height:34px;padding:0 13px}
 .np-files span{font-size:11px;color:#777d88}
 .np-open .np-files span{color:#ffffffbd}
 .np-open .np-files button{background:#ffffff24;color:white}
