@@ -5855,6 +5855,7 @@ export default {
       return await handleNeteaseMusicRequest(request, env, url, origin, reply);
     }
 
+    // Only reviewed photo keys are accepted here. No LINE messages go to the image host.
     if (url.pathname.startsWith("/line-moments/")) return linePreview(request,url,makeHeaders(origin),ctx);
 
     if (url.pathname.startsWith("/push/")) return await handleLinePushRequest(request, env, url, origin, (data, status) => reply(data, status, origin));
