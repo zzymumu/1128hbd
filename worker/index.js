@@ -5924,7 +5924,7 @@ export default {
     }
     if(Object.hasOwn(body,"xFandom")){
       if(origin!==ALLOWED_ORIGIN)return reply({error:"Forbidden"},403,origin);
-      return xFanTurn(body.xFandom,"怪獸",messages=>requestPlayerCompletion(apiConfig,apiConfig.model,messages,{
+      return xFanTurn(body.xFandom,messages=>requestPlayerCompletion(apiConfig,apiConfig.model,messages,{
         maxTokens:900,jsonMode:true,signal:AbortSignal.timeout(24000)
       }),convertToTraditionalTaiwan,(data,status)=>reply(data,status,origin));
     }
