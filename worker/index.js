@@ -5856,7 +5856,7 @@ export default {
     }
 
     // Only reviewed photo keys are accepted here. No LINE messages go to the image host.
-    if (url.pathname.startsWith("/line-moments/")) return linePreview(request,url,makeHeaders(origin),ctx);
+    if (url.pathname.startsWith("/line-moments/")) return linePreview(request,url,makeHeaders(origin),ctx,env.DB);
 
     if (url.pathname.startsWith("/push/")) return await handleLinePushRequest(request, env, url, origin, (data, status) => reply(data, status, origin));
 
@@ -6325,8 +6325,9 @@ export default {
       affectionPrompt,
       voom?.prompt,
       eventCard?lineEventPrompt(false):"",
-      !hasUploadedSimulator && !storyMode && !groupMode && (!body.channelMode||body.channelMode==="line")
-        ? globalThis.LineMoments.prompt(characterId,body.lineMoment) : ""
+      !hasUploadedSimulator && !groupMode && !body.gameShopPay && !body.requestSongRecommendation &&
+        (!body.channelMode||body.channelMode==="line") && !voiceReplyRequested
+        ? globalThis.LineMoments.prompt(characterId,body.lineMoment,storyMode,body.storySettings||{},storySettings.currentStoryYear) : ""
     ].filter(Boolean).join("\n\n");
 
     const rawMessages = Array.isArray(body.messages)
