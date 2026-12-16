@@ -4870,6 +4870,7 @@ async function roleFriendCompletion(apiConfig,system,contextText,image,noteMode)
   try{return JSON.parse(raw.slice(start,end+1))}catch{throw Error("角色回覆格式不完整，請再試一次")}
 }
 
+// Reload the validated public feed with officially announced schedules enabled.
 const recentProfiles = createRecentProfiles("1128hbd");
 
 async function roleFriendReplies(body,apiConfig){
