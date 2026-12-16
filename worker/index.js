@@ -6325,7 +6325,7 @@ export default {
       affectionPrompt,
       voom?.prompt,
       eventCard?lineEventPrompt(false):"",
-      !hasUploadedSimulator && !groupMode && !body.gameShopPay && !body.requestSongRecommendation &&
+      !transferContext && !hasUploadedSimulator && !groupMode && !body.gameShopPay && !body.requestSongRecommendation &&
         (!body.channelMode||body.channelMode==="line") && !voiceReplyRequested
         ? globalThis.LineMoments.prompt(characterId,body.lineMoment,storyMode,body.storySettings||{},storySettings.currentStoryYear) : ""
     ].filter(Boolean).join("\n\n");
