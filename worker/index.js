@@ -5835,7 +5835,7 @@ async function processLinePushQueue(env) {
 
 export default {
   async scheduled(controller, env, ctx) { await Promise.all([processLineEventClocks(env).catch(e=>console.warn("LINE event delivery deferred",e.name)),processLineDailyPush(env)]); await processLinePushQueue(env); },
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const origin = request.headers.get("Origin");
     const url = new URL(request.url);
 
@@ -5855,7 +5855,7 @@ export default {
       return await handleNeteaseMusicRequest(request, env, url, origin, reply);
     }
 
-    if (url.pathname.startsWith("/line-moments/")) return linePreview(request,url,makeHeaders(origin));
+    if (url.pathname.startsWith("/line-moments/")) return linePreview(request,url,makeHeaders(origin),ctx);
 
     if (url.pathname.startsWith("/push/")) return await handleLinePushRequest(request, env, url, origin, (data, status) => reply(data, status, origin));
 
