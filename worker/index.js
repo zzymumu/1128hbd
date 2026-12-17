@@ -6004,6 +6004,7 @@ export default {
     if (novelRequest) {
       if (origin !== ALLOWED_ORIGIN) return reply({error:"Forbidden"},403,origin);
       return novelTurn(body.novelSimulator, (messages,maxTokens) => requestPlayerCompletion(apiConfig, apiConfig.model, messages, {
+        ...(body.novelSimulator?.task==="roles"&&apiConfig.provider==="deepseek"?{temperature:0.2}:{}),
         maxTokens, jsonMode:true, signal:AbortSignal.timeout(maxTokens>6500?160000:125000)
       }), convertToTraditionalTaiwan, (data,status)=>reply(data,status,origin));
     }
