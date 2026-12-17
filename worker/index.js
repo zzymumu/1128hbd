@@ -6187,13 +6187,13 @@ const lineWorker = {
     }
     const apiConfig = sanitizePlayerApiConfig(body.apiConfig);
     if (!apiConfig) return reply({ error: "請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key 和模型名稱。" }, 401, origin);
-    // Story continuity, prose and choices use one isolated novel request.
-    // Retries reuse only the accepted chapters before this turn, never LINE data.
+    // A chapter and its optional expansion share the reader deadline.
+    // The novel handler receives no LINE context.
     if (novelRequest) {
       if (origin !== ALLOWED_ORIGIN) return reply({error:"Forbidden"},403,origin);
-      return novelTurn(body.novelSimulator, (messages,maxTokens) => requestPlayerCompletion(apiConfig, apiConfig.model, messages, {
+      return novelTurn(body.novelSimulator, (messages,maxTokens,timeoutMs) => requestPlayerCompletion(apiConfig, apiConfig.model, messages, {
         ...(body.novelSimulator?.task==="roles"&&apiConfig.provider==="deepseek"?{temperature:0.2}:{}),
-        maxTokens, jsonMode:true, signal:AbortSignal.timeout(maxTokens>6500?160000:125000)
+        maxTokens, jsonMode:true, signal:AbortSignal.timeout(timeoutMs)
       }), convertToTraditionalTaiwan, (data,status)=>reply(data,status,origin));
     }
     if(Object.hasOwn(body,"xFandom")){
