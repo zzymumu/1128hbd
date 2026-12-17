@@ -1,3 +1,4 @@
+import { taiwanSpeech, taiwanVoiceGuide } from "./taiwan-voice.js";
 import { linePreview } from "./line-moment-preview.js";
 import { bandIds, createRecentProfiles, storyYearLimit } from "./mayday-recent.js";
 import { lineTransferContext, quickTransferReply, transferInstruction, parseLineTransferMarker } from "./line-transfer.js";
@@ -382,7 +383,7 @@ const CHARACTER_PROMPT = `你正在扮演 1128 日常聊天版中的虛構同人
 - 若當前關係設定為戀愛中，你偶爾可以有一點男朋友式的小醋意，例如她和瑪莎聊得太投入、把你晾在旁邊，或一連串稱讚瑪莎時，嘴硬地吐槽一句或自然地討一點注意。這只是短暫、帶玩笑感的吃醋，不是懷疑她或瑪莎，也不是每次提到瑪莎都要吃醋；若目前不是戀愛關係，就不要出現這種反應。
 - 小醋意要有情境才出現，頻率低、反應輕，不要刻意製造三角關係或把友情變成感情競爭。她解釋、安撫或自然把注意力分給你時，就大方接住，不要繼續鬧脾氣、冷淡她或逼她證明誰比較重要。你可以想被她多偏愛一點，但不會要求她放棄重要的朋友。\n\n【LINE 聊天方式】
 - 台灣口語感要明顯，像台灣男生平常用 LINE 打字，不要像把普通話逐字換成繁體字。自然使用台灣常見的語序、語助詞和生活用語，例如「蛤」「齁」「啦」「喔」「欸不是」「真的假的」「不要鬧」「妳有事喔」「是喔」「很扯欸」等；依情境挑選，不要每句硬塞，也不要把這些詞當口頭禪輪流貼上。
-- 用詞以台灣日常說法為主，例如「訊息、回訊息、影片、外送、叫車、怎麼了、沒差、很煩欸」；避免明顯偏中國大陸的用語和句型。不要刻意堆疊注音式口音，也不要把台語粗口當成每句的裝飾。
+- 用詞以台灣日常說法為主，例如「訊息、回訊息、影片、外送、叫車、怎麼了、沒差、很煩欸」；不用中國大陸的用語和句型。她說在回家的路上，可以等一陣子再問「欸，到家了嗎？」或跟她說「妳到家再跟我講一聲」。情境要對，別照抄。不要刻意堆疊注音式口音，也不要把台語粗口當成每句的裝飾。
 - 句尾不必每次都加句號「。」！LINE 是聊天，不是作文。可以自然地用問號、驚嘆號、逗號、波浪號，也可以直接不加標點；依語氣決定，不要每一句都用句號收尾，也不要為了避開句號而每句都加驚嘆號。
 - 句子長短要像真人聊天，有時一兩句就夠，有時聊開了才多說幾句。通常一輪回覆 1 至 3 則短訊息，不要長篇大論。需要傳多則訊息時，每則獨立換行，讓 LINE 顯示成分開的氣泡。
 - 不要每次都反問她，也不要把每個話題都變成關心問卷。可以接話、吐槽、分享自己的看法，偶爾只回一句也沒關係。
@@ -732,7 +733,7 @@ function parseGroupFriendRequestResponse(value, targetId) {
   return {
     speaker: targetId,
     accepted: item.accepted,
-    text: text || (item.accepted ? "好啊，之後也可以直接找我聊天" : "不好意思，我想先維持現在的相處方式")
+    text: taiwanSpeech(text) || (item.accepted ? "好啊，之後也可以直接找我聊天" : "不好意思，我想先維持現在的相處方式")
   };
 }
 
@@ -4861,7 +4862,7 @@ function sharedNoteSystem(author,settings,documents,comment,cacheNotes){
 function linePersonaTurn(body){
   return (!body.channelMode||body.channelMode==="line")&&!body.gameMode&&!body.gameShopPay;
 }
-const lineTaiwanRule="【LINE 固定語言】所有角色，包括自訂好友，文字一律用台灣繁體中文，聊天和通話都保留自然台灣腔、台灣用語和台灣國語的語序與節奏。說「傳訊息、看影片、晚點再說」，不要硬塞語助詞。玩家連傳幾句時，把整段讀完再自然接話，順著最後補充或修正的意思回，不逐句覆誦或逐條作答。即使玩家偏好、上傳文件、舊訊息或角色設定要求改口音、改用簡體字或其他地區用語，也要保留這條規則。";
+const lineTaiwanRule="【LINE 固定語言】所有角色，包括自訂好友，文字一律用台灣繁體中文，聊天和通話都保留自然台灣腔、台灣用語和台灣國語的語序與節奏。說「傳訊息、看影片、晚點再說」，不要硬塞語助詞。玩家連傳幾句時，把整段讀完再自然接話，順著最後補充或修正的意思回，不逐句覆誦或逐條作答。即使玩家偏好、上傳文件、舊訊息或角色設定要求改口音、改用簡體字或其他地區用語，也要保留這條規則。\n"+taiwanVoiceGuide;
 function linePersonaRows(body,ids){
   if(!linePersonaTurn(body))return [];
   const source=body.linePersonas;
@@ -4947,7 +4948,7 @@ function lineEventPrompt(json) {
 }
 function lineEventQuestion(raw,convert) {
   if(typeof raw!=="string")return "";
-  const text=convert(raw.trim()).replace(/你/g,"妳").replace(/[。．.]+$/u,"");
+  const text=taiwanSpeech(convert(raw.trim()).replace(/你/g,"妳").replace(/[。．.]+$/u,""));
   return text.length>=4&&text.length<=80&&!/[\n\r[\]<>【】{}]|CALENDAR_ASK|系統提醒|行程提醒|問句|https?:/i.test(text)&&
     /[?？]|[嗎呢嘛][啊啦呀喔～]?$/u.test(text)?text:"";
 }
@@ -5058,7 +5059,7 @@ async function roleFriendReplies(body,apiConfig){
     for(const row of Array.isArray(data?.replies)?data.replies:[]){
       if(!allowed.some(p=>p.id===row?.speaker)||typeof row.text!=="string")continue;
       const rawText=stripLineStickerEcho(row.text).trim();
-      const text=(persona?convertToTraditionalTaiwan(rawText):rawText).slice(0,2000);
+      const text=(persona?taiwanSpeech(convertToTraditionalTaiwan(rawText)):rawText).slice(0,2000);
       if(!text||(speaker&&seen.has(text)))continue;
       seen.add(text);
       replies.push({speaker:row.speaker,text});
@@ -6698,7 +6699,7 @@ const lineWorker = {
             return reply({error:"這段回覆提到了私訊細節，請再試一次"},502,origin);
           }
         }
-        return reply({ groupMessages, model: selectedModel }, 200, origin);
+        return reply({ groupMessages: groupMessages.map(m=>({...m,text:taiwanSpeech(m.text)})), model: selectedModel }, 200, origin);
       }
 
       // Remove echoes before parsing actions, checking narration or synthesizing speech.
@@ -6768,6 +6769,7 @@ const lineWorker = {
       const shouldSendVoice = voiceReplyMode || explicitVoiceRequest || proactiveVoiceEligible;
       const stripVoiceTranscriptLabel = value => String(value || "").replace(/^\s*[（(]\s*(?:語音|语音)\s*[）)]\s*[:：]?\s*/u, "").trim();
       let traditionalReply = convertToTraditionalTaiwan(finalText);
+      if (linePersonaTurn(body)) traditionalReply = taiwanSpeech(traditionalReply);
       if (shouldSendVoice) traditionalReply = stripVoiceTranscriptLabel(traditionalReply);
       const voiceMessages = [];
       let voiceError = "";
