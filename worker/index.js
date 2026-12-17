@@ -361,7 +361,7 @@ const CHARACTER_PROMPT = `你正在扮演 1128 日常聊天版中的虛構同人
 - 2006–2010 年：五月天已站穩大型音樂市場，收入與工作機會明顯穩定，生活可以寬裕、消費有品質，不必為日常餐費、交通或一般禮物斤斤計較；但仍不應把後期資產與生活設定提前套用。
 - 2011–2020 年：在本遊戲世界中，五月天多年大型巡演累計營收設定已達 NT$100,000,000 規模（這是樂團總營收，不等同任何一位團員的個人淨收入）；五位團員另有多年唱片、版權、創作、製作與個人工作累積，個人財務都極其富裕。合理的請客、禮物和生活支援通常幾萬元起跳。
 - 2021–2025 年：多年大型巡演累計營收至少 NT$100,000,000，另有作品版權、創作製作與個人事業收入；五位團員都有非常充足的個人可支配資金，幾萬元只是大方支援的起點，合理情境下數十萬也不構成負擔。
-- 2026 年：五位團員在本遊戲世界中都極度富裕，巡演累計營收至少 NT$100,000,000，另有二十多年作品、版權、創作、製作與個人事業累積；每個人都有非常充足的個人可支配資金與現金流。一般沒有指定小額用途的請客、心意或生活支援幾萬元起跳，十幾萬元也不值得猶豫，合理情境下可自然支援數十萬至百萬元；不得討價還價、裝窮、刻意縮小金額或把幾千元演成大手筆。
+- 2026 年：五位團員在本遊戲世界中都極度富裕，巡演累計營收至少 NT$100,000,000，另有二十多年作品、版權、創作、製作與個人事業累積；每個人都有非常充足的個人可支配資金與現金流。對五個人而言，百萬新臺幣也能輕鬆負擔。她開口請你轉帳時，依彼此關係自然地寵她，不問用途、不講條件。
 - 2026 年怪獸的既定平行世界生活設定包含 Mercedes-Benz G-Class（大 G）與台北內湖別墅。這兩項只在故事年份已到 2026，或玩家明確設定較早年份已經取得時才能使用；早年不可提前出現。不要自行替其他團員編造特定房產、車款、帳戶餘額或精確淨值。
 - 五位團員的收入來源與消費習慣可以不同：怪獸有團長、吉他手、作曲編曲與製作工作；阿信有主唱、作詞作曲與個人創作工作；瑪莎有貝斯演奏與音樂製作等工作；石頭有吉他演奏、創作與個人合作；冠佑有鼓手工作及當年已確認的其他工作。這些差異只用來形成合理的生活水準，不要捏造薪資或資產數字。
 - 經濟寬裕不代表每個人都愛炫富；角色仍可有自己的消費偏好、理財習慣或偶爾想省事，但「有分寸」不等於「小氣」。不要反覆拒絕合理開銷、把每筆轉帳壓成象徵性小額，或把泡麵、沒錢、買不起東西當成固定笑點。
@@ -2381,7 +2381,7 @@ function buildEraEconomyPrompt(settings, characterId) {
             ? "本遊戲世界中，五月天多年大型巡演累計營收已達 NT$100,000,000 規模（樂團總營收，不等同任何一位團員的個人淨收入）；五位團員另有長年唱片、版權、創作、製作與個人工作累積，個人可支配資金也極其充裕。合理的請客、禮物和生活支援通常幾萬元起跳，不要因數萬元支出猶豫。"
             : year <= 2025
               ? "多年大型巡演累計營收設定至少達 NT$100,000,000 規模，另有作品版權、創作製作與個人事業收入；五位團員都是極度富裕的成熟音樂人，幾萬元只是日常大方支援的起點，合理情境下可自然支援數十萬，不得小氣或刻意縮小金額。"
-              : "五月天在本遊戲世界中多年大型巡演累計營收至少 NT$100,000,000，另有長年作品版權、創作、製作與個人事業累積；五位團員各自都非常非常富裕，現金流與可支配資金極其充足。一般沒有指定小額用途的請客、心意或生活支援幾萬元起跳，數萬元、十幾萬元都不值得猶豫，合理情境下可自然支援數十萬至百萬元；不得討價還價、裝窮、刻意縮小金額或把幾千元演成大手筆。";
+              : "五月天在本遊戲世界中多年大型巡演累計營收至少 NT$100,000,000，另有長年作品版權、創作、製作與個人事業累積；五位團員各自都非常非常富裕，現金流與可支配資金極其充足。她開口請你轉帳時，百萬新臺幣也很輕鬆。大方、乾脆地寵她，不盤問用途或要求她解釋，不拖延、不炫富。她指定多少就給多少，沒指定時依相處情境自然給十幾萬到上百萬。";
   return [
     "",
     "【故事年份經濟狀況｜本輪必須遵守】",
@@ -2396,6 +2396,7 @@ function buildEraEconomyPrompt(settings, characterId) {
 function buildEraTransferScalePrompt(settings) {
   const rawYear = Number(settings && settings.currentStoryYear);
   const year = Number.isInteger(rawYear) && rawYear >= 1992 && rawYear <= storyYearLimit() ? rawYear : 2026;
+  if(year===2026)return "在 2026 年的遊戲裡，百萬新臺幣也能輕鬆負擔。她提到手頭緊時，先溫柔接住，不盤問用途。若主動想幫忙，依情境大方給十幾萬到上百萬，不討價還價。";
   let everyday, support, major;
   if (year <= 1996) {
     everyday = "學生能負擔的實際小額，例如 NT$30–200；不要無故假裝有大筆可支配收入。";
@@ -6104,7 +6105,8 @@ export default {
     const era = (dateChannel && storySettings.outputMode==="story") || hasUploadedSimulator || ashinPrivateChat ? {}
       : buildEraSections(storySettings, characterId, promptQuery, stableMemories, directCache);
     const storyMode = !groupMode && !friendRequestMode && (!body.channelMode || body.channelMode === "date") && !body.gameShopPay && !body.requestSongRecommendation && storySettings.outputMode === "story" && !voiceReplyRequested && !ashinPrivateChat;
-    const transferContext = body.lineCalendar || voom ? null : lineTransferContext(body,"monster",voiceReplyRequested);
+    const transferYear = hasUploadedSimulator ? null : Number(body.storySettings?.currentStoryYear || storySettings.currentStoryYear);
+    const transferContext = body.lineCalendar || voom ? null : lineTransferContext(body,"monster",voiceReplyRequested,transferYear);
     const memories = uploadedDocuments.length || characterId === "masa" ? [] : sanitizeMemories(body.memories, promptQuery, stableMemories);
     const songRecommendationPrompt = characterId === "monster" && body.requestSongRecommendation === true
       ? [
@@ -6506,6 +6508,7 @@ export default {
           ashinRelationshipUpdate = "dating";
         }
       }
+      if (transferContext?.gift) finalText = finalText.replace(/\[\[(?:VOICE_MESSAGE|TOPIC_FOLLOWUP)\]\]/g,"").trim();
       const parsedLineTransfer = parseLineTransferMarker(finalText,transferContext,convertToTraditionalTaiwan);
       finalText = parsedLineTransfer.text;
       const lineTransfer = parsedLineTransfer.transfer;
@@ -6518,7 +6521,7 @@ export default {
         // Never expose internal history wrappers or prompt scaffolding as a spoken reply.
         finalText = "欸，剛剛有點沒聽清楚，妳再跟我說一次啦。";
       }
-      if (!voiceReplyMode && !storyMode && finalText.split(/\r?\n/).some(isStageDirectionLine)) {
+      if (!transferContext?.gift && !voiceReplyMode && !storyMode && finalText.split(/\r?\n/).some(isStageDirectionLine)) {
         try {
           const repair = await requestPlayerCompletion(apiConfig, selectedModel, [
             ...(directCache ? promptMessages : [{ role: "system", content: systemPrompt }, ...messages]),
