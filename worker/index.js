@@ -1249,8 +1249,9 @@ async function requestPlayerCompletion(apiConfig, model, messages, options = {})
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       response = await fetch(apiConfig.endpoint, { ...init, signal: options.signal });
+      if (options.singleAttempt) return response;
     } catch (error) {
-      if (attempt === 1 || options.signal?.aborted || error?.name === "AbortError") throw error;
+      if (options.singleAttempt || attempt === 1 || options.signal?.aborted || error?.name === "AbortError") throw error;
       const delayMs = 700;
       console.warn("Player AI provider network request failed; retrying once after", delayMs, "ms", error?.name || "UnknownError");
       await new Promise(resolve => setTimeout(resolve, delayMs));
@@ -6187,13 +6188,13 @@ const lineWorker = {
     }
     const apiConfig = sanitizePlayerApiConfig(body.apiConfig);
     if (!apiConfig) return reply({ error: "請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key 和模型名稱。" }, 401, origin);
-    // A chapter and its optional expansion share the reader deadline.
+    // A failed optional expansion should return the original scene without transport retries.
     // The novel handler receives no LINE context.
     if (novelRequest) {
       if (origin !== ALLOWED_ORIGIN) return reply({error:"Forbidden"},403,origin);
-      return novelTurn(body.novelSimulator, (messages,maxTokens,timeoutMs) => requestPlayerCompletion(apiConfig, apiConfig.model, messages, {
+      return novelTurn(body.novelSimulator, (messages,maxTokens,timeoutMs,optionalExpansion) => requestPlayerCompletion(apiConfig, apiConfig.model, messages, {
         ...(body.novelSimulator?.task==="roles"&&apiConfig.provider==="deepseek"?{temperature:0.2}:{}),
-        maxTokens, jsonMode:true, signal:AbortSignal.timeout(timeoutMs)
+        maxTokens, jsonMode:true, singleAttempt:optionalExpansion, signal:AbortSignal.timeout(timeoutMs)
       }), convertToTraditionalTaiwan, (data,status)=>reply(data,status,origin));
     }
     if(Object.hasOwn(body,"xFandom")){
