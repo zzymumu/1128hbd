@@ -6104,7 +6104,7 @@ export default {
     const era = (dateChannel && storySettings.outputMode==="story") || hasUploadedSimulator || ashinPrivateChat ? {}
       : buildEraSections(storySettings, characterId, promptQuery, stableMemories, directCache);
     const storyMode = !groupMode && !friendRequestMode && (!body.channelMode || body.channelMode === "date") && !body.gameShopPay && !body.requestSongRecommendation && storySettings.outputMode === "story" && !voiceReplyRequested && !ashinPrivateChat;
-    const transferContext = lineTransferContext(body,"monster",voiceReplyRequested);
+    const transferContext = body.lineCalendar || voom ? null : lineTransferContext(body,"monster",voiceReplyRequested);
     const memories = uploadedDocuments.length || characterId === "masa" ? [] : sanitizeMemories(body.memories, promptQuery, stableMemories);
     const songRecommendationPrompt = characterId === "monster" && body.requestSongRecommendation === true
       ? [
