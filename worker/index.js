@@ -1,6 +1,6 @@
 import { linePreview } from "./line-moment-preview.js";
 import { bandIds, createRecentProfiles, storyYearLimit } from "./mayday-recent.js";
-import { lineTransferContext, transferInstruction, parseLineTransferMarker } from "./line-transfer.js";
+import { lineTransferContext, quickTransferReply, transferInstruction, parseLineTransferMarker } from "./line-transfer.js";
 import { characterBallots, socialPollRequest, socialPollStates } from "./line-polls.js";
 import { dateCast, dateEvidence } from "./date-cast.js";
 import { dateOptions, dateManuscriptMessages, finishDate } from "./date-writing.js";
@@ -6410,6 +6410,9 @@ export default {
     if (!messages.length || messages[messages.length - 1].role !== "user") {
       return reply({ error: "沒有收到有效的新訊息，請再傳一次。" }, 400, origin);
     }
+
+    const instant = quickTransferReply(transferContext);
+    if (instant) return reply({ ...instant, storyMode }, 200, origin);
 
     const hasImages = imageCount > 0;
     const selectedModel = hasImages ? (apiConfig.visionModel || apiConfig.model) : apiConfig.model;
