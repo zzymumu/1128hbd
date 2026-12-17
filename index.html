@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./assets/1128-home-icon-20261213.png">
 <meta name="mobile-web-app-capable" content="yes">
 <script src="assets/story-phone.js?v=4"></script>
+<script src="assets/phone-backup.js?v=20261217move1"></script>
 <script src="assets/line-reply.js?v=20261217c"></script>
 <script src="assets/line-worldbook.js?v=20261217shelf"></script>
 <link rel="stylesheet" href="assets/relay-settings.css?v=1">
@@ -2724,8 +2725,8 @@ html[data-appearance="dark"] .role-profile-form .role-field :is(input,textarea){
   <script src="assets/line-moment-ui.js?v=7"></script>
   <script defer src="./assets/maps/maps.js?v=1-dark1"></script>
   <link rel="stylesheet" href="assets/app-appearance.css?v=2">
-  <link rel="stylesheet" href="assets/phone-settings.css?v=20261216c1">
-  <script defer src="assets/phone-settings.js?v=20261216c1"></script>
+  <link rel="stylesheet" href="assets/phone-settings.css?v=20261217move1">
+  <script defer src="assets/phone-settings.js?v=20261217move1"></script>
   <script src="assets/app-appearance.js?v=20261216c1"></script>
 </head>
 <body>
@@ -2799,6 +2800,7 @@ html[data-appearance="dark"] .role-profile-form .role-field :is(input,textarea){
 </div>
 <script>
 (function(){
+  if(window.PhoneBackup?.recovering){window.PhoneBackup.resume();return}
   // Discard the launch layer even if an animation is paused or cancelled.
   setTimeout(()=>document.getElementById("phoneBoot")?.remove(),3000);
   const $=s=>document.querySelector(s);
@@ -19927,6 +19929,10 @@ function bshopProductCard(id,item){
   // Ordinary launches and refreshes still use the original lock screen.
   window.addEventListener("DOMContentLoaded",()=>{
     const resume=StoryPhone.resume();
+    if(window.PhoneBackup?.restored()){
+      bookResumeDrafts();
+      showToast("備份已還原");
+    }
     if(!resume)return;
     bookResumeDrafts();
     lockScreen.style.display="none";
@@ -20143,7 +20149,7 @@ function bshopProductCard(id,item){
       tx.onabort=()=>reject(tx.error||Error("無法讀取共享相片"));
     });
   }
-  async function lineStorySaveCollectSnapshot(name,existingId,auto){
+  async function flushPhoneRecords(){
     if(lineSending||lineGroupSending||lineCallActive||(typeof lineVoomPosting!=="undefined"&&lineVoomPosting)||(typeof rolePending!=="undefined"&&rolePending.size>0))throw new Error("等目前的訊息、動態或通話結束後再存檔喔");
     if(!lineHistoryLoaded&&typeof hydrateLineHistories==="function")await hydrateLineHistories();
     if(LINE_STORY_SAVE_IS_1206&&typeof hydrateLineGroupHistory==="function")await hydrateLineGroupHistory();
@@ -20154,7 +20160,16 @@ function bshopProductCard(id,item){
     if(typeof saveLineWallet==="function"&&saveLineWallet()===false)throw new Error("LINE 錢包沒有成功保存，這次沒有建立存檔");
     if(typeof saveLinePlaylistSongs==="function"&&saveLinePlaylistSongs()===false)throw new Error("共同歌單沒有成功保存，這次沒有建立存檔");
     if(typeof saveLineTimelineEvents==="function"&&saveLineTimelineEvents()===false)throw new Error("共同時間軸沒有成功保存，這次沒有建立存檔");
-
+  }
+  window.PhoneBackup?.bind(run=>bookOperation(async()=>{
+    bookRequireIdle();
+    if(lineWindows.size||lineReplying.size)throw Error("請等 LINE 回覆完成再備份或還原。");
+    await flushPhoneRecords();
+    bookSaveDrafts();
+    return run();
+  }));
+  async function lineStorySaveCollectSnapshot(name,existingId,auto){
+    await flushPhoneRecords();
     const storyId=lineStorySaveCurrentStoryId(),storyName=lineStorySaveCurrentStoryName(),storySettings=lineStorySaveCurrentSettings();
     const roleOwnerKey=roleKeyForStory(storyId);
     roleCheckScope(roleOwnerKey);
