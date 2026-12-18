@@ -840,8 +840,11 @@ function isDeepSeekLineTurn(config, body) {
 // and avoid moving the system boundary on every send.
 function linePromptMessages(complete, prefix, messages, useCache, storyBoundary) {
   const keepRecent = 2;
-  const blockSize = messages.length - 1 - keepRecent < 32 ? 16 : 32;
-  const boundary = storyBoundary ?? Math.floor((messages.length - 1 - keepRecent) / blockSize) * blockSize;
+  // After a digest there may be only a dozen messages left. Leave the
+  // latest pair with the new input and anchor the rest in whole exchanges.
+  const available = messages.length - 1 - keepRecent;
+  const blockSize = available < 16 ? 8 : available < 32 ? 16 : 32;
+  const boundary = storyBoundary ?? Math.floor(available / blockSize) * blockSize;
   if (!useCache || boundary <= 0 || boundary > messages.length - 1 - keepRecent || messages[boundary - 1]?.role !== "assistant"
     || messages[boundary]?.role !== "user" || !complete.startsWith(prefix) || complete.length === prefix.length) {
     return [{role: "system", content: complete}, ...messages];
@@ -906,8 +909,9 @@ function promptCacheStats(usage) {
   // Count only provider-reported input tokens. Missing figures are not zeros.
   const count = value => typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
   const hit = count(usage.prompt_cache_hit_tokens ?? usage.prompt_tokens_details?.cached_tokens);
-  const miss = count(usage.prompt_cache_miss_tokens);
   const reported = count(usage.prompt_tokens);
+  const miss = usage.prompt_cache_miss_tokens == null && Number.isSafeInteger(reported) && Number.isSafeInteger(hit)
+    ? reported - hit : count(usage.prompt_cache_miss_tokens);
   const valid = Number.isSafeInteger(hit) && hit >= 0 && Number.isSafeInteger(miss) && miss >= 0
     && Number.isSafeInteger(hit + miss) && (reported == null || reported === hit + miss);
   const total = valid ? hit + miss : 0;
@@ -929,7 +933,7 @@ function lineCacheUsage(reports) {
     hit += stats.promptCacheHitTokens;
     miss += stats.promptCacheMissTokens;
   }
-  return {cacheUsage: {hit, miss}};
+  return Number.isSafeInteger(hit + miss) && hit + miss > 0 ? {cacheUsage: {hit, miss}} : {};
 }
 
 function singleSystemLayout(messages) {
@@ -6502,17 +6506,24 @@ const lineWorker = {
         "【輕鬆同行模式】這是一場多人出遊，不刻意製造戀愛競爭或嫉妒。讓大家依照熟悉程度自然聊天、互相照應、分享注意力；若角色本來就有好感，也只依既有關係自然流露。"
       ].join("\n")
     ].join("\n") : "";
+    // Keep the whole manuscript in the user turn. On DeepSeek, place changing
+    // evidence after the stable cast and writing instructions, within the
+    // same system message. Rebuild this context from this turn's audience only.
+    const cacheDate = body.channelMode === "date" && storyMode && apiConfig.provider === "deepseek";
+    const dateLiveDetails = body.channelMode === "date" && storyMode ? [
+      dateParticipantContextPrompt,
+      sameRoleAudience(body.dateVoom?.ids,dateParticipantIds) && typeof body.dateVoom.text==="string" && body.dateVoom.text.trim()
+        ? "【同行者可見的 VOOM】只作公開背景，接續與眼前有關的細節。看得到不代表已經讀過，留言中的計畫不等於到過現場。貼文中的人不會因此加入約會。\n"+buildVoomContextPrompt(body.dateVoom.text)
+        : "",
+      dateRelationshipMemoryPrompt
+    ] : [];
     const datePrompt = body.channelMode === "date" && storyMode ? [
       "【當面約會・互動小說】目的地：" + String(body.datePlace || "").slice(0,80),
       "本輪同行角色：" + dateRoster + "。生效設定中的正式姓名以文件為準；角色路由 ID 只用於區分說話者，relationshipUpdates.characters 的 characterId 必須使用同行名單中的 ID。旁白以角色在生效設定中的姓名或自然省略主詞，不用角色第一人稱「我」敘事；提到玩家時用「妳」。玩家輸入的「我」代表妳，角色台詞裡的「我」才是角色本人。由妳決定妳接下來說什麼、做什麼。",
       "【玩家稱呼鎖定｜旁白最高優先規則】所有 narration 段落（包含場景、動作、表情、心理以外的可見反應與敘述）提到玩家時，只能使用第二人稱「妳」，不可出現玩家設定姓名、全名、暱稱、角色扮演名字，也不可改用「她／女孩／女生／那個人」代稱。即使玩家姓名出現在設定、記憶或前文，也不可放進旁白。只有 dialogue 段落中，角色實際開口時，才可以依關係自然喊玩家名字或暱稱；不得把台詞稱呼帶進旁白。玩家輸入的第一人稱「我」在旁白中一律轉為「妳」，不得替玩家補寫台詞或動作。",
       dateParticipantIds.length > 1 ? "【多人約會路由優先】本輪不是單人私聊；不要只扮演第一位同行者。單一角色的基礎人設提示只用來保留該角色個性，不限制其他已選同行者出場。所有同行者都必須依各自人設自然參與。" : "",
       dateCharacterBehaviorPrompt,
-      dateParticipantContextPrompt,
-      sameRoleAudience(body.dateVoom?.ids,dateParticipantIds) && typeof body.dateVoom.text==="string" && body.dateVoom.text.trim()
-        ? "【同行者可見的 VOOM】只作公開背景，接續與眼前有關的細節。看得到不代表已經讀過，留言中的計畫不等於到過現場。貼文中的人不會因此加入約會。\n"+buildVoomContextPrompt(body.dateVoom.text)
-        : "",
-      dateRelationshipMemoryPrompt,
+      ...(cacheDate ? [] : dateLiveDetails),
       dateMultiPrompt,
       "先接住妳這一刻真正說的話或做的事，判斷現場每個角色會怎麼理解、接話和行動；不要只把妳的句子換句話說。角色可以回嘴、接梗、聽漏半句、短暫停頓、繼續忙手邊的事，或在認真時收起玩笑，反應必須自然來自各自人設。",
       "【場景連續性】接續上一輪留下的動作、手上物件、站位、距離與現場聲音；妳這一輪的輸入要讓場面產生一點實際變化。不要重播前文，不要每輪重新對視、牽手或靠近，也不要讓角色忽然忘記剛才正在做的事。",
@@ -6570,9 +6581,10 @@ const lineWorker = {
       hasUploadedSimulator ? baseSystemPrompt : TAIWAN_LANGUAGE_RULE,
       uploadedDocumentsPrompt,
       hasUploadedSimulator ? "" : buildCharacterAgePrompt(storySettings,dateParticipantIds),
+      cacheDate ? dateSceneDynamicPrompt : "",
       hasUploadedSimulator||!dateHistory ? "" : buildEraSections({...storySettings,storyWorld:storySettings.storyWorld==="entertainment"?"modern":storySettings.storyWorld},characterId,promptQuery,false,false,dateParticipantIds).inline,
       !hasUploadedSimulator&&dateParticipantIds.length===1&&dateParticipantIds[0]==="monster"&&characterId==="monster" ? buildMemoryPrompt(memories) : "",
-      dateSceneDynamicPrompt,
+      ...(cacheDate ? dateLiveDetails : [dateSceneDynamicPrompt]),
       publicUpdates,
       uploadedSimulatorPriorityPrompt,
       hasUploadedSimulator ? "" : buildCharacterIdentityGuard(dateParticipantIds[0],dateParticipantIds.length>1,dateParticipantIds)
@@ -6708,7 +6720,7 @@ const lineWorker = {
         }
         result = await upstream.json();
         const usage = result && result.usage ? result.usage : {};
-        if (directCache) inputReports.push(usage);
+        inputReports.push(usage);
         const usageDetails = usage.completion_tokens_details || {};
         if (!ctx?.lineBackgroundReply) console.info("1128 AI completion received", {
           provider: apiConfig.provider,
@@ -6732,9 +6744,12 @@ const lineWorker = {
           retry:async messages=>{
             const revised=await requestPlayerCompletion(apiConfig,selectedModel,messages,{maxTokens:dateWriting.maxTokens,jsonMode:true,signal:AbortSignal.timeout(150000)});
             if(!revised.ok){await revised.body?.cancel().catch(()=>{});return null}
-            return (await revised.json().catch(()=>null))?.choices?.[0];
+            const revision=await revised.json().catch(()=>null);
+            inputReports.push(revision?.usage);
+            return revision?.choices?.[0];
           }
         });
+        if (cacheDate && !output.error) Object.assign(output, lineCacheUsage(inputReports));
         return reply(output,output.error?502:200,origin);
       }
       const text = result?.choices?.[0]?.message?.content;
@@ -6767,14 +6782,16 @@ const lineWorker = {
             return reply({error:"這段回覆提到了私訊細節，請再試一次"},502,origin);
           }
         }
-        return reply({ groupMessages: groupMessages.map(m=>({...m,text:taiwanSpeech(m.text)})), model: selectedModel }, 200, origin);
+        return reply({ groupMessages: groupMessages.map(m=>({...m,text:taiwanSpeech(m.text)})), model: selectedModel,
+          ...(cacheLine ? lineCacheUsage(inputReports) : {}) }, 200, origin);
       }
 
       // Remove echoes before parsing actions, checking narration or synthesizing speech.
       const eventReply=eventCard?lineEventSplit(text,convertToTraditionalTaiwan):{reply:text};
       const affection=wantsConfession?globalThis.LineAffection.split(eventReply.reply,convertToTraditionalTaiwan):{reply:eventReply.reply};
       let finalText = stripLineStickerEcho(affection.reply).trim();
-      if (!finalText) return reply({ reply: "", stickerContextOnly: true, lineConfession:affection.confession }, 200, origin);
+      if (!finalText) return reply({ reply: "", stickerContextOnly: true, lineConfession:affection.confession,
+        ...(directCache ? lineCacheUsage(inputReports) : {}) }, 200, origin);
       let ashinRelationshipUpdate = "";
       if (ashinPrivateChat) {
         const relationshipMarker = finalText.match(/\[\[ASHIN_RELATIONSHIP:(ambiguous|dating)\]\]/i);
