@@ -6,6 +6,7 @@ import { characterBallots, socialPollRequest, socialPollStates } from "./line-po
 import { dateCast, dateEvidence } from "./date-cast.js";
 import { dateOptions, dateManuscriptMessages, finishDate } from "./date-writing.js";
 import { novelTurn } from "./novel-simulator.js";
+import { lineMemory } from "./line-memory.js";
 import { voomAction, voomResponse, privateEcho } from "./voom.js";
 import { xFanTurn } from "./x-fans.js";
 import { relayEndpoints, validRelayKey } from "../assets/relay-url.js";
@@ -6114,7 +6115,7 @@ const lineWorker = {
         const profiles = await recentProfiles.status();
         return reply(profiles, profiles.loaded ? 200 : 503, origin);
       }
-      return reply({ ok: true, service: "1128hbd-line-ai", socialStorageConfigured: !!env.DB }, 200, origin);
+      return reply({ ok: true, service: "1128hbd-line-ai", lineMemory: 1, socialStorageConfigured: !!env.DB }, 200, origin);
     }
 
     if (url.pathname.startsWith("/social/")) {
@@ -6154,6 +6155,14 @@ const lineWorker = {
       } catch (error) {
         return reply({ ok: true, preview: commerceFallbackPreview(safeUrl.href) }, 200, origin);
       }
+    }
+
+    if (request.method === "POST" && url.pathname === "/memory") {
+      if (origin !== ALLOWED_ORIGIN) return reply({error:"Forbidden"}, 403, origin);
+      return lineMemory(request, sanitizePlayerApiConfig, (config,messages) =>
+        requestPlayerCompletion(config,config.model,messages,{
+          maxTokens:1800, temperature:0.2, jsonMode:true, singleAttempt:true, signal:AbortSignal.timeout(30000)
+        }), convertToTraditionalTaiwan, (data,status)=>reply(data,status,origin));
     }
 
     if (request.method === "POST" && url.pathname === "/models") {
