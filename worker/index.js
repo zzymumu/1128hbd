@@ -6115,7 +6115,7 @@ const lineWorker = {
         const profiles = await recentProfiles.status();
         return reply(profiles, profiles.loaded ? 200 : 503, origin);
       }
-      return reply({ ok: true, service: "1128hbd-line-ai", lineMemory: 1, chapterMemory: 1, socialStorageConfigured: !!env.DB }, 200, origin);
+      return reply({ ok: true, service: "1128hbd-line-ai", lineMemory: 1, chapterMemory: 1, chapterCache: 1, socialStorageConfigured: !!env.DB }, 200, origin);
     }
 
     if (url.pathname.startsWith("/social/")) {
