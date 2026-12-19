@@ -3644,7 +3644,7 @@ html[data-appearance="dark"] .role-profile-form .role-field :is(input,textarea){
     if(button){button.disabled=true;button.textContent="檢查中…"}
     try{
       const {provider,baseUrl,apiKey,model}=config;
-      const response=await fetch(LINE_API_URL.replace(/\/chat$/,"/test-api"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({apiConfig:{provider,baseUrl,apiKey,model}}),redirect:"error"});
+      const response=await fetch(LINE_API_URL.replace(/\/chat$/,"/test-api"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({apiConfig:{...config,provider,baseUrl,apiKey,model}}),redirect:"error"});
       let data={};try{data=await response.json()}catch(_){}
       if(!button?.isConnected||$("#playerApiProvider").value!==provider||$("#playerApiKey").value.trim()!==apiKey||
         $("#playerApiBaseUrl").value!==baseUrl||$("#playerApiModel").value.trim()!==model)return;
