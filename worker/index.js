@@ -6676,7 +6676,7 @@ const lineWorker = {
       return reply({ error: "沒有收到有效的新訊息，請再傳一次。" }, 400, origin);
     }
 
-    const instant = quickTransferReply(transferContext);
+    const instant = quickTransferReply(transferContext, body.messages);
     if (instant) return reply({ ...instant, storyMode }, 200, origin);
 
     const hasImages = imageCount > 0;
