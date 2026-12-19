@@ -108,3 +108,17 @@ test("successive card purchases use varied character-specific wording without re
     }
   }
 });
+
+test("Monster purchase-notice lines never end with 呀",async()=>{
+  const receipts=[];
+  const outputs=[];
+  for(let i=0;i<8;i++){
+    const receipt={...purchase,id:"monster-voice-"+i,at:purchase.at+i*1000,cardId:"partner",partner:true,merchant:"ÉCRIN"};
+    receipts.push(receipt);
+    const {notify,replies}=device(receipt,"monster",receipts);
+    assert.equal(await notify(receipt),true);
+    outputs.push(replies[0][1].content);
+  }
+  assert.equal(new Set(outputs).size,8);
+  for(const line of outputs)assert.doesNotMatch(line,/[呀]([？?！!。.]?)$/);
+});
