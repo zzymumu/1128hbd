@@ -1254,7 +1254,7 @@ async function requestPlayerCompletion(apiConfig, model, messages, options = {})
     model,
     messages,
     ...(options.omitTemperature === true ? {} : {
-      temperature: Number.isFinite(Number(options.temperature)) ? Number(options.temperature) : (Number.isFinite(Number(apiConfig.temperature)) ? Number(apiConfig.temperature) : 0.9)
+      temperature: Number.isFinite(Number(apiConfig.temperature)) ? Number(apiConfig.temperature) : (Number.isFinite(Number(options.temperature)) ? Number(options.temperature) : 0.9)
     }),
     stream: false
   };
