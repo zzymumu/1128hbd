@@ -840,8 +840,11 @@ function isDeepSeekLineTurn(config, body) {
 // and avoid moving the system boundary on every send.
 function linePromptMessages(complete, prefix, messages, useCache, storyBoundary) {
   const keepRecent = 2;
-  const blockSize = messages.length - 1 - keepRecent < 32 ? 16 : 32;
-  const boundary = storyBoundary ?? Math.floor((messages.length - 1 - keepRecent) / blockSize) * blockSize;
+  // After a digest there may be only a dozen messages left. Leave the
+  // latest pair with the new input and anchor the rest in whole exchanges.
+  const available = messages.length - 1 - keepRecent;
+  const blockSize = available < 16 ? 8 : available < 32 ? 16 : 32;
+  const boundary = storyBoundary ?? Math.floor(available / blockSize) * blockSize;
   if (!useCache || boundary <= 0 || boundary > messages.length - 1 - keepRecent || messages[boundary - 1]?.role !== "assistant"
     || messages[boundary]?.role !== "user" || !complete.startsWith(prefix) || complete.length === prefix.length) {
     return [{role: "system", content: complete}, ...messages];
@@ -906,8 +909,9 @@ function promptCacheStats(usage) {
   // Count only provider-reported input tokens. Missing figures are not zeros.
   const count = value => typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
   const hit = count(usage.prompt_cache_hit_tokens ?? usage.prompt_tokens_details?.cached_tokens);
-  const miss = count(usage.prompt_cache_miss_tokens);
   const reported = count(usage.prompt_tokens);
+  const miss = usage.prompt_cache_miss_tokens == null && Number.isSafeInteger(reported) && Number.isSafeInteger(hit)
+    ? reported - hit : count(usage.prompt_cache_miss_tokens);
   const valid = Number.isSafeInteger(hit) && hit >= 0 && Number.isSafeInteger(miss) && miss >= 0
     && Number.isSafeInteger(hit + miss) && (reported == null || reported === hit + miss);
   const total = valid ? hit + miss : 0;
@@ -929,7 +933,7 @@ function lineCacheUsage(reports) {
     hit += stats.promptCacheHitTokens;
     miss += stats.promptCacheMissTokens;
   }
-  return {cacheUsage: {hit, miss}};
+  return Number.isSafeInteger(hit + miss) && hit + miss > 0 ? {cacheUsage: {hit, miss}} : {};
 }
 
 function singleSystemLayout(messages) {
@@ -2580,11 +2584,12 @@ function buildRealTimeTonePrompt(currentTime, channelMode, groupMode) {
   const timeZone = typeof source.timeZone === "string" ? source.timeZone.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 80) : "";
   const utcOffset = typeof source.utcOffset === "string" && /^UTC[+-]\d{2}:\d{2}$/.test(source.utcOffset) ? source.utcOffset : "";
   if (!time) {
-    return [
+    const missing = [
       "【即時生活時間感】",
       "- 這次沒有收到有效的玩家手機本地時間；不要猜測現在是早上、晚上或凌晨，也不要用伺服器時間代替。",
       "- 依照對話本身自然回應，不要自行假定玩家或角色正在睡覺、工作、上課或吃飯。"
     ].join("\n");
+    return {clock: missing, guidance: ""};
   }
   const hour = Number(time.slice(0, 2));
   const period = hour >= 5 && hour < 9 ? "清晨／剛開始一天"
@@ -2599,16 +2604,19 @@ function buildRealTimeTonePrompt(currentTime, channelMode, groupMode) {
   const locationClock = [date, weekday, time].filter(Boolean).join("｜");
   const zone = [timeZone, utcOffset].filter(Boolean).join("，");
   const surface = groupMode ? "五月天群聊" : channelMode === "voom" ? "VOOM 公開留言" : "一對一私聊或通話";
-  return [
+  const clock = [
     "【即時生活時間感｜每次請求依玩家手機本地時鐘更新】",
     "- 玩家手機本地時間：" + locationClock + (zone ? "（" + zone + "）" : ""),
     "- 目前時段：" + period + "；本輪互動場合：" + surface + "。",
+  ].join("\n");
+  const guidance = [
     "- 請讓問候、語氣能量、回覆節奏和生活話題自然符合這個時段：清晨可以較輕柔，午間可在話題合適時聊吃飯，傍晚或晚上可自然接日常，深夜或凌晨可以放慢、柔和一些；這些只是氛圍參考，不是固定台詞或每輪必須提及的話題。",
     "- 不要每次都報時、問早安／晚安、問有沒有吃飯，也不要把時間表變成固定劇本。先回應玩家真正說的內容，只有相關時才自然帶到時間。",
     "- 單憑玩家手機時間，不可斷定玩家或角色已經睡著、剛起床、正在上班／上課／練團、正在吃飯或獨自一人；也不可假裝知道角色當下的行程。角色自己的作息與所在地時間，只有在故事設定或對話明確提供時才能使用。",
     "- 深夜或凌晨不要自動切換成健康提醒或催睡模式；可以自然陪聊、輕聲接話或表現疲倦，但要由角色個性和當前對話決定。",
     "- 這是玩家手機的真實本地時鐘，不是故事世界的時間機器。若故事線指定了年份、日期、時代或場景時間，一律以故事設定為準；不得把手機日期／年份帶進歷史故事、改寫時間線或自行推進劇情。手機時鐘只作為當下互動氛圍參考。"
   ].join("\n");
+  return {clock, guidance};
 }
 
 function readDateRelationshipUpdates(raw, allowedSpeakerIds = []) {
@@ -4880,7 +4888,13 @@ function sharedNoteSystem(author,settings,documents,comment,cacheNotes){
     cacheNotes?role:"",
     comment?
       "只寫本人會留在這張備忘錄下的一句話。先分清楚作者、留言人、引用的對象，優先接住玩家最新那句。針對具體內容回話，已打勾的不要又交代一次。別寫新備忘錄、重述清單、制式說收到、承諾系統通知或假裝已替她辦好。":
-      "手機備忘錄平常用來提醒自己要買、要帶、要做什麼。按這次指定的形式寫，待辦直接記下具體事項，每項一行，畫面會自動加勾選框。只有這次明確要碎念、感嘆或日記時才寫心情。戀人也會只記要買幾顆蛋。不要硬加結語或討回覆。",
+      [
+        "寫一張自己會留在手機裡的小記。先看執筆要求這次是哪種形式，只選一件想留下的事。可以省主詞、寫半句就停，別把每張都寫成對讀者的叮嚀、清單、情話或問候。",
+        "提醒是怕自己忘了的一個要點。指定清單才每行一項，不加勾框。碎念留下剛才冒出的一個念頭。短日記從自己碰到的細節寫起，記自己怎麼做或怎麼想，寫到那一刻就收，不總結、討回覆或加勵志結語。",
+        "先看近期寫過什麼，換一個值得自己記的由頭。舊事只有真的有後續才接著記新增的變化。不要替換一個名詞就重用整句、重開打勾過的待辦，或每天照抄最近一段聊天。沒有共同經歷時寫自己的小事，不虛構讀者的行程或承諾。",
+        !documents&&author.id==="monster"?"溫尚翊的筆記可以很省字。碰到在意的事才多記一筆自己打算怎麼做，偶爾嘴硬、跟自己較勁。關心放在具體細節裡，別每次都提吉他或提醒吃飯。":
+        !documents&&author.id==="ashin"?"陳信宏會注意不起眼的生活細節，有時寫到一半轉個彎吐槽自己，也會老老實實留一行備忘。讓幽默自然冒出來，別每篇寫成歌詞或段子。":""
+      ].filter(Boolean).join("\n"),
     "用台灣日常繁體中文，不分聊天氣泡、不寫對話腳本、不加日期署名、角色標籤、旁白或說明。第一行也是內文。保留自然換行，語助詞和表情依人設偶爾出現，行尾不加句號。",
     '只輸出一個 JSON 物件 '+JSON.stringify({replies:[{speaker:author.id,text:comment?"留言內容":"備忘錄全文"}]})
   ].filter(Boolean).join("\n\n");
@@ -6402,9 +6416,11 @@ const lineWorker = {
     const commerceContextPrompt = voom ? "" : gamePaymentTurn ? "\n" + gamePaymentInstruction : hasRecentCommerceContext(body) ? "\n\n" + buildCommerceSystemPrompt(groupMode) : "";
     const currentDatePrompt = hasUploadedSimulator || characterId === "masa" ? "" : makeCurrentDatePrompt(cacheStableCurrentTime(body.currentTime));
     const voomPrompt = buildVoomContextPrompt(body.voomContext);
+    const tone = buildRealTimeTonePrompt(cacheStableCurrentTime(body.currentTime), body.channelMode, groupMode);
+    const memoryPrompt = hasUploadedSimulator || (!groupMode && characterId !== "monster") ? "" : buildMemoryPrompt(memories);
     const dynamicSystemPrompt = dateChannel && storyMode ? "" : [
       cacheLine ? era.inline : currentDatePrompt,
-      hasUploadedSimulator || (!groupMode && characterId !== "monster") ? "" : buildMemoryPrompt(memories),
+      directCache ? "" : memoryPrompt,
       transferInstruction(transferContext,transferContext&&!hasUploadedSimulator ? buildEraTransferScalePrompt(storySettings) : ""),
       hasUploadedSimulator || !groupMode ? songRecommendationPrompt : "",
       !hasUploadedSimulator && groupMode ? groupFriendRequestPrompt : "",
@@ -6414,8 +6430,8 @@ const lineWorker = {
       hasUploadedSimulator || characterId !== "monster" ? "" : voiceCallPrompt,
       cacheLine ? currentDatePrompt : voomPrompt,
       directCache ? "" : buildInteractionSurfacePrompt(body.channelMode, groupMode),
-      buildRealTimeTonePrompt(cacheStableCurrentTime(body.currentTime), body.channelMode, groupMode),
-      buildHistoryRecallPrompt(body.historyRecallContext),
+      directCache ? tone.clock : [tone.clock, tone.guidance].filter(Boolean).join("\n"),
+      directCache ? "" : buildHistoryRecallPrompt(body.historyRecallContext),
       commerceContextPrompt
     ].filter(Boolean).join("\n\n");
     // Keep the shared character card, era and gameplay rules together across
@@ -6502,17 +6518,24 @@ const lineWorker = {
         "【輕鬆同行模式】這是一場多人出遊，不刻意製造戀愛競爭或嫉妒。讓大家依照熟悉程度自然聊天、互相照應、分享注意力；若角色本來就有好感，也只依既有關係自然流露。"
       ].join("\n")
     ].join("\n") : "";
+    // Keep the whole manuscript in the user turn. On DeepSeek, place changing
+    // evidence after the stable cast and writing instructions, within the
+    // same system message. Rebuild this context from this turn's audience only.
+    const cacheDate = body.channelMode === "date" && storyMode && apiConfig.provider === "deepseek";
+    const dateLiveDetails = body.channelMode === "date" && storyMode ? [
+      dateParticipantContextPrompt,
+      sameRoleAudience(body.dateVoom?.ids,dateParticipantIds) && typeof body.dateVoom.text==="string" && body.dateVoom.text.trim()
+        ? "【同行者可見的 VOOM】只作公開背景，接續與眼前有關的細節。看得到不代表已經讀過，留言中的計畫不等於到過現場。貼文中的人不會因此加入約會。\n"+buildVoomContextPrompt(body.dateVoom.text)
+        : "",
+      dateRelationshipMemoryPrompt
+    ] : [];
     const datePrompt = body.channelMode === "date" && storyMode ? [
       "【當面約會・互動小說】目的地：" + String(body.datePlace || "").slice(0,80),
       "本輪同行角色：" + dateRoster + "。生效設定中的正式姓名以文件為準；角色路由 ID 只用於區分說話者，relationshipUpdates.characters 的 characterId 必須使用同行名單中的 ID。旁白以角色在生效設定中的姓名或自然省略主詞，不用角色第一人稱「我」敘事；提到玩家時用「妳」。玩家輸入的「我」代表妳，角色台詞裡的「我」才是角色本人。由妳決定妳接下來說什麼、做什麼。",
       "【玩家稱呼鎖定｜旁白最高優先規則】所有 narration 段落（包含場景、動作、表情、心理以外的可見反應與敘述）提到玩家時，只能使用第二人稱「妳」，不可出現玩家設定姓名、全名、暱稱、角色扮演名字，也不可改用「她／女孩／女生／那個人」代稱。即使玩家姓名出現在設定、記憶或前文，也不可放進旁白。只有 dialogue 段落中，角色實際開口時，才可以依關係自然喊玩家名字或暱稱；不得把台詞稱呼帶進旁白。玩家輸入的第一人稱「我」在旁白中一律轉為「妳」，不得替玩家補寫台詞或動作。",
       dateParticipantIds.length > 1 ? "【多人約會路由優先】本輪不是單人私聊；不要只扮演第一位同行者。單一角色的基礎人設提示只用來保留該角色個性，不限制其他已選同行者出場。所有同行者都必須依各自人設自然參與。" : "",
       dateCharacterBehaviorPrompt,
-      dateParticipantContextPrompt,
-      sameRoleAudience(body.dateVoom?.ids,dateParticipantIds) && typeof body.dateVoom.text==="string" && body.dateVoom.text.trim()
-        ? "【同行者可見的 VOOM】只作公開背景，接續與眼前有關的細節。看得到不代表已經讀過，留言中的計畫不等於到過現場。貼文中的人不會因此加入約會。\n"+buildVoomContextPrompt(body.dateVoom.text)
-        : "",
-      dateRelationshipMemoryPrompt,
+      ...(cacheDate ? [] : dateLiveDetails),
       dateMultiPrompt,
       "先接住妳這一刻真正說的話或做的事，判斷現場每個角色會怎麼理解、接話和行動；不要只把妳的句子換句話說。角色可以回嘴、接梗、聽漏半句、短暫停頓、繼續忙手邊的事，或在認真時收起玩笑，反應必須自然來自各自人設。",
       "【場景連續性】接續上一輪留下的動作、手上物件、站位、距離與現場聲音；妳這一輪的輸入要讓場面產生一點實際變化。不要重播前文，不要每輪重新對視、牽手或靠近，也不要讓角色忽然忘記剛才正在做的事。",
@@ -6551,6 +6574,8 @@ const lineWorker = {
       (groupMode && !friendRequestMode) || (body.channelMode === "date" && dateParticipantIds.length > 1),
       body.channelMode === "date" ? dateParticipantIds : []
     );
+    const persona = linePersonaPrompt(body,personaRows);
+    const fixedLanguage = directCache && !hasUploadedSimulator && !personaRows.length;
     const linePrefix = staticSystemPrompt + [
       buildCharacterAgePrompt(body.storySettings),
       era.fixed,
@@ -6558,7 +6583,8 @@ const lineWorker = {
       directCache ? ashinPrivateBubblePrompt : "",
       directCache ? stickerRule : "",
       branchSettingsLast ? monsterSettings : "",
-      directCache ? identityGuard : ""
+      directCache ? identityGuard : "",
+      fixedLanguage ? persona : ""
     ].filter(Boolean).join("\n\n");
     // Dates have a narrator, not a direct-message speaker. Resolve the whole
     // cast from this story; the first chip only routes the network request.
@@ -6570,9 +6596,10 @@ const lineWorker = {
       hasUploadedSimulator ? baseSystemPrompt : TAIWAN_LANGUAGE_RULE,
       uploadedDocumentsPrompt,
       hasUploadedSimulator ? "" : buildCharacterAgePrompt(storySettings,dateParticipantIds),
+      cacheDate ? dateSceneDynamicPrompt : "",
       hasUploadedSimulator||!dateHistory ? "" : buildEraSections({...storySettings,storyWorld:storySettings.storyWorld==="entertainment"?"modern":storySettings.storyWorld},characterId,promptQuery,false,false,dateParticipantIds).inline,
       !hasUploadedSimulator&&dateParticipantIds.length===1&&dateParticipantIds[0]==="monster"&&characterId==="monster" ? buildMemoryPrompt(memories) : "",
-      dateSceneDynamicPrompt,
+      ...(cacheDate ? dateLiveDetails : [dateSceneDynamicPrompt]),
       publicUpdates,
       uploadedSimulatorPriorityPrompt,
       hasUploadedSimulator ? "" : buildCharacterIdentityGuard(dateParticipantIds[0],dateParticipantIds.length>1,dateParticipantIds)
@@ -6584,13 +6611,18 @@ const lineWorker = {
       voomPostDynamicPrompt,
       dateSceneDynamicPrompt,
       publicUpdates,
+      // Every section is rebuilt for this speaker on this turn. Keep
+      // guidance and saved facts before topic-dependent evidence and time.
+      directCache ? tone.guidance : "",
+      directCache ? memoryPrompt : "",
       directCache ? groupSharedContextPrompt : "",
       cacheLine ? voomPrompt : "",
+      era.recall,
       dynamicSystemPrompt,
+      directCache ? buildHistoryRecallPrompt(body.historyRecallContext) : "",
       directCache ? "" : ashinPrivateBubblePrompt,
       directCache ? "" : stickerRule,
       directCache && commerceContextPrompt ? COMMERCE_PERSONA_PRIORITY_PROMPT : "",
-      era.recall,
       uploadedSimulatorPriorityPrompt,
       directCache ? "" : identityGuard,
       recallInstruction,
@@ -6601,7 +6633,7 @@ const lineWorker = {
       !transferContext && !hasUploadedSimulator && !groupMode && !body.gameShopPay && !body.requestSongRecommendation &&
         (!body.channelMode||body.channelMode==="line") && !voiceReplyRequested
         ? globalThis.LineMoments.prompt(characterId,body.lineMoment,storyMode,body.storySettings||{},storySettings.currentStoryYear) : "",
-      linePersonaPrompt(body,personaRows)
+      fixedLanguage ? "" : persona
     ].filter(Boolean).join("\n\n");
 
     const rawMessages = Array.isArray(body.messages)
@@ -6708,7 +6740,7 @@ const lineWorker = {
         }
         result = await upstream.json();
         const usage = result && result.usage ? result.usage : {};
-        if (directCache) inputReports.push(usage);
+        inputReports.push(usage);
         const usageDetails = usage.completion_tokens_details || {};
         if (!ctx?.lineBackgroundReply) console.info("1128 AI completion received", {
           provider: apiConfig.provider,
@@ -6732,9 +6764,12 @@ const lineWorker = {
           retry:async messages=>{
             const revised=await requestPlayerCompletion(apiConfig,selectedModel,messages,{maxTokens:dateWriting.maxTokens,jsonMode:true,signal:AbortSignal.timeout(150000)});
             if(!revised.ok){await revised.body?.cancel().catch(()=>{});return null}
-            return (await revised.json().catch(()=>null))?.choices?.[0];
+            const revision=await revised.json().catch(()=>null);
+            inputReports.push(revision?.usage);
+            return revision?.choices?.[0];
           }
         });
+        if (cacheDate && !output.error) Object.assign(output, lineCacheUsage(inputReports));
         return reply(output,output.error?502:200,origin);
       }
       const text = result?.choices?.[0]?.message?.content;
@@ -6767,14 +6802,16 @@ const lineWorker = {
             return reply({error:"這段回覆提到了私訊細節，請再試一次"},502,origin);
           }
         }
-        return reply({ groupMessages: groupMessages.map(m=>({...m,text:taiwanSpeech(m.text)})), model: selectedModel }, 200, origin);
+        return reply({ groupMessages: groupMessages.map(m=>({...m,text:taiwanSpeech(m.text)})), model: selectedModel,
+          ...(cacheLine ? lineCacheUsage(inputReports) : {}) }, 200, origin);
       }
 
       // Remove echoes before parsing actions, checking narration or synthesizing speech.
       const eventReply=eventCard?lineEventSplit(text,convertToTraditionalTaiwan):{reply:text};
       const affection=wantsConfession?globalThis.LineAffection.split(eventReply.reply,convertToTraditionalTaiwan):{reply:eventReply.reply};
       let finalText = stripLineStickerEcho(affection.reply).trim();
-      if (!finalText) return reply({ reply: "", stickerContextOnly: true, lineConfession:affection.confession }, 200, origin);
+      if (!finalText) return reply({ reply: "", stickerContextOnly: true, lineConfession:affection.confession,
+        ...(directCache ? lineCacheUsage(inputReports) : {}) }, 200, origin);
       let ashinRelationshipUpdate = "";
       if (ashinPrivateChat) {
         const relationshipMarker = finalText.match(/\[\[ASHIN_RELATIONSHIP:(ambiguous|dating)\]\]/i);
