@@ -1252,7 +1252,9 @@ async function requestPlayerCompletion(apiConfig, model, messages, options = {})
   const payload = {
     model,
     messages,
-    temperature: Number.isFinite(Number(options.temperature)) ? Number(options.temperature) : 0.9,
+    ...(options.omitTemperature === true ? {} : {
+      temperature: Number.isFinite(Number(options.temperature)) ? Number(options.temperature) : 0.9
+    }),
     stream: false
   };
   if (apiConfig.provider === "deepseek") {
@@ -6194,8 +6196,8 @@ const lineWorker = {
         const upstream = await requestPlayerCompletion(apiConfig, apiConfig.model, [
           { role: "user", content: "Reply with exactly: OK" }
         ], apiConfig.provider === "custom"
-          ? {maxTokens:64, temperature:0.1, signal:AbortSignal.timeout(30000)}
-          : {maxTokens:12, temperature:0.1});
+          ? {maxTokens:64, omitTemperature:true, signal:AbortSignal.timeout(30000)}
+          : {maxTokens:12, omitTemperature:true});
         if (apiConfig.provider === "custom" && !upstream.ok) {
           await upstream.body?.cancel().catch(() => {});
           return reply({error:relayTestError(upstream.status), upstreamStatus:upstream.status}, 502, origin);
