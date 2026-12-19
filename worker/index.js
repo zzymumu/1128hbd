@@ -1136,6 +1136,7 @@ function sanitizePlayerApiConfig(raw) {
   const ttsBaseUrl = ["https://api.minimax.io","https://api.minimaxi.com","https://api-uw.minimax.io"].includes(String(raw.ttsBaseUrl || "")) ? String(raw.ttsBaseUrl) : "https://api.minimax.io";
   const ttsModel = String(raw.ttsModel || "speech-2.8-turbo").trim().slice(0, 80) || "speech-2.8-turbo";
   const ttsSpeed = Math.min(2, Math.max(0.5, Number(raw.ttsSpeed) || 0.9));
+  const temperature = Math.min(2, Math.max(0, Number.isFinite(Number(raw.temperature)) ? Number(raw.temperature) : 0.9));
   if (!provider || !apiKey || !model) return null;
 
   let endpoint = "";
@@ -1148,7 +1149,7 @@ function sanitizePlayerApiConfig(raw) {
     if (!relay || !validRelayKey(raw.apiKey?.trim())) return null;
     endpoint = relay.chat;
   }
-  return { provider, apiKey, model, visionModel, endpoint, ttsApiKey, ttsVoiceId, ttsProvider, ttsBaseUrl, ttsModel, ttsSpeed };
+  return { provider, apiKey, model, visionModel, endpoint, temperature, ttsApiKey, ttsVoiceId, ttsProvider, ttsBaseUrl, ttsModel, ttsSpeed };
 }
 
 function sanitizeUploadedDocuments(raw) {
@@ -1253,7 +1254,7 @@ async function requestPlayerCompletion(apiConfig, model, messages, options = {})
     model,
     messages,
     ...(options.omitTemperature === true ? {} : {
-      temperature: Number.isFinite(Number(options.temperature)) ? Number(options.temperature) : 0.9
+      temperature: Number.isFinite(Number(options.temperature)) ? Number(options.temperature) : (Number.isFinite(Number(apiConfig.temperature)) ? Number(apiConfig.temperature) : 0.9)
     }),
     stream: false
   };
@@ -1290,7 +1291,7 @@ async function requestPlayerCompletion(apiConfig, model, messages, options = {})
       await new Promise(resolve => setTimeout(resolve, delayMs));
       continue;
     }
-    if (attempt === 0 && apiConfig.provider === "custom" && await adaptRelayParameters(response, payload)) {
+    if (attempt === 0 && await adaptRelayParameters(response, payload)) {
       init.body = JSON.stringify(payload);
       await response.body?.cancel().catch(() => {});
       continue;
@@ -6196,8 +6197,8 @@ const lineWorker = {
         const upstream = await requestPlayerCompletion(apiConfig, apiConfig.model, [
           { role: "user", content: "Reply with exactly: OK" }
         ], apiConfig.provider === "custom"
-          ? {maxTokens:64, omitTemperature:true, signal:AbortSignal.timeout(30000)}
-          : {maxTokens:12, omitTemperature:true});
+          ? {maxTokens:64, temperature:apiConfig.temperature, signal:AbortSignal.timeout(30000)}
+          : {maxTokens:12, temperature:apiConfig.temperature});
         if (apiConfig.provider === "custom" && !upstream.ok) {
           await upstream.body?.cancel().catch(() => {});
           return reply({error:relayTestError(upstream.status), upstreamStatus:upstream.status}, 502, origin);
