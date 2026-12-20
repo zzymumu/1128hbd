@@ -3623,7 +3623,12 @@ html[data-appearance="dark"] .role-profile-form .role-field :is(input,textarea){
     await hydrateLineStoryDocuments();
     StoryPhone.assertCurrent();
     const uploadedDocuments=storyBookDocuments(lineStoryDocuments,lineSettingsForChat(lineStore.storySettings,chatId));
-    return {apiConfig,uploadedDocuments,uploadedSimulatorMode:uploadedDocuments.length>0};
+    // Keep a display name fallback out of other apps, custom rooms and the lead's chat.
+    const band=chatId==="group"||LINE_GROUP_MEMBERS.some(member=>member.id===chatId&&chatId!=="monster");
+    const nickname=band&&!String(lineStore.storySettings?.playerName||"").trim()?linePlayerDisplayName():"";
+    return {apiConfig,uploadedDocuments,uploadedSimulatorMode:uploadedDocuments.length>0,
+      ...(chatId==="role"?{currentTime:getLineDeviceDateTime()}:{}),
+      lineNickname:nickname&&nickname!=="玩家"?nickname:undefined};
   }
   function playerApiFormConfig(){
     if(!$("#playerApiForm")?.prepareService?.(showToast))return null;
@@ -7749,6 +7754,8 @@ html[data-appearance="dark"] .role-profile-form .role-field :is(input,textarea){
     // Never need a speech service credential or a second network call here.
     const {provider,apiKey,model,baseUrl,visionModel}=body.apiConfig;
     body.apiConfig={provider,apiKey,model,baseUrl,visionModel};
+    // A delayed reply can cross a minute, a day or a daylight-saving boundary.
+    if(Number.isFinite(job.due))body.currentTime=getLineDeviceDateTime(job.due);
     return body;
   }
   async function lineReplyDirectSnapshot(id,lastId){
@@ -11627,8 +11634,8 @@ function linePageHtml(){
       }
     }catch(error){showToast(error.message||"頭像設定失敗")}
   }
-  function getLineDeviceDateTime(){
-    const now=new Date();
+  function getLineDeviceDateTime(at=Date.now()){
+    const now=new Date(at);
     const pad=value=>String(value).padStart(2,"0");
     const offsetMinutes=-now.getTimezoneOffset();
     const offsetSign=offsetMinutes>=0?"+":"-";
@@ -12096,7 +12103,7 @@ function linePageHtml(){
     saveLineMetadata();
     renderLine();
     try{
-      const friendRequestMessages=[{role:"user",content:"妳剛剛向"+lineGroupMemberName(memberId)+"送出好友邀請。請依照目前故事設定，回覆是否接受這個好友邀請。"}];
+      const friendRequestMessages=[{role:"user",content:"五月天同群的玩家剛剛向"+lineGroupMemberName(memberId)+"送出好友邀請。請依照目前故事設定，回覆是否接受這個好友邀請。"}];
       const requestContext=await lineApiRequestContext("group");
       const response=await fetch(LINE_API_URL,{
         method:"POST",
@@ -12105,6 +12112,7 @@ function linePageHtml(){
           ...requestContext,
           characterId:"group",
           ...await linePersonaPayload([memberId]),friendRequest:{memberId},
+          groupContext:buildLineGroupSharedContext("",memberId),
           historyRecallContext:lineExperience([memberId],"",{limit:1600}),
           messages:friendRequestMessages,
           currentTime:getLineDeviceDateTime(),
