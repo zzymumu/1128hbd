@@ -2645,9 +2645,11 @@ function readDateRelationshipUpdates(raw, allowedSpeakerIds = []) {
       jealousy: clean(item.jealousy, 160),
       notableMemory: clean(item.notableMemory, 180),
       unresolved: clean(item.unresolved, 160),
-      nextTime: clean(item.nextTime, 160)
+      nextTime: clean(item.nextTime, 160),
+      clearFields: ["unresolved","nextTime","jealousy"].filter(field =>
+        Array.isArray(item.clearFields) && item.clearFields.includes(field) && !clean(item[field]))
     }))
-    .filter(item => [item.bond,item.feeling,item.jealousy,item.notableMemory,item.unresolved,item.nextTime].some(Boolean));
+    .filter(item => item.clearFields.length || [item.bond,item.feeling,item.jealousy,item.notableMemory,item.unresolved,item.nextTime].some(Boolean));
   const dynamics = (Array.isArray(rawUpdates.dynamics) ? rawUpdates.dynamics : [])
     .filter(item => Array.isArray(item?.between) && item.between.length === 2 &&
       item.between.every(id => allowedSpeakerIds.includes(id)) && item.between[0] !== item.between[1])
@@ -6516,7 +6518,7 @@ const lineWorker = {
           ashinStatus:body.ashinRelationshipStatus,settings:buildGroupStorySettingsPrompt(storySettings,true),
           cards:{
             monster:CHARACTER_PROMPT.slice(CHARACTER_PROMPT.indexOf("【溫尚翊的個性】"),
-              CHARACTER_PROMPT.indexOf(dateYear<=1999||!dateHistory?"【人物背景與公開經歷":"【使用邊界】")),
+              CHARACTER_PROMPT.indexOf("【人物背景與公開經歷")),
             ashin:removePrivateChannelInstructionsFromPersonaPrompt(INDIVIDUAL_MEMBER_PROMPTS.ashin),
             masa:removePrivateChannelInstructionsFromPersonaPrompt(MASA_CHARACTER_PROMPT).split("【瑪莎的個性】").at(-1)+"\n預設是親近的異性好友，守住朋友之間的分寸。訂有其他關係時依本線設定。",
             stone:removePrivateChannelInstructionsFromPersonaPrompt(INDIVIDUAL_MEMBER_PROMPTS.stone),
@@ -6568,6 +6570,7 @@ const lineWorker = {
       dateCharacterBehaviorPrompt,
       ...(cacheDate ? [] : dateLiveDetails),
       dateMultiPrompt,
+      '約會舊紀錄裡的打算只是當時的想法。同一件事以最新明確結果為準。若正文確定原約定已取消、拒絕或兌現，請在該角色的 relationshipUpdates.characters 項目加上 "clearFields":["nextTime"]。心結已解開可列入 "unresolved"，醋意消退可列入 "jealousy"。只清除本幕明確處理的事項，改約直接填新的 nextTime，未提到的欄位留空且不列入 clearFields。',
       "先接住妳這一刻真正說的話或做的事，判斷現場每個角色會怎麼理解、接話和行動；不要只把妳的句子換句話說。角色可以回嘴、接梗、聽漏半句、短暫停頓、繼續忙手邊的事，或在認真時收起玩笑，反應必須自然來自各自人設。",
       "【場景連續性】接續上一輪留下的動作、手上物件、站位、距離與現場聲音；妳這一輪的輸入要讓場面產生一點實際變化。不要重播前文，不要每輪重新對視、牽手或靠近，也不要讓角色忽然忘記剛才正在做的事。",
       "【動作與神態】每輪敘事都必須寫出至少一個具體、可看見的角色身體動作，以及一個不同的可見神態。多人場景中，至少兩位同行角色要有各自不同的動作、神態或台詞參與；動作要有起點和結果，能推進互動、改變距離或處理眼前物件，神態要能從表情或姿勢看見，不能只用抽象情緒代替。",
@@ -6630,7 +6633,7 @@ const lineWorker = {
       : groupMode ? (recallSpeakers ?? bandIds) : [body.characterId || characterId];
     const publicUpdates = await recentProfiles.forStory(body, dateYear)(profileIds);
     const dateSystem = !datePrompt ? "" : [
-      hasUploadedSimulator ? baseSystemPrompt : TAIWAN_LANGUAGE_RULE,
+      hasUploadedSimulator ? baseSystemPrompt : TAIWAN_LANGUAGE_RULE.split("\n").filter(line=>!line.includes("LINE")).join("\n"),
       uploadedDocumentsPrompt,
       hasUploadedSimulator ? "" : buildCharacterAgePrompt(storySettings,dateParticipantIds),
       cacheDate ? dateSceneDynamicPrompt : "",
