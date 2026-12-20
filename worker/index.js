@@ -1,3 +1,4 @@
+import { chapterEndpoint, receiveChapters, chapterHeartbeat } from "./chapter-queue.js";
 import { lineLocalMinute, daylightReply } from "./line-clock.js";
 import { bandContactPrompt, memberVoice } from "./line-band-context.js";
 import { taiwanSpeech, taiwanVoiceGuide } from "./taiwan-voice.js";
@@ -6105,7 +6106,20 @@ async function processLinePushQueue(env) {
 }
 
 const lineWorker = {
-  async scheduled(controller, env, ctx) { await Promise.all([lineExpireReplies(env).catch(()=>console.warn("LINE reply cleanup deferred")),processLineEventClocks(env).catch(e=>console.warn("LINE event delivery deferred",e.name)),processLineDailyPush(env)]); await processLinePushQueue(env); },
+  async scheduled(controller, env, ctx) {
+    // Keep notification delivery independent of the longer chapter receiver.
+    const chapters=Number.isFinite(controller?.scheduledTime) && receiveChapters(env,
+      (packet,novelActive)=>lineWorker.fetch(new Request("https://local.invalid/chat",{
+        method:"POST",headers:{Origin:"https://zzymumu.github.io","Content-Type":"application/json"},
+        body:JSON.stringify(packet)
+      }),env,{novelActive}),
+      (subscription,payload)=>linePushSendWebPush(subscription,payload,env),linePushSha256
+    ).catch(()=>console.warn("Chapter receiver unavailable"));
+    const results=await Promise.allSettled([chapters,(async()=>{
+      await Promise.all([lineExpireReplies(env).catch(()=>console.warn("LINE reply cleanup deferred")),processLineEventClocks(env).catch(e=>console.warn("LINE event delivery deferred",e.name)),processLineDailyPush(env)]); await processLinePushQueue(env);
+    })()]);
+    if(results[1].status==="rejected")throw results[1].reason;
+  },
   async fetch(request, env, ctx) {
     const origin = request.headers.get("Origin");
     const url = new URL(request.url);
@@ -6129,6 +6143,10 @@ const lineWorker = {
     // Only reviewed photo keys are accepted here. No LINE messages go to the image host.
     if (url.pathname.startsWith("/line-moments/")) return linePreview(request,url,makeHeaders(origin),ctx,env.DB);
 
+    if (url.pathname === "/novel-job") {
+      if (origin !== ALLOWED_ORIGIN) return new Response("Forbidden",{status:403});
+      return chapterEndpoint(request,env,(data,status)=>reply(data,status,origin),linePushSha256,sanitizePlayerApiConfig);
+    }
     if (url.pathname.startsWith("/push/")) return await handleLinePushRequest(request, env, url, origin, (data, status) => reply(data, status, origin), ctx);
 
     // The LINE account and friend screens check the D1 binding before opening.
@@ -6281,10 +6299,14 @@ const lineWorker = {
     // The novel handler receives no LINE context.
     if (novelRequest) {
       if (origin !== ALLOWED_ORIGIN) return reply({error:"Forbidden"},403,origin);
-      return novelTurn(body.novelSimulator, (messages,maxTokens,timeoutMs,optionalExpansion) => requestPlayerCompletion(apiConfig, apiConfig.model, messages, {
+      const turn=novelTurn(body.novelSimulator, (messages,maxTokens,timeoutMs,optionalExpansion) => requestPlayerCompletion(apiConfig, apiConfig.model, messages, {
         ...(["roles","summarize"].includes(body.novelSimulator?.task)&&apiConfig.provider==="deepseek"?{temperature:0.2}:{}),
         maxTokens, jsonMode:true, singleAttempt:optionalExpansion, signal:AbortSignal.timeout(timeoutMs)
-      }), convertToTraditionalTaiwan, (data,status)=>reply(data,status,origin));
+      }), convertToTraditionalTaiwan, (data,status)=>reply(data,status,origin),ctx?.novelActive);
+      if(request.headers.get("Accept")==="application/vnd.chapter+json"){
+        return chapterHeartbeat(turn,(reply({},200,origin)).headers);
+      }
+      return turn;
     }
     if(Object.hasOwn(body,"xFandom")){
       if(origin!==ALLOWED_ORIGIN)return reply({error:"Forbidden"},403,origin);
