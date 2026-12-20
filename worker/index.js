@@ -6295,8 +6295,9 @@ const lineWorker = {
     }
     const apiConfig = sanitizePlayerApiConfig(body.apiConfig);
     if (!apiConfig) return reply({ error: "請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key 和模型名稱。" }, 401, origin);
-    // A failed optional expansion should return the original scene without transport retries.
-    // The novel handler receives no LINE context.
+    // Foreground and queued turns use the same continuity and replay checks.
+    // Only an optional insertion has a validated fallback. Keep that request
+    // single-attempt and keep the novel independent of LINE history.
     if (novelRequest) {
       if (origin !== ALLOWED_ORIGIN) return reply({error:"Forbidden"},403,origin);
       const turn=novelTurn(body.novelSimulator, (messages,maxTokens,timeoutMs,optionalExpansion) => requestPlayerCompletion(apiConfig, apiConfig.model, messages, {
