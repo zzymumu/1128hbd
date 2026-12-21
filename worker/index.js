@@ -1,3 +1,4 @@
+import { chapterEndpoint, receiveChapters, chapterHeartbeat } from "./chapter-queue.js";
 import { lineLocalMinute, daylightReply } from "./line-clock.js";
 import { bandContactPrompt, bandPrivateMoodPrompt, memberVoice, crossRoomGuide, dateWitnessGuide, recallWindow } from "./line-band-context.js";
 import { taiwanSpeech, taiwanVoiceGuide } from "./taiwan-voice.js";
@@ -7,6 +8,7 @@ import { lineTransferContext, quickTransferReply, transferInstruction, parseLine
 import { characterBallots, socialPollRequest, socialPollStates } from "./line-polls.js";
 import { dateCast, dateEvidence } from "./date-cast.js";
 import { dateOptions, dateManuscriptMessages, finishDate } from "./date-writing.js";
+import { novelTurn } from "./novel-simulator.js";
 import { lineMemory } from "./line-memory.js";
 import { voomAction, voomResponse, privateEcho, voomAttribution, voomWindow } from "./voom.js";
 import { xFanTurn } from "./x-fans.js";
@@ -6185,22 +6187,20 @@ async function processLinePushQueue(env) {
   }
 }
 
-// End requests from stale tabs before they can enqueue work or enter LINE.
-function retiredChapterResponse(request) {
-  const origin = request.headers.get("Origin");
-  if (origin !== ALLOWED_ORIGIN) return new Response("Forbidden", { status: 403 });
-  const body = { state: "cancelled", error: "舊版劇本殺已停用，請重新開啟遊戲" };
-  return reply(body, 410, origin);
-}
-
 const lineWorker = {
   async scheduled(controller, env, ctx) {
-    await Promise.all([
-      lineExpireReplies(env).catch(() => console.warn("LINE reply cleanup deferred")),
-      processLineEventClocks(env).catch(e => console.warn("LINE event delivery deferred", e.name)),
-      processLineDailyPush(env)
-    ]);
-    await processLinePushQueue(env);
+    // Keep notification delivery independent of the longer chapter receiver.
+    const chapters=Number.isFinite(controller?.scheduledTime) && receiveChapters(env,
+      (packet,novelActive)=>lineWorker.fetch(new Request("https://local.invalid/chat",{
+        method:"POST",headers:{Origin:"https://zzymumu.github.io","Content-Type":"application/json"},
+        body:JSON.stringify(packet)
+      }),env,{novelActive}),
+      (subscription,payload)=>linePushSendWebPush(subscription,payload,env),linePushSha256
+    ).catch(()=>console.warn("Chapter receiver unavailable"));
+    const results=await Promise.allSettled([chapters,(async()=>{
+      await Promise.all([lineExpireReplies(env).catch(()=>console.warn("LINE reply cleanup deferred")),processLineEventClocks(env).catch(e=>console.warn("LINE event delivery deferred",e.name)),processLineDailyPush(env)]); await processLinePushQueue(env);
+    })()]);
+    if(results[1].status==="rejected")throw results[1].reason;
   },
   async fetch(request, env, ctx) {
     const origin = request.headers.get("Origin");
@@ -6225,7 +6225,10 @@ const lineWorker = {
     // Only reviewed photo keys are accepted here. No LINE messages go to the image host.
     if (url.pathname.startsWith("/line-moments/")) return linePreview(request,url,makeHeaders(origin),ctx,env.DB);
 
-    if (url.pathname === "/novel-job") return retiredChapterResponse(request);
+    if (url.pathname === "/novel-job") {
+      if (origin !== ALLOWED_ORIGIN) return new Response("Forbidden",{status:403});
+      return chapterEndpoint(request,env,(data,status)=>reply(data,status,origin),linePushSha256,sanitizePlayerApiConfig);
+    }
     if (url.pathname.startsWith("/push/")) return await handleLinePushRequest(request, env, url, origin, (data, status) => reply(data, status, origin), ctx);
 
     // The LINE account and friend screens check the D1 binding before opening.
@@ -6234,7 +6237,7 @@ const lineWorker = {
         const profiles = await recentProfiles.status();
         return reply(profiles, profiles.loaded ? 200 : 503, origin);
       }
-      return reply({ ok: true, service: "1128hbd-line-ai", lineMemory: 1, lineContinuity: 3, socialStorageConfigured: !!env.DB }, 200, origin);
+      return reply({ ok: true, service: "1128hbd-line-ai", lineMemory: 1, chapterMemory: 1, chapterCache: 1, chapterFlow: 5, lineContinuity: 3, socialStorageConfigured: !!env.DB }, 200, origin);
     }
 
     if (url.pathname.startsWith("/social/")) {
@@ -6359,10 +6362,9 @@ const lineWorker = {
     } catch {
       return reply({ error: "請求格式不正確。" }, 400, origin);
     }
-    if (Object.hasOwn(body ?? {}, "novelSimulator") || request.headers.get("Accept") === "application/vnd.chapter+json") {
-      return retiredChapterResponse(request);
-    }
-    if (body.gameCatalog === true) {
+    // Even a malformed simulator request must never enter another prompt builder.
+    const novelRequest = Object.hasOwn(body ?? {}, "novelSimulator");
+    if (!novelRequest && body.gameCatalog === true) {
       const catalogApiConfig = sanitizePlayerApiConfig(body.apiConfig);
       if (!catalogApiConfig) return reply({ error: "請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key 和模型名稱。" }, 401, origin);
       try {
@@ -6375,6 +6377,20 @@ const lineWorker = {
     }
     const apiConfig = sanitizePlayerApiConfig(body.apiConfig);
     if (!apiConfig) return reply({ error: "請先到 iPhone「設定 → AI 模型設定」填入自己的 API Key 和模型名稱。" }, 401, origin);
+    // Foreground and queued turns use the same continuity and replay checks.
+    // Only an optional insertion has a validated fallback. Keep that request
+    // single-attempt and keep the novel independent of LINE history.
+    if (novelRequest) {
+      if (origin !== ALLOWED_ORIGIN) return reply({error:"Forbidden"},403,origin);
+      const turn=novelTurn(body.novelSimulator, (messages,maxTokens,timeoutMs,optionalExpansion) => requestPlayerCompletion(apiConfig, apiConfig.model, messages, {
+        ...(["roles","summarize"].includes(body.novelSimulator?.task)&&apiConfig.provider==="deepseek"?{temperature:0.2}:{}),
+        maxTokens, jsonMode:true, singleAttempt:optionalExpansion, signal:AbortSignal.timeout(timeoutMs)
+      }), convertToTraditionalTaiwan, (data,status)=>reply(data,status,origin),ctx?.novelActive);
+      if(request.headers.get("Accept")==="application/vnd.chapter+json"){
+        return chapterHeartbeat(turn,(reply({},200,origin)).headers);
+      }
+      return turn;
+    }
     if(Object.hasOwn(body,"xFandom")){
       if(origin!==ALLOWED_ORIGIN)return reply({error:"Forbidden"},403,origin);
       return xFanTurn(body.xFandom,messages=>requestPlayerCompletion(apiConfig,apiConfig.model,messages,{
