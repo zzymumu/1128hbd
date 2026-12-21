@@ -8,7 +8,7 @@ import { lineTransferContext, quickTransferReply, transferInstruction, parseLine
 import { characterBallots, socialPollRequest, socialPollStates } from "./line-polls.js";
 import { dateCast, dateEvidence } from "./date-cast.js";
 import { dateOptions, dateManuscriptMessages, finishDate } from "./date-writing.js";
-import { novelTurn } from "./novel-simulator.js";
+import { novelTurn, retiredNovelAction } from "./novel-simulator.js";
 import { lineMemory } from "./line-memory.js";
 import { voomAction, voomResponse, privateEcho, voomAttribution, voomWindow } from "./voom.js";
 import { xFanTurn } from "./x-fans.js";
@@ -6227,7 +6227,7 @@ const lineWorker = {
 
     if (url.pathname === "/novel-job") {
       if (origin !== ALLOWED_ORIGIN) return new Response("Forbidden",{status:403});
-      return chapterEndpoint(request,env,(data,status)=>reply(data,status,origin),linePushSha256,sanitizePlayerApiConfig);
+      return chapterEndpoint(request,env,(data,status)=>reply(data,status,origin),linePushSha256,sanitizePlayerApiConfig,retiredNovelAction);
     }
     if (url.pathname.startsWith("/push/")) return await handleLinePushRequest(request, env, url, origin, (data, status) => reply(data, status, origin), ctx);
 
@@ -6382,6 +6382,9 @@ const lineWorker = {
     // single-attempt and keep the novel independent of LINE history.
     if (novelRequest) {
       if (origin !== ALLOWED_ORIGIN) return reply({error:"Forbidden"},403,origin);
+      // Reject obsolete controls before a heartbeat can commit a 200 response.
+      const retired=retiredNovelAction(body.novelSimulator);
+      if(retired)return reply({error:retired},410,origin);
       const turn=novelTurn(body.novelSimulator, (messages,maxTokens,timeoutMs,optionalExpansion) => requestPlayerCompletion(apiConfig, apiConfig.model, messages, {
         ...(["roles","summarize"].includes(body.novelSimulator?.task)&&apiConfig.provider==="deepseek"?{temperature:0.2}:{}),
         maxTokens, jsonMode:true, singleAttempt:optionalExpansion, signal:AbortSignal.timeout(timeoutMs)
