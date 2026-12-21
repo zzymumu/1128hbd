@@ -60,3 +60,78 @@ test("LINE keeps the old copy on quota failure, restores large saves, rejects st
     const browser=await chromium.launch(options);
     try{await run(browser,game)}finally{await browser.close()}
   });
+
+// This test also runs without player data or a network connection. Both
+// releases share the origin. Only the older one writes to raw localStorage.
+async function startupCases({app,meta}){
+  const raw=window.localStorage,db=window.indexedDB;
+  const data=text=>JSON.stringify({memories:[{text}]});
+  const launch=async(factory=db)=>{
+    const a=LineArchive.create(app,raw,factory);
+    await a.ready;
+    return a;
+  };
+  function check(condition,why){if(!condition)throw Error(why)}
+  const secondary="phone-v1/"+app+"/@account/player%3Ab/phone-v1/"+app+"/trip/"+meta;
+  const sibling="1206ashin_line_meta_v2::story::default";
+  const room=app+":role-friends:v2:player:a:monster::call-history/room1";
+  const recall=app+":role-friends:v2:player:a:monster::call-history/recall-v1/dm/monster";
+  const copies=new Map([
+    [meta,data("archive")],[room,'[{"text":"room"}]'],[recall,'{"v":1,"packs":[]}'],
+    [secondary,data("second account, other story")]
+  ]);
+  raw.setItem(sibling,"sibling");
+  for(const [k,v] of copies)raw.setItem(k,v);
+  const initial=await launch();
+  for(const [k,v] of copies){
+    check(initial.storage.getItem(k)===v&&raw.getItem(k)===null,"first migration");
+    raw.setItem(k,k===room?"[]":data("older local copy"));
+  }
+  const current=await launch(),stale=await launch();
+  check(!current.warning,"do not report a different player's unread copy");
+  for(const [k,v] of copies){
+    check(current.storage.getItem(k)===v,"wrong archive version");
+    check(current.storage.keys().filter(x=>x===k).length===1,"duplicate key");
+    check(raw.getItem(k)===(k===room?"[]":data("older local copy")),"legacy copy lost");
+  }
+  check(current.warning.includes("未合併"),"no warning about divergent data");
+  current.storage.setItem(meta,data("after recovery"));await current.flush();
+  stale.storage.setItem(meta,data("stale tab"));
+  check(await stale.flush().then(()=>false,()=>true),"stale page overwrote IDB");
+  const again=await launch();
+  check(again.storage.getItem(meta)===data("after recovery"),"failed to reload");
+  check(raw.getItem(meta)===data("older local copy"),"save changed older copy");
+  raw.setItem(meta,data("old tab changed again"));
+  again.storage.setItem(meta,data("must not commit"));
+  check(await again.flush().then(()=>false,()=>true),"stale page overwrote local edit");
+  const next=await launch();
+  check(next.storage.getItem(meta)===data("after recovery"),"rollback failed");
+  check(raw.getItem(meta)===data("old tab changed again"),"lost concurrent local edit");
+  next.storage.removeItem(room);await next.flush();
+  check((await launch()).storage.getItem(room)===null,"deleted room returned");
+  check(raw.getItem(sibling)==="sibling","1206 changed");
+  let opens=0;
+  const flaky={open(...args){
+    if(!opens++)throw new DOMException("temporary","UnknownError");
+    return db.open(...args);
+  }};
+  check((await launch(flaky)).storage.getItem(meta)===data("after recovery")&&opens===2,"transient open failure");
+  const denied={open(){throw new DOMException("access denied","SecurityError")}};
+  check(await launch(denied).then(()=>false,e=>e.name==="SecurityError"),"unreadable DB started empty");
+  const broken=await launch();
+  broken.storage.setItem(meta,"{");await broken.flush();
+  check(await launch().then(()=>false,e=>e.name==="ArchiveRecordError"),"unreadable archive won conflict");
+  check(raw.getItem(meta)===data("old tab changed again"),"lost fallback after invalid record");
+  return true;
+}
+test("1128 startup preserves divergent legacy copies, retries temporary failures and rejects stale writes",
+  {skip:game!=="1128"||!chromium||!fs.existsSync(options.executablePath)},async()=>{
+    const browser=await chromium.launch(options);
+    try{
+      const page=await browser.newPage({serviceWorkers:"block"});
+      const src=fs.readFileSync(new URL("../assets/line-archive.js",import.meta.url),"utf8");
+      await page.route("**/*",r=>r.fulfill({body:"<script>"+src+"</script>",contentType:"text/html;charset=utf-8"}));
+      await page.goto("https://fixture.test/");
+      assert.equal(await page.evaluate(startupCases,{app:"1128hbd",meta:"1128hbd_line_meta_v2"}),true);
+    }finally{await browser.close()}
+  });
