@@ -3443,7 +3443,7 @@ async function handleSocialRequest(request, env, url, origin) {
 
     if (method === "POST" && path === "/social/check-registration") {
       const duplicate = Object.keys(body).length === 1 && await looksLikeDuplicateRegistration(db, player, body.firstId);
-      return reply({ ok: true, duplicate });
+      return reply({ ok: true, duplicate }, 200, origin);
     }
     if (method === "POST" && path === "/social/albums") {
       if (body.op === "post" && !await socialRateAllowed(db, request, "photo-post:" + playerId, 120, 3600000)) {
